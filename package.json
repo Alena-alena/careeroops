@@ -9,6 +9,8 @@
   "scripts": {
     "db:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d",
     "db:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
-    "db:logs": "docker compose -f infra/docker-compose.yml --env-file .env logs -f db"
+    "db:ps": "docker compose -f infra/docker-compose.yml --env-file .env ps",
+    "db:logs": "docker compose -f infra/docker-compose.yml --env-file .env logs -f db",
+    "db:psql": "docker compose -f infra/docker-compose.yml --env-file .env exec db psql -U careeroops"
   }
 }
