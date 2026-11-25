@@ -15,6 +15,6 @@ The Python AI service (`services/ai`) is added in M3.
 
 ## Requirements
 
-Node 24 (see `.nvmrc`), pnpm, Docker.
+Node 24 (see `.nvmrc`), Docker, and pnpm in the version pinned in `package.json`. The simplest way to get it: run `corepack enable` once.
 
 Run instructions are added as the apps appear.
