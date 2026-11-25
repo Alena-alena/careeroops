@@ -29,7 +29,7 @@ pnpm db:psql           # open psql; add -c "select 1;" for a one-off query
 pnpm db:down           # stop; the data stays in the pgdata volume
 ```
 
-Data survives `db:down`. `docker compose down -v` also deletes the volume, and with it all data.
+Data survives `db:down`. `pnpm db:down -v` also deletes the volume, and with it all data.
 
 The `.env` file lives in the repo root, while compose looks for it next to the compose file. So plain compose commands need `--env-file .env`:
 
