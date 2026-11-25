@@ -11,6 +11,6 @@
     "db:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
     "db:ps": "docker compose -f infra/docker-compose.yml --env-file .env ps",
     "db:logs": "docker compose -f infra/docker-compose.yml --env-file .env logs -f db",
-    "db:psql": "docker compose -f infra/docker-compose.yml --env-file .env exec db psql -U careeroops"
+    "db:psql": "docker compose -f infra/docker-compose.yml --env-file .env exec db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" \"$@\"' psql"
   }
 }
