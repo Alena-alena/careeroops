@@ -1,0 +1,9 @@
+{
+  "name": "careeroops",
+  "private": true,
+  "description": "Job radar with AI fit assessment",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=24"
+  }
+}
