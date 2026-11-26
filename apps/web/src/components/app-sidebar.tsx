@@ -3,7 +3,6 @@ import { Building2, ChartLine, CircleUser, Radar, type LucideIcon } from 'lucide
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -43,7 +42,6 @@ export function AppSidebar() {
           </SidebarMenu>
         </nav>
       </SidebarContent>
-      <SidebarFooter />
       <SidebarRail />
     </Sidebar>
   )
