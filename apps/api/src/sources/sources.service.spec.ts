@@ -1,17 +1,20 @@
 import { BadGatewayException, Logger } from '@nestjs/common';
+import { AdapterRegistry } from './adapters/adapter-registry.js';
 import {
   BoardUnavailableError,
-  type GreenhouseClient,
-} from './greenhouse.client.js';
+  type SourceAdapter,
+} from './adapters/source-adapter.js';
 import type { SourcesRepository } from './sources.repository.js';
 import { SourcesService } from './sources.service.js';
 
 describe('SourcesService.check', () => {
   const findIdByBoard = vi.fn<SourcesRepository['findIdByBoard']>();
-  const getBoard = vi.fn<GreenhouseClient['getBoard']>();
+  const getBoard = vi.fn<SourceAdapter['getBoard']>();
   const service = new SourcesService(
     { findIdByBoard } as unknown as SourcesRepository,
-    { getBoard } as unknown as GreenhouseClient,
+    new AdapterRegistry([
+      { provider: 'greenhouse', getBoard, fetchJobs: vi.fn() },
+    ]),
   );
   const link = 'https://job-boards.greenhouse.io/netlify';
   const board = { provider: 'greenhouse', boardId: 'netlify' } as const;

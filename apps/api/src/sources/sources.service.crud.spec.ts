@@ -3,7 +3,8 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import type { GreenhouseClient } from './greenhouse.client.js';
+import { AdapterRegistry } from './adapters/adapter-registry.js';
+import type { SourceAdapter } from './adapters/source-adapter.js';
 import {
   DuplicateSourceError,
   type SourcesRepository,
@@ -19,10 +20,12 @@ describe('SourcesService: add, pause, delete', () => {
     setPaused: vi.fn<SourcesRepository['setPaused']>(),
     delete: vi.fn<SourcesRepository['delete']>(),
   };
-  const getBoard = vi.fn<GreenhouseClient['getBoard']>();
+  const getBoard = vi.fn<SourceAdapter['getBoard']>();
   const service = new SourcesService(
     repository as unknown as SourcesRepository,
-    { getBoard } as unknown as GreenhouseClient,
+    new AdapterRegistry([
+      { provider: 'greenhouse', getBoard, fetchJobs: vi.fn() },
+    ]),
   );
   const link = 'https://job-boards.greenhouse.io/netlify';
   const view: SourceView = {

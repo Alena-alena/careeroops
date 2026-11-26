@@ -1,11 +1,26 @@
 import { Module } from '@nestjs/common';
-import { GreenhouseClient } from './greenhouse.client.js';
+import {
+  AdapterRegistry,
+  SOURCE_ADAPTERS,
+} from './adapters/adapter-registry.js';
+import { GreenhouseAdapter } from './adapters/greenhouse.adapter.js';
 import { SourcesController } from './sources.controller.js';
 import { SourcesRepository } from './sources.repository.js';
 import { SourcesService } from './sources.service.js';
 
 @Module({
   controllers: [SourcesController],
-  providers: [SourcesService, SourcesRepository, GreenhouseClient],
+  providers: [
+    SourcesService,
+    SourcesRepository,
+    GreenhouseAdapter,
+    // Every adapter the app can use; Lever and Ashby join this list in M7
+    {
+      provide: SOURCE_ADAPTERS,
+      inject: [GreenhouseAdapter],
+      useFactory: (greenhouse: GreenhouseAdapter) => [greenhouse],
+    },
+    AdapterRegistry,
+  ],
 })
 export class SourcesModule {}
