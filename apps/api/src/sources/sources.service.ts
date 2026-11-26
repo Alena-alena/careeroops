@@ -129,10 +129,11 @@ export class SourcesService {
     return this.get(id);
   }
 
-  async remove(id: number): Promise<void> {
-    if (!(await this.repository.delete(id))) {
-      throw new NotFoundException(`Source ${id} not found`);
-    }
+  // Returns how many jobs went with the source and how many I kept
+  async remove(id: number): Promise<{ deletedJobs: number; keptJobs: number }> {
+    const result = await this.repository.delete(id);
+    if (!result) throw new NotFoundException(`Source ${id} not found`);
+    return result;
   }
 }
 

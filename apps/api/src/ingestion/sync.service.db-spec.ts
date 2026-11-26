@@ -9,7 +9,13 @@ import { asc, eq } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import { connectTestDb, resetTestDb } from '../../test/test-db.js';
 import type { Db } from '../db/db.module.js';
-import { companies, ingestRuns, jobs, sources } from '../db/schema.js';
+import {
+  applications,
+  companies,
+  ingestRuns,
+  jobs,
+  sources,
+} from '../db/schema.js';
 import { AdapterRegistry } from '../sources/adapters/adapter-registry.js';
 import {
   BoardUnavailableError,
@@ -181,6 +187,20 @@ describe('SyncService.syncSource (database)', () => {
     });
   });
 
+  it('answers 409 when the source is deleted while the sync runs', async () => {
+    fetchJobs.mockImplementation(async () => {
+      // The delete waits for nothing here: the sync hasn't written jobs yet,
+      // so it goes through, and the sync finds its run gone at the end
+      await sourcesRepo.delete(sourceId);
+      return [];
+    });
+
+    await expect(service.syncSource(sourceId)).rejects.toThrow(
+      'The source was deleted during the sync',
+    );
+    expect(await db.select().from(sources)).toHaveLength(0);
+  });
+
   it('refuses a paused source and a missing one', async () => {
     await db
       .update(sources)
@@ -194,6 +214,34 @@ describe('SyncService.syncSource (database)', () => {
       NotFoundException,
     );
     expect(await runs()).toHaveLength(0);
+  });
+
+  it('a source deleted and added again gets back the jobs I kept, without duplicates', async () => {
+    fetchJobs.mockResolvedValue([boardJob('1'), boardJob('2')]);
+    await service.syncSource(sourceId);
+    const [kept] = await jobRows();
+    await db.insert(applications).values({ jobId: kept.id, status: 'applied' });
+    await sourcesRepo.delete(sourceId);
+
+    // Added again: a new source row for the same board and company
+    const companyId = kept.companyId;
+    const [{ id: again }] = await db
+      .insert(sources)
+      .values({ companyId, provider: 'greenhouse', boardId: 'netlify' })
+      .returning({ id: sources.id });
+
+    await expect(service.syncSource(again)).resolves.toMatchObject({
+      newCount: 1, // job 2 was deleted with the old source
+      updatedCount: 1, // job 1 was kept closed and is open again
+      closedCount: 0,
+    });
+    const rows = await jobRows();
+    expect(rows.map((j) => j.externalId)).toEqual(['1', '2']);
+    expect(rows[0]).toMatchObject({
+      id: kept.id,
+      sourceId: again,
+      closedAt: null,
+    });
   });
 
   it('shows the newest run of each source in the sources list', async () => {

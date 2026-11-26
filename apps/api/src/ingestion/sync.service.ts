@@ -82,9 +82,18 @@ export class SyncService implements OnApplicationBootstrap {
         seenAt: run.startedAt,
         jobs: list.map(normalizeJob),
       });
-      return await this.runs.succeed(run.id, counts);
+      const done = await this.runs.succeed(run.id, counts);
+      // The source was deleted while this sync ran: its runs went with it
+      if (!done) {
+        throw new ConflictException('The source was deleted during the sync');
+      }
+      return done;
     } catch (err) {
-      if (err instanceof UnprocessableEntityException) throw err;
+      if (
+        err instanceof UnprocessableEntityException ||
+        err instanceof ConflictException
+      )
+        throw err;
       const message = err instanceof Error ? err.message : String(err);
       this.logger.warn(`Sync of source ${sourceId} failed: ${message}`);
       try {

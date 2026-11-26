@@ -22,6 +22,13 @@ export const sourceProvider = pgEnum('source_provider', [
   'ashby',
 ]);
 
+export const applicationStatus = pgEnum('application_status', [
+  'interested',
+  'not_interested',
+  'applied',
+  'interview',
+]);
+
 export const ingestRunStatus = pgEnum('ingest_run_status', [
   'running',
   'succeeded',
@@ -116,3 +123,17 @@ export const jobs = pgTable(
     index().on(t.firstSeenRunId),
   ],
 );
+
+// My data about a job: status, note, when I applied. A row means I touched
+// the job. Kept apart from jobs, which ingestion overwrites; M2 adds the
+// endpoint that writes it.
+export const applications = pgTable('applications', {
+  // restrict: a job I touched can't be deleted, whatever the code does
+  jobId: integer()
+    .primaryKey()
+    .references(() => jobs.id, { onDelete: 'restrict' }),
+  status: applicationStatus(),
+  note: text(),
+  appliedAt: timestamp({ withTimezone: true }),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
