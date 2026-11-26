@@ -12,6 +12,7 @@ export type AdapterJob = {
   applyUrl: string;
   locationRaw: string | null;
   postedAt: Date | null;
+  // Plain HTML: an adapter decodes whatever extra escaping its board adds
   contentHtml: string;
 };
 

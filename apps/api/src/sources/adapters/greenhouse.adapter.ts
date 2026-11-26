@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { decodeHTML } from 'entities';
 import { z } from 'zod';
 import { getJson } from './http.js';
 import {
@@ -100,6 +101,8 @@ function toAdapterJob(job: z.infer<typeof greenhouseJob>): AdapterJob {
     applyUrl: job.absolute_url,
     locationRaw: job.location?.name ?? null,
     postedAt: Number.isNaN(posted.getTime()) ? null : posted,
-    contentHtml: job.content ?? '',
+    // Greenhouse escapes its HTML once more ("&lt;p&gt;"): undo that here,
+    // so every adapter hands over plain HTML
+    contentHtml: decodeHTML(job.content ?? ''),
   };
 }

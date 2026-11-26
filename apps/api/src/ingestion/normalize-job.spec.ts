@@ -7,8 +7,7 @@ const job = (overrides: Partial<AdapterJob> = {}): AdapterJob => ({
   applyUrl: ' https://job-boards.greenhouse.io/netlify/jobs/8861222002 ',
   locationRaw: ' Remote,  EMEA ',
   postedAt: new Date('2026-10-02T23:35:48Z'),
-  contentHtml:
-    '&lt;h2&gt;About the team&lt;/h2&gt;&lt;p&gt;We build &amp;amp; ship.&lt;/p&gt;',
+  contentHtml: '<h2>About the team</h2><p>We build &amp; ship.</p>',
   ...overrides,
 });
 
@@ -43,14 +42,14 @@ describe('normalizeJob', () => {
       expect(
         hash({
           contentHtml:
-            '&lt;h2&gt;About the team&lt;/h2&gt;\n\n&lt;p&gt;We build &amp;amp; ship.&lt;/p&gt;\n',
+            '<h2>About the team</h2>\n\n<p>We build &amp; ship.</p>\n',
         }),
       ).toBe(hash());
     });
 
     it.each([
       ['title', { title: 'Staff Frontend Engineer' }],
-      ['description', { contentHtml: '&lt;p&gt;New text&lt;/p&gt;' }],
+      ['description', { contentHtml: '<p>New text</p>' }],
       ['location', { locationRaw: 'Warsaw, Poland' }],
       ['apply link', { applyUrl: 'https://example.com/apply' }],
     ])('changes when the %s changes', (_, overrides) => {
@@ -71,14 +70,27 @@ describe('htmlToText', () => {
     expect(htmlToText(html)).toBe('Read our blog.\n\n * React\n * Node');
   });
 
-  it('decodes entities that were escaped twice', () => {
-    expect(
-      htmlToText('&lt;p&gt;R&amp;amp;D &amp;mdash; 5&amp;nbsp;days&lt;/p&gt;'),
-    ).toBe('R&D — 5 days');
+  it('decodes entities', () => {
+    expect(htmlToText('<p>R&amp;D &mdash; 5&nbsp;days</p>')).toBe(
+      'R&D — 5 days',
+    );
+  });
+
+  it('keeps table columns apart', () => {
+    const html =
+      '<table><tr><th>Level</th><th>Range</th></tr><tr><td>Senior</td><td>$180k</td></tr></table>';
+
+    expect(htmlToText(html)).toBe('Level    Range\nSenior   $180k');
+  });
+
+  it('leaves escaped markup as visible text', () => {
+    expect(htmlToText('<p>Use &lt;b&gt; for bold</p>')).toBe(
+      'Use <b> for bold',
+    );
   });
 
   it('turns empty or whitespace-only HTML into an empty string', () => {
     expect(htmlToText('')).toBe('');
-    expect(htmlToText('&lt;p&gt; &lt;/p&gt;')).toBe('');
+    expect(htmlToText('<p> </p>')).toBe('');
   });
 });

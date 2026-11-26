@@ -1,5 +1,4 @@
 import { createHash } from 'node:crypto';
-import { decodeHTML } from 'entities';
 import { convert } from 'html-to-text';
 import type { AdapterJob } from '../sources/adapters/source-adapter.js';
 
@@ -21,6 +20,12 @@ const TEXT_OPTIONS = {
   selectors: [
     { selector: 'a', options: { ignoreHref: true } },
     { selector: 'img', format: 'skip' },
+    // Columns stay apart ("Level   Senior"), not glued into "LevelSenior"
+    {
+      selector: 'table',
+      format: 'dataTable',
+      options: { uppercaseHeaderCells: false, colSpacing: 3, rowSpacing: 0 },
+    },
     ...['h1', 'h2', 'h3', 'h4', 'h5', 'h6'].map((h) => ({
       selector: h,
       options: { uppercase: false },
@@ -42,11 +47,9 @@ export function normalizeJob(job: AdapterJob): NormalizedJob {
   return { ...normalized, contentHash: contentHash(normalized) };
 }
 
-// Greenhouse escapes its HTML once more ("&lt;p&gt;"), so the markup arrives
-// as text. Decoding first turns it back into HTML; for a board that sends
-// plain HTML this changes nothing a reader would see.
+// contentHtml is plain HTML: each adapter undoes its board's own encoding
 export function htmlToText(html: string): string {
-  const text = convert(decodeHTML(html), TEXT_OPTIONS);
+  const text = convert(html, TEXT_OPTIONS);
   return text
     .replace(/ /g, ' ') // non-breaking spaces from &nbsp;
     .replace(/[ \t]+\n/g, '\n') // trailing spaces on a line
