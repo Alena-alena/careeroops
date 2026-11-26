@@ -9,6 +9,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarRail,
+  useSidebar,
 } from '@/components/ui/sidebar'
 
 const NAV = [
@@ -51,12 +52,14 @@ export function AppSidebar() {
 function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: LucideIcon }) {
   // end: false keeps the item active on nested pages, e.g. /feed/123
   const active = useMatch({ path: to, end: false }) !== null
+  const { isMobile, setOpenMobile } = useSidebar()
 
   return (
     <SidebarMenuItem>
       {/* asChild: the button's styles go onto the NavLink, so it stays a real <a> */}
       <SidebarMenuButton asChild isActive={active} tooltip={label}>
-        <NavLink to={to}>
+        {/* On a phone the menu is a sheet over the page: close it once a page is picked */}
+        <NavLink to={to} onClick={() => isMobile && setOpenMobile(false)}>
           <Icon />
           <span>{label}</span>
         </NavLink>

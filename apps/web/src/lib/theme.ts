@@ -30,9 +30,11 @@ function applyTheme(preference: ThemePreference): void {
   document.documentElement.classList.toggle('dark', dark)
 }
 
-// While the preference is "system", repaint when the OS theme changes
+// Repaint when the OS theme changes (matters only for "system") and when
+// another tab changes the choice: the storage event fires only in other tabs
 export function followSystemTheme(): void {
-  darkQuery.addEventListener('change', () => {
-    if (getThemePreference() === 'system') applyTheme('system')
+  darkQuery.addEventListener('change', () => applyTheme(getThemePreference()))
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEY || event.key === null) applyTheme(getThemePreference())
   })
 }

@@ -4,7 +4,7 @@ import { RouterProvider } from 'react-router'
 import './index.css'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { followSystemTheme } from '@/lib/theme'
-import { router } from './router'
+import { router } from '@/router'
 
 followSystemTheme()
 

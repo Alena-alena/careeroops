@@ -25,10 +25,13 @@ export function ThemeMenu() {
     setPreference(next)
   }
 
+  const label = OPTIONS.find((o) => o.value === preference)?.label ?? 'System'
+
   return (
-    <DropdownMenu>
+    // Re-read on open: another tab may have changed the choice since this one rendered
+    <DropdownMenu onOpenChange={(open) => open && setPreference(getThemePreference())}>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label="Theme">
+        <Button variant="ghost" size="icon" aria-label={`Theme: ${label}`}>
           {/* Both icons rendered; the .dark class on <html> decides which shows */}
           <Sun className="dark:hidden" />
           <Moon className="hidden dark:block" />
