@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { Monitor, Moon, Sun } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,6 +7,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
+import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { getThemePreference, setThemePreference, type ThemePreference } from '@/lib/theme'
 
 const OPTIONS = [
@@ -25,28 +25,31 @@ export function ThemeMenu() {
     setPreference(next)
   }
 
-  const label = OPTIONS.find((o) => o.value === preference)?.label ?? 'System'
+  const current = OPTIONS.find((o) => o.value === preference) ?? OPTIONS[2]
+  const label = `Theme: ${current.label}`
 
   return (
-    // Re-read on open: another tab may have changed the choice since this one rendered
-    <DropdownMenu onOpenChange={(open) => open && setPreference(getThemePreference())}>
-      <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" aria-label={`Theme: ${label}`}>
-          {/* Both icons rendered; the .dark class on <html> decides which shows */}
-          <Sun className="dark:hidden" />
-          <Moon className="hidden dark:block" />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuRadioGroup value={preference} onValueChange={choose}>
-          {OPTIONS.map(({ value, label, icon: Icon }) => (
-            <DropdownMenuRadioItem key={value} value={value}>
-              <Icon />
-              {label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <SidebarMenuItem>
+      {/* Re-read on open: another tab may have changed the choice since this one rendered */}
+      <DropdownMenu onOpenChange={(open) => open && setPreference(getThemePreference())}>
+        <DropdownMenuTrigger asChild>
+          <SidebarMenuButton tooltip={label} className="text-muted-foreground">
+            <current.icon />
+            <span>{label}</span>
+          </SidebarMenuButton>
+        </DropdownMenuTrigger>
+        {/* Opens to the right of the sidebar, so it never covers the menu */}
+        <DropdownMenuContent side="right" align="end">
+          <DropdownMenuRadioGroup value={preference} onValueChange={choose}>
+            {OPTIONS.map(({ value, label, icon: Icon }) => (
+              <DropdownMenuRadioItem key={value} value={value}>
+                <Icon />
+                {label}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </SidebarMenuItem>
   )
 }
