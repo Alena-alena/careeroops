@@ -2,7 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
-@import "@fontsource-variable/fraunces";
+@import "@fontsource-variable/fraunces/opsz.css";
 @import "@fontsource-variable/jetbrains-mono";
 
 /* `dark:` utilities apply under <html class="dark"> (set in index.html) */

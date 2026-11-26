@@ -1,32 +1,31 @@
-# React + TypeScript + Vite
+# CareerOops web
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+React + TypeScript app built with Vite, styled with Tailwind CSS v4 and shadcn/ui.
 
-Currently, two official plugins are available:
+## Commands
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+From the repo root:
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```bash
+pnpm dev:web                              # dev server on http://localhost:5173
+pnpm --filter @careeroops/web build       # type-check and build to dist/
+pnpm --filter @careeroops/web lint        # oxlint
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+## Theme
+
+- Colors and fonts are the Meadow tokens from the prototype, in `src/index.css`:
+  - `:root` and `.dark` hold the values under shadcn's variable names, plus `ok`, `warn`, `bad`, `ai` and `faint`;
+  - `@theme inline` turns them into classes such as `bg-primary` and `text-ok`.
+- Use these semantic classes, not raw palette colors like `bg-green-700`, so both themes work.
+- Dark mode is the `dark` class on `<html>`. The inline script in `index.html` sets it before the first paint from `localStorage.theme`, or from the system setting. `src/lib/theme.ts` switches it.
+
+## Components
+
+shadcn/ui copies component source into `src/components/ui`, so the code is ours to edit. Add one from `apps/web`:
+
+```bash
+pnpm dlx shadcn@latest add dialog
+```
+
+Imports use the `@/` alias for `src/`. It is set in `vite.config.ts`, `tsconfig.app.json` and `tsconfig.json`.
