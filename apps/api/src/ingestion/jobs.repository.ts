@@ -30,6 +30,11 @@ export class JobsRepository {
   // Running it twice with the same jobs changes nothing but last_seen_at:
   // that is what makes a sync safe to repeat.
   async upsertJobs(input: UpsertJobsInput): Promise<UpsertCounts> {
+    // One row per external id: a second row for the same key in one upsert
+    // would fail the whole batch ("cannot affect row a second time")
+    const unique = [
+      ...new Map(input.jobs.map((job) => [job.externalId, job])).values(),
+    ];
     return this.db.transaction(async (tx) => {
       // What we had before: decides new / updated / unchanged. Postgres 17
       // can't return the old row from an upsert, so we read it first.
@@ -47,7 +52,7 @@ export class JobsRepository {
       );
 
       const counts: UpsertCounts = { new: 0, updated: 0, unchanged: 0 };
-      for (const job of input.jobs) {
+      for (const job of unique) {
         const old = before.get(job.externalId);
         if (!old) counts.new++;
         // A closed job that is back on the board counts as updated
@@ -56,8 +61,8 @@ export class JobsRepository {
         else counts.unchanged++;
       }
 
-      for (let i = 0; i < input.jobs.length; i += BATCH) {
-        const rows = input.jobs.slice(i, i + BATCH).map((job) => ({
+      for (let i = 0; i < unique.length; i += BATCH) {
+        const rows = unique.slice(i, i + BATCH).map((job) => ({
           ...job,
           sourceId: input.sourceId,
           companyId: input.companyId,

@@ -17,6 +17,14 @@ export function testDatabaseUrl(): string {
     throw new Error('DATABASE_URL is not set: copy .env.example to .env');
   const parsed = new URL(url);
   if (!process.env.TEST_DATABASE_URL) parsed.pathname = `/${TEST_DB}`;
+  // Tests truncate every table: never let them run against a database that
+  // could hold real data, even when TEST_DATABASE_URL is set by hand
+  const name = parsed.pathname.slice(1);
+  if (!/^[a-z0-9_]+_test$/.test(name)) {
+    throw new Error(
+      `Refusing to run database tests on "${name}": its name must end in _test`,
+    );
+  }
   return parsed.toString();
 }
 

@@ -181,6 +181,13 @@ describe('JobsRepository.upsertJobs (database)', () => {
     expect(Number(count)).toBe(1_200);
   });
 
+  it('stores a job listed twice in one call once', async () => {
+    await expect(
+      upsert([job('1'), job('1', { title: 'Copy' })], day1),
+    ).resolves.toEqual({ new: 1, updated: 0, unchanged: 0 });
+    expect(await rows()).toHaveLength(1);
+  });
+
   it('rolls back the whole run when one row fails', async () => {
     await upsert([job('1')], day1);
 
