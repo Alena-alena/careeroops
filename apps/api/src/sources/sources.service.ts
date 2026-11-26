@@ -1,10 +1,21 @@
-import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadGatewayException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { parseBoardLink, type Provider } from './board-link.js';
 import {
   BoardUnavailableError,
   GreenhouseClient,
 } from './greenhouse.client.js';
-import { SourcesRepository } from './sources.repository.js';
+import {
+  DuplicateSourceError,
+  SourcesRepository,
+  type SourceView,
+} from './sources.repository.js';
 
 // Providers that can be synced. Lever and Ashby links are recognised but
 // answered as unsupported until their adapters exist (M7).
@@ -72,4 +83,69 @@ export class SourcesService {
       throw err;
     }
   }
+
+  list(): Promise<SourceView[]> {
+    return this.repository.list();
+  }
+
+  // Adds a source only for a link the check answers "found": the same rules
+  // as the check, so the form can't save what the check would reject
+  async add(link: string): Promise<SourceView> {
+    const result = await this.check(link);
+    switch (result.status) {
+      case 'found':
+        break;
+      case 'duplicate':
+        throw duplicate(result.sourceId);
+      case 'not_found':
+        throw new UnprocessableEntityException('No job board at this link');
+      case 'unsupported':
+        throw new UnprocessableEntityException(
+          'This link is not a supported job board',
+        );
+    }
+
+    const board = { provider: result.provider, boardId: result.boardId };
+    let id: number;
+    try {
+      id = await this.repository.create(board, result.companyName);
+    } catch (err) {
+      // Added by another request between the check and the insert: answer
+      // exactly as the check would have, with the id that request created
+      if (err instanceof DuplicateSourceError) {
+        throw duplicate(await this.repository.findIdByBoard(board));
+      }
+      throw err;
+    }
+    return this.get(id);
+  }
+
+  async get(id: number): Promise<SourceView> {
+    const source = await this.repository.findById(id);
+    if (!source) throw new NotFoundException(`Source ${id} not found`);
+    return source;
+  }
+
+  async setPaused(id: number, paused: boolean): Promise<SourceView> {
+    if (!(await this.repository.setPaused(id, paused))) {
+      throw new NotFoundException(`Source ${id} not found`);
+    }
+    return this.get(id);
+  }
+
+  async remove(id: number): Promise<void> {
+    if (!(await this.repository.delete(id))) {
+      throw new NotFoundException(`Source ${id} not found`);
+    }
+  }
+}
+
+// Same shape as Nest's other errors, plus the id of the existing source
+function duplicate(sourceId: number | null): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    message: 'This board is already a source',
+    sourceId,
+  });
 }

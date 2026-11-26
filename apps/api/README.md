@@ -16,6 +16,10 @@ All routes live under `/api`. Configuration comes from the root `.env` and is va
 | Route | What it does |
 |---|---|
 | `GET /api/health` | API and database status; 503 when the database is down |
+| `GET /api/sources` | All sources with their company, by company name |
+| `POST /api/sources` | Adds the board from `{ "link" }` if the check answers `found`: 201 with the source, 409 if it is already a source (with `sourceId`), 422 if the link is not a supported board |
 | `POST /api/sources/check` | Reads a job board out of `{ "link" }` and answers `found`, `duplicate`, `not_found` or `unsupported`; saves nothing |
+| `PATCH /api/sources/:id` | `{ "paused": true \| false }`: pauses or resumes a source; 404 if there is none |
+| `DELETE /api/sources/:id` | 204; its runs are deleted, its jobs stay with no source; 404 if there is none |
 
 Request bodies are validated with Zod: a handler declares `@Body({ schema })`, and the `StandardSchemaValidationPipe` from `setupApp()` answers 400 when the body doesn't match.

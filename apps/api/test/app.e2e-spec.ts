@@ -76,6 +76,27 @@ describe('API (e2e)', () => {
       .expect({ status: 'unsupported', provider: null, boardId: null });
   });
 
+  it.each([
+    [
+      'PATCH with an id that is not a number',
+      'patch',
+      '/api/sources/abc',
+      { paused: true },
+    ],
+    ['PATCH without paused', 'patch', '/api/sources/1', { paused: 'yes' }],
+    ['DELETE with a negative id', 'delete', '/api/sources/-1', undefined],
+    [
+      'DELETE with an id beyond the integer range',
+      'delete',
+      '/api/sources/9999999999',
+      undefined,
+    ],
+    ['POST without a link', 'post', '/api/sources', {}],
+  ] as const)('answers 400 to %s', async (_, method, path, body) => {
+    await request(app.getHttpServer())[method](path).send(body).expect(400);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
   it('GET / is not served without the api prefix', () => {
     return request(app.getHttpServer()).get('/').expect(404);
   });
