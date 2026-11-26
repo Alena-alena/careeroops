@@ -1,2 +1,109 @@
-// Tables are added here from M1 on. drizzle-kit reads this file to generate migrations.
-export {};
+import {
+  boolean,
+  index,
+  integer,
+  pgEnum,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+} from 'drizzle-orm/pg-core';
+
+// Columns are camelCase here and snake_case in Postgres: `casing` in
+// drizzle.config.ts and in DbModule does the mapping
+const createdAt = () =>
+  timestamp({ withTimezone: true }).notNull().defaultNow();
+
+export const sourceProvider = pgEnum('source_provider', [
+  'greenhouse',
+  'lever',
+  'ashby',
+]);
+
+export const ingestRunStatus = pgEnum('ingest_run_status', [
+  'running',
+  'succeeded',
+  'failed',
+]);
+
+// A company can have several job boards, and its board can change
+// (docs/companies.md), so the company and its sources are separate records
+export const companies = pgTable('companies', {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  name: text().notNull().unique(),
+  careersUrl: text(),
+  createdAt: createdAt(),
+});
+
+export const sources = pgTable(
+  'sources',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    companyId: integer()
+      .notNull()
+      .references(() => companies.id, { onDelete: 'restrict' }),
+    provider: sourceProvider().notNull(),
+    // The ID in the board's API: `wizinc`, `mistral.ai`; read from the link
+    boardId: text().notNull(),
+    paused: boolean().notNull().default(false),
+    createdAt: createdAt(),
+  },
+  // The same board added twice is the "duplicate" answer of the source check
+  (t) => [unique('sources_provider_board_id_unique').on(t.provider, t.boardId)],
+);
+
+export const ingestRuns = pgTable(
+  'ingest_runs',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    sourceId: integer()
+      .notNull()
+      .references(() => sources.id, { onDelete: 'cascade' }),
+    status: ingestRunStatus().notNull().default('running'),
+    startedAt: createdAt(),
+    finishedAt: timestamp({ withTimezone: true }),
+    newCount: integer().notNull().default(0),
+    updatedCount: integer().notNull().default(0),
+    unchangedCount: integer().notNull().default(0),
+    closedCount: integer().notNull().default(0),
+    error: text(),
+  },
+  // "Last run" of a source on the Sources page
+  (t) => [index().on(t.sourceId, t.startedAt.desc())],
+);
+
+export const jobs = pgTable(
+  'jobs',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // Null after the source is deleted: jobs I marked stay, the rest are deleted
+    sourceId: integer().references(() => sources.id, { onDelete: 'set null' }),
+    companyId: integer()
+      .notNull()
+      .references(() => companies.id, { onDelete: 'restrict' }),
+    // The job's ID in the ATS: stable, unlike the title
+    externalId: text().notNull(),
+    title: text().notNull(),
+    locationRaw: text(),
+    descriptionText: text(),
+    applyUrl: text().notNull(),
+    postedAt: timestamp({ withTimezone: true }),
+    // Hash of the normalized content: a changed hash means "updated"
+    contentHash: text().notNull(),
+    firstSeenAt: createdAt(),
+    firstSeenRunId: integer().references(() => ingestRuns.id, {
+      onDelete: 'set null',
+    }),
+    lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    // Set when a successful sync no longer sees the job
+    closedAt: timestamp({ withTimezone: true }),
+  },
+  (t) => [
+    // The upsert key of ingestion
+    unique('jobs_source_id_external_id_unique').on(t.sourceId, t.externalId),
+    index().on(t.companyId),
+    // Deleting a source cascades to its runs, and each run sets this column
+    // to NULL: without an index that is a full scan of jobs per run
+    index().on(t.firstSeenRunId),
+  ],
+);

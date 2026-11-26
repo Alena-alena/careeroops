@@ -1,0 +1,1 @@
+CREATE INDEX "jobs_first_seen_run_id_index" ON "jobs" USING btree ("first_seen_run_id");
