@@ -6,6 +6,7 @@ NestJS backend: owns the data and the business logic. How to run the whole proje
 pnpm dev:api                               # from the repo root: start in watch mode on PORT (3000)
 pnpm --filter @careeroops/api test         # unit tests (Vitest)
 pnpm --filter @careeroops/api test:e2e     # HTTP tests against the app
+pnpm --filter @careeroops/api test:db      # repository tests on real Postgres (careeroops_test); needs pnpm db:up
 pnpm --filter @careeroops/api lint         # oxlint
 LIVE_API=1 pnpm --filter @careeroops/api test greenhouse.adapter.live   # adapter against the real Greenhouse API
 ```

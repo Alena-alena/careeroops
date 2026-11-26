@@ -12,6 +12,7 @@
     "dev:web": "pnpm --filter @careeroops/web dev",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
+    "test:db": "pnpm --filter @careeroops/api test:db",
     "db:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d --wait",
     "db:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
     "db:ps": "docker compose -f infra/docker-compose.yml --env-file .env ps",

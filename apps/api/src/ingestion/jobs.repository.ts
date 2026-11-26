@@ -1,0 +1,96 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { eq, sql } from 'drizzle-orm';
+import { DRIZZLE, type Db } from '../db/db.module.js';
+import { jobs } from '../db/schema.js';
+import type { NormalizedJob } from './normalize-job.js';
+
+export type UpsertCounts = { new: number; updated: number; unchanged: number };
+
+export type UpsertJobsInput = {
+  sourceId: number;
+  companyId: number;
+  runId: number;
+  // One timestamp for the whole run: every job seen in it has the same
+  // last_seen_at, which is how closing in task 9 finds the ones not seen
+  seenAt: Date;
+  jobs: NormalizedJob[];
+};
+
+// 8 columns per row: 500 rows stay far below Postgres' 65,535 parameters
+const BATCH = 500;
+
+// The value the INSERT tried to write for a column, inside ON CONFLICT
+const excluded = (column: string) => sql.raw(`excluded.${column}`);
+
+@Injectable()
+export class JobsRepository {
+  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+
+  // Inserts new jobs and updates known ones, keyed by (source_id, external_id).
+  // Running it twice with the same jobs changes nothing but last_seen_at:
+  // that is what makes a sync safe to repeat.
+  async upsertJobs(input: UpsertJobsInput): Promise<UpsertCounts> {
+    // One row per external id: a second row for the same key in one upsert
+    // would fail the whole batch ("cannot affect row a second time")
+    const unique = [
+      ...new Map(input.jobs.map((job) => [job.externalId, job])).values(),
+    ];
+    return this.db.transaction(async (tx) => {
+      // What we had before: decides new / updated / unchanged. Postgres 17
+      // can't return the old row from an upsert, so we read it first.
+      const before = new Map(
+        (
+          await tx
+            .select({
+              externalId: jobs.externalId,
+              contentHash: jobs.contentHash,
+              closedAt: jobs.closedAt,
+            })
+            .from(jobs)
+            .where(eq(jobs.sourceId, input.sourceId))
+        ).map((row) => [row.externalId, row]),
+      );
+
+      const counts: UpsertCounts = { new: 0, updated: 0, unchanged: 0 };
+      for (const job of unique) {
+        const old = before.get(job.externalId);
+        if (!old) counts.new++;
+        // A closed job that is back on the board counts as updated
+        else if (old.contentHash !== job.contentHash || old.closedAt)
+          counts.updated++;
+        else counts.unchanged++;
+      }
+
+      for (let i = 0; i < unique.length; i += BATCH) {
+        const rows = unique.slice(i, i + BATCH).map((job) => ({
+          ...job,
+          sourceId: input.sourceId,
+          companyId: input.companyId,
+          firstSeenAt: input.seenAt,
+          firstSeenRunId: input.runId,
+          lastSeenAt: input.seenAt,
+        }));
+        await tx
+          .insert(jobs)
+          .values(rows)
+          .onConflictDoUpdate({
+            target: [jobs.sourceId, jobs.externalId],
+            // first_seen_* are not in this list, so they keep the values
+            // from the first insert
+            set: {
+              title: excluded('title'),
+              descriptionText: excluded('description_text'),
+              applyUrl: excluded('apply_url'),
+              locationRaw: excluded('location_raw'),
+              postedAt: excluded('posted_at'),
+              contentHash: excluded('content_hash'),
+              lastSeenAt: excluded('last_seen_at'),
+              // Seen again, so open again
+              closedAt: null,
+            },
+          });
+      }
+      return counts;
+    });
+  }
+}
