@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Outlet } from 'react-router'
 import { AppSidebar } from '@/components/app-sidebar'
-import { ThemeMenu } from '@/components/theme-menu'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 
 // Same pattern as the theme: no key means the default, expanded
@@ -36,15 +35,8 @@ export function AppShell() {
     // Controlled: the provider calls changeOpen from the Collapse button and Cmd/Ctrl+B
     <SidebarProvider open={open} onOpenChange={changeOpen}>
       <AppSidebar />
-      <SidebarInset>
-        <header className="flex h-14 items-center gap-2 border-b px-4">
-          <div className="ml-auto">
-            <ThemeMenu />
-          </div>
-        </header>
-        <div className="flex-1 p-6">
-          <Outlet />
-        </div>
+      <SidebarInset className="p-6">
+        <Outlet />
       </SidebarInset>
     </SidebarProvider>
   )

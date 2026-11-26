@@ -19,7 +19,7 @@ pnpm --filter @careeroops/web lint        # oxlint
   - `@theme inline` turns them into classes such as `bg-primary` and `text-ok`.
 - Use these semantic classes, not raw palette colors like `bg-green-700`, so both themes work.
 - Dark mode is the `dark` class on `<html>`. The inline script in `index.html` sets it before the first paint from `localStorage.theme`, or from the system setting. `src/lib/theme.ts` switches it.
-- The header menu offers Light, Dark and System. System is stored as no `theme` key at all, and then the page follows the OS theme live.
+- The theme menu at the bottom of the sidebar offers Light, Dark and System. System is stored as no `theme` key at all, and then the page follows the OS theme live.
 
 ## Pages and routes
 
@@ -28,6 +28,17 @@ pnpm --filter @careeroops/web lint        # oxlint
 - Each page names its browser tab with `<PageTitle title="..." />`.
 - The sidebar collapses to icons with the Collapse button at its bottom or Cmd/Ctrl+B. `localStorage['sidebar-collapsed']` remembers the choice.
 - Desktop only for now: `index.html` sets a 1024px viewport, so phones show the desktop layout zoomed out. `src/components/ui/sidebar.tsx` is edited to match, so don't re-add it with `shadcn add`.
+
+## API
+
+- The app calls the API on relative paths such as `/api/health`. In dev, Vite proxies `/api` to `http://localhost:${PORT}`, with `PORT` taken from the repo-root `.env`, so there is no CORS to set up.
+- Server data is loaded with `useQuery` from TanStack Query. The one `QueryClient` lives in `src/main.tsx`.
+- The status at the bottom of the sidebar polls `/api/health`. To see it green, start Postgres and the API from the repo root:
+
+```bash
+pnpm db:up
+pnpm dev:api
+```
 
 ## Components
 

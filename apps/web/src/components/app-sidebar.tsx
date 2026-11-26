@@ -18,6 +18,8 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@/components/ui/sidebar'
+import { HealthStatus } from '@/components/health-status'
+import { ThemeMenu } from '@/components/theme-menu'
 
 const NAV = [
   { to: '/feed', label: 'Feed', icon: Radar },
@@ -52,7 +54,11 @@ export function AppSidebar() {
         </nav>
       </SidebarContent>
       <SidebarFooter>
-        <CollapseButton />
+        <SidebarMenu>
+          <HealthStatus />
+          <ThemeMenu />
+          <CollapseButton />
+        </SidebarMenu>
       </SidebarFooter>
     </Sidebar>
   )
@@ -63,19 +69,17 @@ function CollapseButton() {
   const { open, toggleSidebar } = useSidebar()
 
   return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <SidebarMenuButton
-          onClick={toggleSidebar}
-          aria-expanded={open}
-          tooltip="Expand the menu"
-          className="text-muted-foreground"
-        >
-          {open ? <PanelLeftClose /> : <PanelLeftOpen />}
-          <span>Collapse</span>
-        </SidebarMenuButton>
-      </SidebarMenuItem>
-    </SidebarMenu>
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        onClick={toggleSidebar}
+        aria-expanded={open}
+        tooltip="Expand the menu"
+        className="text-muted-foreground"
+      >
+        {open ? <PanelLeftClose /> : <PanelLeftOpen />}
+        <span>Collapse</span>
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   )
 }
 
