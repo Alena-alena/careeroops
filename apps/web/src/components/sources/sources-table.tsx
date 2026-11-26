@@ -143,7 +143,14 @@ function SourceRow({ source, onDeleted }: { source: Source; onDeleted: (message:
                 marked or wrote notes on. This can’t be undone; to stop checking without losing jobs, pause it instead.
               </span>
               <span className="flex shrink-0 gap-1.5">
-                <Button size="sm" variant="outline" onClick={() => setConfirming(false)} disabled={remove.isPending}>
+                {/* Focus lands on the safe choice, so a keyboard user hears the question */}
+                <Button
+                  size="sm"
+                  variant="outline"
+                  autoFocus
+                  onClick={() => setConfirming(false)}
+                  disabled={remove.isPending}
+                >
                   Cancel
                 </Button>
                 <Button
