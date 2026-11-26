@@ -19,8 +19,20 @@ export async function getJson<T>(
     throw new BoardUnavailableError(`${url} answered ${res.status}`);
   }
 
-  // An HTML error page or a changed API both end up here
-  const parsed = schema.safeParse(await res.json().catch(() => undefined));
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch (err) {
+    // The timeout also cancels reading a large body, which lands here too
+    const reason =
+      err instanceof DOMException && err.name === 'TimeoutError'
+        ? 'did not finish in time'
+        : 'is not JSON';
+    throw new BoardUnavailableError(`Answer from ${url} ${reason}`);
+  }
+
+  // JSON of another shape: the API changed
+  const parsed = schema.safeParse(body);
   if (!parsed.success) {
     throw new BoardUnavailableError(`Unexpected answer from ${url}`);
   }

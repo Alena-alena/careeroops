@@ -105,6 +105,32 @@ describe('GreenhouseAdapter', () => {
       await expect(adapter.fetchJobs('typo')).resolves.toBeNull();
     });
 
+    it('keeps one job per id when the board lists a job twice', async () => {
+      fetch.mockResolvedValue(json({ jobs: [job(), job({ title: 'Copy' })] }));
+
+      const jobs = await adapter.fetchJobs('netlify');
+      expect(jobs).toHaveLength(1);
+      expect(jobs?.[0].title).toBe('Senior Engineer  ');
+    });
+
+    it('throws BoardUnavailableError when no job has the expected shape', async () => {
+      // As if Greenhouse renamed absolute_url: an empty list here would make
+      // the sync close every job of the company
+      fetch.mockResolvedValue(
+        json({ jobs: [job({ absolute_url: undefined }), job({ id: 'x' })] }),
+      );
+
+      await expect(adapter.fetchJobs('netlify')).rejects.toThrow(
+        'netlify: none of 2 jobs has the expected shape',
+      );
+    });
+
+    it('returns an empty list for a board with no open jobs', async () => {
+      fetch.mockResolvedValue(json({ jobs: [] }));
+
+      await expect(adapter.fetchJobs('netlify')).resolves.toEqual([]);
+    });
+
     it.each([
       ['a 5xx', () => json({}, 503)],
       ['an HTML page', () => new Response('<html>maintenance</html>')],
@@ -114,6 +140,18 @@ describe('GreenhouseAdapter', () => {
 
       await expect(adapter.fetchJobs('netlify')).rejects.toBeInstanceOf(
         BoardUnavailableError,
+      );
+    });
+
+    it('says when the body stopped downloading because of the timeout', async () => {
+      const res = new Response('{}');
+      vi.spyOn(res, 'json').mockRejectedValue(
+        new DOMException('timed out', 'TimeoutError'),
+      );
+      fetch.mockResolvedValue(res);
+
+      await expect(adapter.fetchJobs('netlify')).rejects.toThrow(
+        'did not finish in time',
       );
     });
 

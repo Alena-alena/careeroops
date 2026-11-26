@@ -1,7 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { getJson } from './http.js';
-import type { AdapterJob, BoardInfo, SourceAdapter } from './source-adapter.js';
+import {
+  BoardUnavailableError,
+  type AdapterJob,
+  type BoardInfo,
+  type SourceAdapter,
+} from './source-adapter.js';
 
 const API = 'https://boards-api.greenhouse.io/v1/boards';
 // The board and the job list without text are small and fast
@@ -56,7 +61,9 @@ export class GreenhouseAdapter implements SourceAdapter {
     );
     if (!answer) return null;
 
-    const jobs: AdapterJob[] = [];
+    // Keyed by externalId: a job listed twice reaches ingestion once, and one
+    // upsert can't hit the same row twice
+    const jobs = new Map<string, AdapterJob>();
     let skipped = 0;
     for (const raw of answer.jobs) {
       const parsed = greenhouseJob.safeParse(raw);
@@ -64,14 +71,23 @@ export class GreenhouseAdapter implements SourceAdapter {
         skipped++;
         continue;
       }
-      jobs.push(toAdapterJob(parsed.data));
+      const job = toAdapterJob(parsed.data);
+      if (!jobs.has(job.externalId)) jobs.set(job.externalId, job);
+    }
+
+    // Jobs came back but none could be read: the format changed. An empty
+    // list here would make the sync close every job of the company.
+    if (answer.jobs.length > 0 && jobs.size === 0) {
+      throw new BoardUnavailableError(
+        `${boardId}: none of ${answer.jobs.length} jobs has the expected shape`,
+      );
     }
     if (skipped > 0) {
       this.logger.warn(
         `${boardId}: skipped ${skipped} jobs of unexpected shape`,
       );
     }
-    return jobs;
+    return [...jobs.values()];
   }
 }
 
