@@ -33,12 +33,7 @@ pnpm --filter @careeroops/web lint        # oxlint
 
 - The app calls the API on relative paths such as `/api/health`. In dev, Vite proxies `/api` to `http://localhost:${PORT}`, with `PORT` taken from the repo-root `.env`, so there is no CORS to set up.
 - Server data is loaded with `useQuery` from TanStack Query. The one `QueryClient` lives in `src/main.tsx`.
-- The status at the bottom of the sidebar polls `/api/health`. To see it green, start Postgres and the API from the repo root:
-
-```bash
-pnpm db:up
-pnpm dev:api
-```
+- The status at the bottom of the sidebar polls `/api/health`. To see it green, run `pnpm dev` from the repo root: it starts Postgres, the API and this app together.
 
 ## Components
 

@@ -84,7 +84,7 @@ If `db:migrate` fails with only "exit code 1", drizzle-kit has hidden the reason
 
 ## Troubleshooting
 
-- **The sidebar says "API unreachable" (red).** The API is not running or failed at startup. Look at the `apps/api dev:` lines: a wrong `DATABASE_URL` or a missing `.env` is reported there, and `EADDRINUSE` means another process holds port 3000 (often an API started earlier in another tab). Stop it, or set another `PORT` in `.env`.
+- **The sidebar says "API unreachable" (red).** The API is not running or failed at startup. Look at the `apps/api dev:` lines: a wrong `DATABASE_URL` is reported there, and `EADDRINUSE` means another process holds port 3000 (often an API started earlier in another tab). Stop it, or set another `PORT` in `.env`.
 - **The sidebar says "API ok · DB down" (yellow).** Postgres is stopped: run `pnpm db:up`.
 - **Vite started on 5174, not 5173.** An older dev server still holds 5173. Stop it, or use the port Vite printed.
-- **`pnpm dev` stops at the database step.** Docker is not running, `.env` has no `POSTGRES_PASSWORD`, or another Postgres already uses port 5432 ("port is already allocated"): set another `POSTGRES_PORT` in `.env`.
+- **`pnpm dev` stops at the database step.** Docker is not running, there is no `.env` (copy it from `.env.example`), `.env` has no `POSTGRES_PASSWORD`, or another Postgres already uses port 5432 ("port is already allocated"): set another `POSTGRES_PORT` in `.env`.
