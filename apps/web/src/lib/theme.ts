@@ -23,6 +23,7 @@ export function setThemePreference(preference: ThemePreference): void {
     // Private mode or blocked storage: the theme still applies for this visit
   }
   applyTheme(preference)
+  listeners.forEach((notify) => notify())
 }
 
 function applyTheme(preference: ThemePreference): void {
@@ -30,11 +31,22 @@ function applyTheme(preference: ThemePreference): void {
   document.documentElement.classList.toggle('dark', dark)
 }
 
+// Components that show the choice subscribe here (useSyncExternalStore),
+// so they update when this tab or another one changes it
+const listeners = new Set<() => void>()
+
+export function subscribeThemePreference(notify: () => void): () => void {
+  listeners.add(notify)
+  return () => listeners.delete(notify)
+}
+
 // Repaint when the OS theme changes (matters only for "system") and when
 // another tab changes the choice: the storage event fires only in other tabs
 export function followSystemTheme(): void {
   darkQuery.addEventListener('change', () => applyTheme(getThemePreference()))
   window.addEventListener('storage', (event) => {
-    if (event.key === STORAGE_KEY || event.key === null) applyTheme(getThemePreference())
+    if (event.key !== STORAGE_KEY && event.key !== null) return
+    applyTheme(getThemePreference())
+    listeners.forEach((notify) => notify())
   })
 }

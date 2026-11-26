@@ -6,12 +6,15 @@ import { cn } from '@/lib/utils'
 const DOT = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad', pending: 'bg-faint' }
 
 export function HealthStatus() {
-  const { data, isPending, isError, isFetching, refetch } = useQuery({
+  const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['health'],
     queryFn: fetchHealth,
     // Poll while the tab is open; a failed check shows at once instead of retrying 3 times
     refetchInterval: 30_000,
     retry: false,
+    // By default queries pause when the browser is offline, but the API may be on
+    // localhost, and for a status a failed request is the honest answer anyway
+    networkMode: 'always',
   })
 
   const [tone, text] = isPending
@@ -24,10 +27,10 @@ export function HealthStatus() {
 
   return (
     <SidebarMenuItem>
-      {/* A click checks again right away; collapsed, the tooltip carries the text */}
+      {/* A click checks again right away (or joins the check already running);
+          collapsed, the tooltip carries the text */}
       <SidebarMenuButton
-        onClick={() => refetch()}
-        disabled={isFetching}
+        onClick={() => refetch({ cancelRefetch: false })}
         tooltip={text}
         aria-label={`${text}. Check again`}
         className="text-muted-foreground"

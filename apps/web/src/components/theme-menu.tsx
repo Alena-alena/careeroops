@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useSyncExternalStore } from 'react'
 import { Monitor, Moon, Sun } from 'lucide-react'
 import {
   DropdownMenu,
@@ -8,45 +8,66 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
-import { getThemePreference, setThemePreference, type ThemePreference } from '@/lib/theme'
+import {
+  getThemePreference,
+  setThemePreference,
+  subscribeThemePreference,
+  type ThemePreference,
+} from '@/lib/theme'
 
-const OPTIONS = [
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-  { value: 'system', label: 'System', icon: Monitor },
-] as const
+const OPTIONS = {
+  light: { label: 'Light', icon: Sun },
+  dark: { label: 'Dark', icon: Moon },
+  system: { label: 'System', icon: Monitor },
+} satisfies Record<ThemePreference, unknown>
+
+const ORDER: ThemePreference[] = ['light', 'dark', 'system']
 
 export function ThemeMenu() {
-  const [preference, setPreference] = useState<ThemePreference>(getThemePreference)
+  // The choice lives in localStorage, outside React: subscribing keeps the label
+  // right when another tab changes it
+  const preference = useSyncExternalStore(subscribeThemePreference, getThemePreference)
 
-  function choose(value: string) {
-    const next = value as ThemePreference
-    setThemePreference(next)
-    setPreference(next)
-  }
+  const pickedByPointer = useRef(false)
 
-  const current = OPTIONS.find((o) => o.value === preference) ?? OPTIONS[2]
+  const current = OPTIONS[preference]
   const label = `Theme: ${current.label}`
 
   return (
     <SidebarMenuItem>
-      {/* Re-read on open: another tab may have changed the choice since this one rendered */}
-      <DropdownMenu onOpenChange={(open) => open && setPreference(getThemePreference())}>
+      <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <SidebarMenuButton tooltip={label} className="text-muted-foreground">
             <current.icon />
             <span>{label}</span>
           </SidebarMenuButton>
         </DropdownMenuTrigger>
-        {/* Opens to the right of the sidebar, so it never covers the menu */}
-        <DropdownMenuContent side="right" align="end">
-          <DropdownMenuRadioGroup value={preference} onValueChange={choose}>
-            {OPTIONS.map(({ value, label, icon: Icon }) => (
-              <DropdownMenuRadioItem key={value} value={value}>
-                <Icon />
-                {label}
-              </DropdownMenuRadioItem>
-            ))}
+        {/* Opens to the right of the sidebar, so it never covers the menu.
+            On close Radix refocuses the trigger, and focus opens its tooltip:
+            right for the keyboard, but after a mouse pick the tooltip would stay up */}
+        <DropdownMenuContent
+          side="right"
+          align="end"
+          onPointerDownCapture={() => (pickedByPointer.current = true)}
+          onKeyDownCapture={() => (pickedByPointer.current = false)}
+          onCloseAutoFocus={(event) => {
+            if (pickedByPointer.current) event.preventDefault()
+            pickedByPointer.current = false
+          }}
+        >
+          <DropdownMenuRadioGroup
+            value={preference}
+            onValueChange={(value) => setThemePreference(value as ThemePreference)}
+          >
+            {ORDER.map((value) => {
+              const { label, icon: Icon } = OPTIONS[value]
+              return (
+                <DropdownMenuRadioItem key={value} value={value}>
+                  <Icon />
+                  {label}
+                </DropdownMenuRadioItem>
+              )
+            })}
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
       </DropdownMenu>
