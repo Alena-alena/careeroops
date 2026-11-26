@@ -1,0 +1,31 @@
+import type { Provider } from '../board-link.js';
+
+// What the check shows before a source is added
+export type BoardInfo = { name: string; jobCount: number };
+
+// One job as the board gives it, in the same shape for every provider.
+// Cleaning it up (HTML to text, trimming, the content hash) is task 6.
+export type AdapterJob = {
+  // The job's ID on the board, as text: Greenhouse uses numbers, others UUIDs
+  externalId: string;
+  title: string;
+  applyUrl: string;
+  locationRaw: string | null;
+  postedAt: Date | null;
+  contentHtml: string;
+};
+
+// The board did not give a usable answer: timeout, network error, 5xx or an
+// unexpected body. Different from "no such board", which is a normal answer.
+export class BoardUnavailableError extends Error {}
+
+// Everything the rest of the app knows about a job board. Ingestion, the
+// check and the feed work with these types only; Lever and Ashby in M7 are
+// new classes that implement this interface, with no changes elsewhere.
+export interface SourceAdapter {
+  readonly provider: Provider;
+  // null when the board does not exist
+  getBoard(boardId: string): Promise<BoardInfo | null>;
+  // Every open job on the board; null when the board does not exist
+  fetchJobs(boardId: string): Promise<AdapterJob[] | null>;
+}

@@ -7,19 +7,13 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { parseBoardLink, type Provider } from './board-link.js';
-import {
-  BoardUnavailableError,
-  GreenhouseClient,
-} from './greenhouse.client.js';
+import { AdapterRegistry } from './adapters/adapter-registry.js';
+import { BoardUnavailableError } from './adapters/source-adapter.js';
 import {
   DuplicateSourceError,
   SourcesRepository,
   type SourceView,
 } from './sources.repository.js';
-
-// Providers that can be synced. Lever and Ashby links are recognised but
-// answered as unsupported until their adapters exist (M7).
-const SUPPORTED: readonly Provider[] = ['greenhouse'];
 
 export type CheckResult =
   | {
@@ -48,22 +42,24 @@ export class SourcesService {
 
   constructor(
     private readonly repository: SourcesRepository,
-    private readonly greenhouse: GreenhouseClient,
+    private readonly adapters: AdapterRegistry,
   ) {}
 
   // Checks a pasted link without saving anything
   async check(link: string): Promise<CheckResult> {
     const board = parseBoardLink(link);
     if (!board) return { status: 'unsupported', provider: null, boardId: null };
-    if (!SUPPORTED.includes(board.provider))
-      return { status: 'unsupported', ...board };
+    // Lever and Ashby links are recognised, but without an adapter (M7)
+    // they are unsupported
+    const adapter = this.adapters.get(board.provider);
+    if (!adapter) return { status: 'unsupported', ...board };
 
     // Before the network call: a board already added needs no request
     const sourceId = await this.repository.findIdByBoard(board);
     if (sourceId !== null) return { status: 'duplicate', ...board, sourceId };
 
     try {
-      const found = await this.greenhouse.getBoard(board.boardId);
+      const found = await adapter.getBoard(board.boardId);
       if (!found) return { status: 'not_found', ...board };
       return {
         status: 'found',
