@@ -1,7 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, notExists, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/db.module.js';
-import { companies, ingestRuns, sources } from '../db/schema.js';
+import {
+  applications,
+  companies,
+  ingestRuns,
+  jobs,
+  sources,
+} from '../db/schema.js';
 import type { BoardLink } from './board-link.js';
 
 // What the API returns for a source: the board plus its company's name
@@ -99,15 +105,42 @@ export class SourcesRepository {
     return rows.length > 0;
   }
 
-  // Returns false when there is no such source. Its runs go with it (cascade)
-  // and its jobs stay with no source (set null); task 9 decides which of
-  // those jobs to delete.
-  async delete(id: number): Promise<boolean> {
-    const rows = await this.db
-      .delete(sources)
-      .where(eq(sources.id, id))
-      .returning({ id: sources.id });
-    return rows.length > 0;
+  // Deletes a source with its runs and the jobs I never touched. Jobs with
+  // an application row (a status or a note) stay, closed and with no source.
+  // Returns null when there is no such source.
+  async delete(
+    id: number,
+  ): Promise<{ deletedJobs: number; keptJobs: number } | null> {
+    return this.db.transaction(async (tx) => {
+      // FOR UPDATE waits for a sync of this source to commit (its inserts
+      // hold a key-share lock on the row), so jobs it just added are seen
+      const [source] = await tx
+        .select({ id: sources.id })
+        .from(sources)
+        .where(eq(sources.id, id))
+        .for('update');
+      if (!source) return null;
+
+      const touched = tx
+        .select({ one: sql`1` })
+        .from(applications)
+        .where(eq(applications.jobId, jobs.id));
+      const deleted = await tx
+        .delete(jobs)
+        .where(and(eq(jobs.sourceId, id), notExists(touched)))
+        .returning({ id: jobs.id });
+
+      // What's left is mine: keep it, labelled closed (a date already set stays)
+      const kept = await tx
+        .update(jobs)
+        .set({ closedAt: sql`coalesce(${jobs.closedAt}, now())` })
+        .where(eq(jobs.sourceId, id))
+        .returning({ id: jobs.id });
+
+      // Runs go with it (cascade); the kept jobs get source_id NULL (set null)
+      await tx.delete(sources).where(eq(sources.id, id));
+      return { deletedJobs: deleted.length, keptJobs: kept.length };
+    });
   }
 
   private selectView() {

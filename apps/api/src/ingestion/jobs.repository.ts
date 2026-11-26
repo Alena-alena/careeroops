@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, eq, isNull, lt, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, lt, notExists, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/db.module.js';
 import { jobs } from '../db/schema.js';
+import { alias } from 'drizzle-orm/pg-core';
 import type { NormalizedJob } from './normalize-job.js';
 
 export type RunCounts = {
@@ -45,6 +46,15 @@ export class JobsRepository {
       ...new Map(input.jobs.map((job) => [job.externalId, job])).values(),
     ];
     return this.db.transaction(async (tx) => {
+      // Jobs I kept when a source of this company was deleted have no source.
+      // If the board lists them again, they belong to this source once more:
+      // the upsert below then updates them instead of adding duplicates.
+      await this.adoptKeptJobs(
+        tx,
+        input,
+        unique.map((j) => j.externalId),
+      );
+
       // What we had before: decides new / updated / unchanged. Postgres 17
       // can't return the old row from an upsert, so we read it first.
       const before = new Map(
@@ -115,5 +125,36 @@ export class JobsRepository {
       counts.closed = closed.length;
       return counts;
     });
+  }
+
+  private async adoptKeptJobs(
+    tx: Parameters<Parameters<Db['transaction']>[0]>[0],
+    input: SyncJobsInput,
+    externalIds: string[],
+  ): Promise<void> {
+    if (externalIds.length === 0) return;
+    const sibling = alias(jobs, 'sibling');
+    await tx
+      .update(jobs)
+      .set({ sourceId: input.sourceId })
+      .where(
+        and(
+          isNull(jobs.sourceId),
+          eq(jobs.companyId, input.companyId),
+          inArray(jobs.externalId, externalIds),
+          // Never two rows for one (source_id, external_id)
+          notExists(
+            tx
+              .select({ one: sql`1` })
+              .from(sibling)
+              .where(
+                and(
+                  eq(sibling.sourceId, input.sourceId),
+                  eq(sibling.externalId, jobs.externalId),
+                ),
+              ),
+          ),
+        ),
+      );
   }
 }

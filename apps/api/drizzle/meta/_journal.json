@@ -29,6 +29,13 @@
       "when": 1795731936318,
       "tag": "0003_one_running_run_per_source",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795732733664,
+      "tag": "0004_applications",
+      "breakpoints": true
     }
   ]
 }

@@ -23,6 +23,6 @@ All routes live under `/api`. Configuration comes from the root `.env` and is va
 | `POST /api/sources/check` | Reads a job board out of `{ "link" }` and answers `found`, `duplicate`, `not_found` or `unsupported`; saves nothing |
 | `PATCH /api/sources/:id` | `{ "paused": true \| false }`: pauses or resumes a source; 404 if there is none |
 | `POST /api/sources/:id/sync` | Reads the board and makes the source's jobs match it; 200 with the run (`new`, `updated`, `unchanged`, `closed` counts). 409 if the source is paused or already syncing, 422 if the board is gone, 502 if it did not answer: the run is recorded as failed and no job is closed |
-| `DELETE /api/sources/:id` | 204; its runs are deleted, its jobs stay with no source; 404 if there is none |
+| `DELETE /api/sources/:id` | 200 with `{ deletedJobs, keptJobs }`: its runs and the jobs I never touched are deleted; jobs with an application row (a status or a note) stay, closed and with no source. 404 if there is none |
 
 Request bodies are validated with Zod: a handler declares `@Body({ schema })`, and the `StandardSchemaValidationPipe` from `setupApp()` answers 400 when the body doesn't match.

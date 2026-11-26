@@ -112,15 +112,26 @@ describe('SourcesService: add, pause, delete', () => {
     expect(repository.setPaused).toHaveBeenCalledWith(1, true);
   });
 
-  it.each([
-    ['pausing', () => service.setPaused(99, true), 'setPaused'],
-    ['deleting', () => service.remove(99), 'delete'],
-  ] as const)(
-    'answers 404 when %s a source that does not exist',
-    async (_, call, method) => {
-      repository[method].mockResolvedValue(false);
+  it('answers 404 when pausing a source that does not exist', async () => {
+    repository.setPaused.mockResolvedValue(false);
 
-      await expect(call()).rejects.toBeInstanceOf(NotFoundException);
-    },
-  );
+    await expect(service.setPaused(99, true)).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('answers 404 when deleting a source that does not exist', async () => {
+    repository.delete.mockResolvedValue(null);
+
+    await expect(service.remove(99)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  it('returns how many jobs went and how many stayed', async () => {
+    repository.delete.mockResolvedValue({ deletedJobs: 5, keptJobs: 1 });
+
+    await expect(service.remove(1)).resolves.toEqual({
+      deletedJobs: 5,
+      keptJobs: 1,
+    });
+  });
 });

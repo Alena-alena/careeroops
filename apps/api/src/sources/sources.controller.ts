@@ -50,8 +50,8 @@ export class SourcesController {
     return this.sources.setPaused(id, body.paused);
   }
 
+  // 200 with { deletedJobs, keptJobs }: the page can say what stayed
   @Delete(':id')
-  @HttpCode(204)
   remove(@Param('id', { schema: idParam }) id: number) {
     return this.sources.remove(id);
   }
