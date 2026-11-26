@@ -58,11 +58,9 @@ export function AppSidebar() {
   )
 }
 
-// As in the prototype: the toggle sits at the bottom of the sidebar. On a phone
-// the sidebar is a sheet instead, opened from the header, so it is hidden there
+// As in the prototype: the toggle sits at the bottom of the sidebar
 function CollapseButton() {
-  const { open, isMobile, toggleSidebar } = useSidebar()
-  if (isMobile) return null
+  const { open, toggleSidebar } = useSidebar()
 
   return (
     <SidebarMenu>
@@ -84,14 +82,12 @@ function CollapseButton() {
 function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: LucideIcon }) {
   // end: false keeps the item active on nested pages, e.g. /feed/123
   const active = useMatch({ path: to, end: false }) !== null
-  const { isMobile, setOpenMobile } = useSidebar()
 
   return (
     <SidebarMenuItem>
       {/* asChild: the button's styles go onto the NavLink, so it stays a real <a> */}
       <SidebarMenuButton asChild isActive={active} tooltip={label}>
-        {/* On a phone the menu is a sheet over the page: close it once a page is picked */}
-        <NavLink to={to} onClick={() => isMobile && setOpenMobile(false)}>
+        <NavLink to={to}>
           <Icon />
           <span>{label}</span>
         </NavLink>
