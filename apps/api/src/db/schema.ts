@@ -102,5 +102,8 @@ export const jobs = pgTable(
     // The upsert key of ingestion
     unique('jobs_source_id_external_id_unique').on(t.sourceId, t.externalId),
     index().on(t.companyId),
+    // Deleting a source cascades to its runs, and each run sets this column
+    // to NULL: without an index that is a full scan of jobs per run
+    index().on(t.firstSeenRunId),
   ],
 );
