@@ -51,7 +51,7 @@ export function normalizeJob(job: AdapterJob): NormalizedJob {
 export function htmlToText(html: string): string {
   const text = convert(html, TEXT_OPTIONS);
   return text
-    .replace(/ /g, ' ') // non-breaking spaces from &nbsp;
+    .replace(/\u00a0/g, ' ') // non-breaking spaces from &nbsp;
     .replace(/[ \t]+\n/g, '\n') // trailing spaces on a line
     .replace(/\n{3,}/g, '\n\n') // at most one empty line between blocks
     .trim();
