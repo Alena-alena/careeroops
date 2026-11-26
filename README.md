@@ -39,4 +39,17 @@ docker compose -f infra/docker-compose.yml --env-file .env ps
 
 To drop the flag on your machine, link the file once (git ignores the link): `ln -s ../.env infra/.env`.
 
+### Migrations
+
+The schema lives in `apps/api/src/db/schema.ts`; drizzle-kit turns changes in it into SQL files in `apps/api/drizzle/`.
+
+```bash
+pnpm db:migrate    # apply new migrations; run after db:up and after every pull
+pnpm db:generate   # after editing schema.ts: write the next migration, then commit it
+```
+
+Never edit a migration that is already applied anywhere: databases that ran it won't run it again. Fix mistakes with a new migration.
+
+If `db:migrate` fails with only "exit code 1", drizzle-kit has hidden the reason. The usual one is a password mismatch: `POSTGRES_PASSWORD` is applied only when the volume is created, so after changing it in `.env` run `pnpm db:down -v` (wipes data) or `ALTER USER` in psql.
+
 The API and web app instructions are added as the apps appear.
