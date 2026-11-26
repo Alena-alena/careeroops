@@ -60,7 +60,7 @@ describe('GreenhouseAdapter', () => {
           applyUrl: 'https://job-boards.greenhouse.io/netlify/jobs/8861222002',
           locationRaw: 'Remote',
           postedAt: new Date('2026-10-02T23:35:48Z'),
-          contentHtml: '&lt;p&gt;About the team&lt;/p&gt;',
+          contentHtml: '<p>About the team</p>',
         },
       ]);
       expect(fetch).toHaveBeenCalledWith(
