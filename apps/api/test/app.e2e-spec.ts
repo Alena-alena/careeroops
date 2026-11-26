@@ -1,45 +1,63 @@
-import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { INestApplication, Logger } from '@nestjs/common';
 import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
+import { DRIZZLE } from './../src/db/db.module.js';
 import { setupApp } from './../src/setup-app.js';
 
-describe('AppController (e2e)', () => {
+describe('API (e2e)', () => {
   let app: INestApplication<App>;
+  // Stands in for the Drizzle client, so no database is needed
+  const execute = vi.fn();
 
-  beforeAll(() => {
+  beforeAll(async () => {
     // Real env vars win over .env, so the test doesn't depend on a local .env file.
-    // Nothing connects to the database yet; only the URL format is checked.
+    // The pool is lazy and DRIZZLE is replaced, so nothing connects to this URL.
     vi.stubEnv('DATABASE_URL', 'postgres://test:test@localhost:5432/test');
-  });
 
-  afterAll(() => {
-    vi.unstubAllEnvs();
-  });
-
-  beforeEach(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
+    const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
-    }).compile();
+    })
+      .overrideProvider(DRIZZLE)
+      .useValue({ execute })
+      .compile();
 
     app = moduleFixture.createNestApplication();
     setupApp(app);
     await app.init();
   });
 
-  it('/api (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/api')
-      .expect(200)
-      .expect('Hello World!');
+  afterEach(() => {
+    execute.mockReset();
+    vi.restoreAllMocks();
   });
 
-  it('/ (GET) is not served without the api prefix', () => {
-    return request(app.getHttpServer()).get('/').expect(404);
-  });
-
-  afterEach(async () => {
+  afterAll(async () => {
     await app.close();
+    vi.unstubAllEnvs();
+  });
+
+  it('GET /api/health returns 200 when the DB answers', async () => {
+    execute.mockResolvedValue({ rows: [{ '?column?': 1 }] });
+
+    await request(app.getHttpServer())
+      .get('/api/health')
+      .expect(200)
+      .expect({ status: 'ok', api: 'ok', db: 'ok' });
+  });
+
+  it('GET /api/health returns 503 when the DB is down', async () => {
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    execute.mockRejectedValue(new Error('ECONNREFUSED'));
+
+    await request(app.getHttpServer())
+      .get('/api/health')
+      .expect(503)
+      .expect({ status: 'error', api: 'ok', db: 'down' });
+  });
+
+  it('GET / is not served without the api prefix', () => {
+    return request(app.getHttpServer()).get('/').expect(404);
   });
 });
