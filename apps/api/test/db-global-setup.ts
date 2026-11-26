@@ -23,7 +23,8 @@ export default async function setup(): Promise<void> {
     'SELECT 1 FROM pg_database WHERE datname = $1',
     [name],
   );
-  // CREATE DATABASE takes no parameters; the name is our own constant
+  // CREATE DATABASE takes no parameters, so the name is pasted in. It is
+  // safe only because testDatabaseUrl() allows nothing but [a-z0-9_]...._test
   if (!rowCount) await client.query(`CREATE DATABASE "${name}"`);
   await client.end();
 
