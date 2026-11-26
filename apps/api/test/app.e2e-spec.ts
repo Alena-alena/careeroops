@@ -57,6 +57,25 @@ describe('API (e2e)', () => {
       .expect({ status: 'error', api: 'ok', db: 'down' });
   });
 
+  it('POST /api/sources/check rejects a body without a link', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/sources/check')
+      .send({ url: 'https://job-boards.greenhouse.io/netlify' })
+      .expect(400);
+
+    expect(res.body.message).toEqual(
+      expect.arrayContaining([expect.stringContaining('link')]),
+    );
+  });
+
+  it('POST /api/sources/check answers unsupported for a careers page', async () => {
+    await request(app.getHttpServer())
+      .post('/api/sources/check')
+      .send({ link: 'https://stripe.com/jobs' })
+      .expect(200)
+      .expect({ status: 'unsupported', provider: null, boardId: null });
+  });
+
   it('GET / is not served without the api prefix', () => {
     return request(app.getHttpServer()).get('/').expect(404);
   });
