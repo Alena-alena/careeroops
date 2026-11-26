@@ -4,6 +4,7 @@ import request from 'supertest';
 import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { DRIZZLE } from './../src/db/db.module.js';
+import { RunsRepository } from './../src/ingestion/runs.repository.js';
 import { setupApp } from './../src/setup-app.js';
 
 describe('API (e2e)', () => {
@@ -21,6 +22,10 @@ describe('API (e2e)', () => {
     })
       .overrideProvider(DRIZZLE)
       .useValue({ execute })
+      // At startup the sync marks interrupted runs failed; there is no
+      // database here, so that step is stubbed
+      .overrideProvider(RunsRepository)
+      .useValue({ failInterrupted: vi.fn().mockResolvedValue(0) })
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -92,6 +97,12 @@ describe('API (e2e)', () => {
       undefined,
     ],
     ['POST without a link', 'post', '/api/sources', {}],
+    [
+      'a sync with an id that is not a number',
+      'post',
+      '/api/sources/abc/sync',
+      undefined,
+    ],
   ] as const)('answers 400 to %s', async (_, method, path, body) => {
     await request(app.getHttpServer())[method](path).send(body).expect(400);
     expect(execute).not.toHaveBeenCalled();

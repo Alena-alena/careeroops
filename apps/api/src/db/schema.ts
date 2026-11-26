@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   index,
@@ -7,6 +8,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 // Columns are camelCase here and snake_case in Postgres: `casing` in
@@ -68,8 +70,15 @@ export const ingestRuns = pgTable(
     closedCount: integer().notNull().default(0),
     error: text(),
   },
-  // "Last run" of a source on the Sources page
-  (t) => [index().on(t.sourceId, t.startedAt.desc())],
+  (t) => [
+    // "Last run" of a source on the Sources page
+    index().on(t.sourceId, t.startedAt.desc()),
+    // At most one running sync per source: a second start fails on this
+    // index instead of two runs writing the same jobs at once
+    uniqueIndex('ingest_runs_one_running_per_source')
+      .on(t.sourceId)
+      .where(sql`${t.status} = 'running'`),
+  ],
 );
 
 export const jobs = pgTable(

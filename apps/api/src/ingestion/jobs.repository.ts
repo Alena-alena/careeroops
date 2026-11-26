@@ -1,18 +1,24 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, isNull, lt, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/db.module.js';
 import { jobs } from '../db/schema.js';
 import type { NormalizedJob } from './normalize-job.js';
 
-export type UpsertCounts = { new: number; updated: number; unchanged: number };
+export type RunCounts = {
+  new: number;
+  updated: number;
+  unchanged: number;
+  closed: number;
+};
 
-export type UpsertJobsInput = {
+export type SyncJobsInput = {
   sourceId: number;
   companyId: number;
   runId: number;
-  // One timestamp for the whole run: every job seen in it has the same
-  // last_seen_at, which is how closing in task 9 finds the ones not seen
+  // One timestamp for the whole run: every job seen in it gets it as
+  // last_seen_at, and any open job of the source with an older one is closed
   seenAt: Date;
+  // Every open job on the board: a job missing here is closed
   jobs: NormalizedJob[];
 };
 
@@ -26,10 +32,13 @@ const excluded = (column: string) => sql.raw(`excluded.${column}`);
 export class JobsRepository {
   constructor(@Inject(DRIZZLE) private readonly db: Db) {}
 
-  // Inserts new jobs and updates known ones, keyed by (source_id, external_id).
-  // Running it twice with the same jobs changes nothing but last_seen_at:
-  // that is what makes a sync safe to repeat.
-  async upsertJobs(input: UpsertJobsInput): Promise<UpsertCounts> {
+  // Makes the source's jobs match the board's list: inserts new jobs, updates
+  // known ones (keyed by source_id + external_id) and closes the ones that
+  // are gone, all in one transaction. Running it twice with the same list
+  // changes nothing but last_seen_at: that is what makes a sync safe to repeat.
+  // Call it only with a list the board really returned: an empty list closes
+  // every job of the source.
+  async syncJobs(input: SyncJobsInput): Promise<RunCounts> {
     // One row per external id: a second row for the same key in one upsert
     // would fail the whole batch ("cannot affect row a second time")
     const unique = [
@@ -51,7 +60,7 @@ export class JobsRepository {
         ).map((row) => [row.externalId, row]),
       );
 
-      const counts: UpsertCounts = { new: 0, updated: 0, unchanged: 0 };
+      const counts: RunCounts = { new: 0, updated: 0, unchanged: 0, closed: 0 };
       for (const job of unique) {
         const old = before.get(job.externalId);
         if (!old) counts.new++;
@@ -90,6 +99,20 @@ export class JobsRepository {
             },
           });
       }
+
+      // Open jobs this run didn't see: they left the board
+      const closed = await tx
+        .update(jobs)
+        .set({ closedAt: input.seenAt })
+        .where(
+          and(
+            eq(jobs.sourceId, input.sourceId),
+            isNull(jobs.closedAt),
+            lt(jobs.lastSeenAt, input.seenAt),
+          ),
+        )
+        .returning({ id: jobs.id });
+      counts.closed = closed.length;
       return counts;
     });
   }

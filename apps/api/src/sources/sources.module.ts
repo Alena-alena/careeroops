@@ -22,5 +22,7 @@ import { SourcesService } from './sources.service.js';
     },
     AdapterRegistry,
   ],
+  // The sync in IngestionModule reads sources and reaches boards through these
+  exports: [SourcesRepository, AdapterRegistry],
 })
 export class SourcesModule {}
