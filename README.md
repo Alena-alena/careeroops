@@ -13,6 +13,8 @@ A job radar with AI fit assessment: it watches the career pages of companies I c
 
 The Python AI service (`services/ai`) is added in M3.
 
+Each file in `docs/decisions` records one decision: the context, the choice, the alternatives and the consequences. A new decision gets the next number. When a decision changes, a new record replaces it and the old one is marked Superseded instead of being edited. Records refer to the plan in two scales: stage 1 is the MVP, built in milestones M0–M8, and stages 2–5 come after it.
+
 ## Requirements
 
 Node 24 (see `.nvmrc`), Docker, and pnpm in the version pinned in `package.json`. The simplest way to get it: run `corepack enable` once.
