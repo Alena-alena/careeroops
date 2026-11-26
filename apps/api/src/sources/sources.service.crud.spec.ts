@@ -35,6 +35,7 @@ describe('SourcesService: add, pause, delete', () => {
     paused: false,
     createdAt: new Date('2026-11-27T10:00:00Z'),
     company: { id: 1, name: 'Netlify' },
+    lastRun: null,
   };
 
   beforeEach(() => {

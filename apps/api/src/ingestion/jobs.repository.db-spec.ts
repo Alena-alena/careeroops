@@ -20,7 +20,7 @@ const job = (
   ...overrides,
 });
 
-describe('JobsRepository.upsertJobs (database)', () => {
+describe('JobsRepository.syncJobs (database)', () => {
   let db: Db;
   let pool: Pool;
   let repository: JobsRepository;
@@ -30,7 +30,8 @@ describe('JobsRepository.upsertJobs (database)', () => {
   const newRun = async (source = sourceId) => {
     const [run] = await db
       .insert(ingestRuns)
-      .values({ sourceId: source })
+      // Finished: only one run per source may be running at a time
+      .values({ sourceId: source, status: 'succeeded' })
       .returning({ id: ingestRuns.id });
     return run.id;
   };
@@ -39,7 +40,7 @@ describe('JobsRepository.upsertJobs (database)', () => {
     seenAt: Date,
     source = sourceId,
   ) =>
-    repository.upsertJobs({
+    repository.syncJobs({
       sourceId: source,
       companyId,
       runId: await newRun(source),
@@ -74,6 +75,7 @@ describe('JobsRepository.upsertJobs (database)', () => {
       new: 2,
       updated: 0,
       unchanged: 0,
+      closed: 0,
     });
 
     const saved = await rows();
@@ -96,6 +98,7 @@ describe('JobsRepository.upsertJobs (database)', () => {
       new: 0,
       updated: 0,
       unchanged: 2,
+      closed: 0,
     });
 
     for (const row of await rows()) {
@@ -118,7 +121,7 @@ describe('JobsRepository.upsertJobs (database)', () => {
       day2,
     );
 
-    expect(result).toEqual({ new: 0, updated: 1, unchanged: 1 });
+    expect(result).toEqual({ new: 0, updated: 1, unchanged: 1, closed: 0 });
     expect((await rows())[0]).toMatchObject({
       title: 'Staff Engineer',
       contentHash: 'hash-1-v2',
@@ -137,6 +140,7 @@ describe('JobsRepository.upsertJobs (database)', () => {
       new: 0,
       updated: 1,
       unchanged: 0,
+      closed: 0,
     });
     expect((await rows())[0].contentHash).toBe('hash-1');
   });
@@ -149,6 +153,7 @@ describe('JobsRepository.upsertJobs (database)', () => {
       new: 0,
       updated: 1,
       unchanged: 0,
+      closed: 0,
     });
     expect((await rows())[0].closedAt).toBeNull();
   });
@@ -164,6 +169,7 @@ describe('JobsRepository.upsertJobs (database)', () => {
       new: 1,
       updated: 0,
       unchanged: 0,
+      closed: 0,
     });
     expect(await rows()).toHaveLength(2);
   });
@@ -174,6 +180,7 @@ describe('JobsRepository.upsertJobs (database)', () => {
     await expect(upsert(many, day1)).resolves.toMatchObject({ new: 1_200 });
     await expect(upsert(many, day2)).resolves.toMatchObject({
       unchanged: 1_200,
+      closed: 0,
     });
     const [{ count }] = await db
       .execute<{ count: string }>(sql`SELECT count(*) FROM jobs`)
@@ -184,8 +191,51 @@ describe('JobsRepository.upsertJobs (database)', () => {
   it('stores a job listed twice in one call once', async () => {
     await expect(
       upsert([job('1'), job('1', { title: 'Copy' })], day1),
-    ).resolves.toEqual({ new: 1, updated: 0, unchanged: 0 });
+    ).resolves.toEqual({ new: 1, updated: 0, unchanged: 0, closed: 0 });
     expect(await rows()).toHaveLength(1);
+  });
+
+  describe('closing', () => {
+    const day3 = new Date('2026-11-29T07:00:00Z');
+
+    it('closes a job the board no longer lists, once', async () => {
+      await upsert([job('1'), job('2')], day1);
+
+      await expect(upsert([job('1')], day2)).resolves.toEqual({
+        new: 0,
+        updated: 0,
+        unchanged: 1,
+        closed: 1,
+      });
+      const [open, gone] = await rows();
+      expect(open.closedAt).toBeNull();
+      expect(gone.closedAt).toEqual(day2);
+
+      // Already closed: not counted again, and its closing date stays
+      await expect(upsert([job('1')], day3)).resolves.toMatchObject({
+        closed: 0,
+      });
+      expect((await rows())[1].closedAt).toEqual(day2);
+    });
+
+    it('closes only jobs of the source being synced', async () => {
+      const [{ id: otherSource }] = await db
+        .insert(sources)
+        .values({ companyId, provider: 'greenhouse', boardId: 'netlify-eu' })
+        .returning({ id: sources.id });
+      await upsert([job('1')], day1);
+      await upsert([job('9')], day1, otherSource);
+
+      await expect(upsert([], day2)).resolves.toMatchObject({ closed: 1 });
+      const other = (await rows()).find((r) => r.externalId === '9');
+      expect(other?.closedAt).toBeNull();
+    });
+
+    it('closes every job for an empty list: callers must pass a real answer', async () => {
+      await upsert([job('1'), job('2')], day1);
+
+      await expect(upsert([], day2)).resolves.toMatchObject({ closed: 2 });
+    });
   });
 
   it('rolls back the whole run when one row fails', async () => {

@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/db.module.js';
-import { companies, sources } from '../db/schema.js';
+import { companies, ingestRuns, sources } from '../db/schema.js';
 import type { BoardLink } from './board-link.js';
 
 // What the API returns for a source: the board plus its company's name
@@ -12,6 +12,18 @@ export type SourceView = {
   paused: boolean;
   createdAt: Date;
   company: { id: number; name: string };
+  // The newest sync attempt, null before the first one
+  lastRun: {
+    id: number;
+    status: 'running' | 'succeeded' | 'failed';
+    startedAt: Date;
+    finishedAt: Date | null;
+    newCount: number;
+    updatedCount: number;
+    unchangedCount: number;
+    closedCount: number;
+    error: string | null;
+  } | null;
 };
 
 // Postgres error code for a unique constraint violation
@@ -99,6 +111,14 @@ export class SourcesRepository {
   }
 
   private selectView() {
+    // The newest run of each source: DISTINCT ON keeps the first row per
+    // source_id in the ORDER BY, and the (source_id, started_at) index serves it
+    const lastRun = this.db
+      .selectDistinctOn([ingestRuns.sourceId])
+      .from(ingestRuns)
+      .orderBy(ingestRuns.sourceId, desc(ingestRuns.startedAt))
+      .as('last_run');
+
     return this.db
       .select({
         id: sources.id,
@@ -107,9 +127,23 @@ export class SourcesRepository {
         paused: sources.paused,
         createdAt: sources.createdAt,
         company: { id: companies.id, name: companies.name },
+        // A LEFT JOIN with no match fills every field with NULL, and Drizzle
+        // turns such a nested object into null
+        lastRun: {
+          id: lastRun.id,
+          status: lastRun.status,
+          startedAt: lastRun.startedAt,
+          finishedAt: lastRun.finishedAt,
+          newCount: lastRun.newCount,
+          updatedCount: lastRun.updatedCount,
+          unchangedCount: lastRun.unchangedCount,
+          closedCount: lastRun.closedCount,
+          error: lastRun.error,
+        },
       })
       .from(sources)
       .innerJoin(companies, eq(companies.id, sources.companyId))
+      .leftJoin(lastRun, eq(lastRun.sourceId, sources.id))
       .$dynamic();
   }
 }

@@ -1,0 +1,102 @@
+import {
+  BadGatewayException,
+  ConflictException,
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnApplicationBootstrap,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { AdapterRegistry } from '../sources/adapters/adapter-registry.js';
+import { BoardUnavailableError } from '../sources/adapters/source-adapter.js';
+import { SourcesRepository } from '../sources/sources.repository.js';
+import { JobsRepository } from './jobs.repository.js';
+import { normalizeJob } from './normalize-job.js';
+import {
+  RunsRepository,
+  SyncInProgressError,
+  type RunView,
+} from './runs.repository.js';
+
+@Injectable()
+export class SyncService implements OnApplicationBootstrap {
+  private readonly logger = new Logger(SyncService.name);
+
+  constructor(
+    private readonly sources: SourcesRepository,
+    private readonly adapters: AdapterRegistry,
+    private readonly jobs: JobsRepository,
+    private readonly runs: RunsRepository,
+  ) {}
+
+  // A run still marked running at startup belongs to a process that died
+  async onApplicationBootstrap(): Promise<void> {
+    const count = await this.runs.failInterrupted();
+    if (count > 0) this.logger.warn(`Marked ${count} interrupted runs failed`);
+  }
+
+  // Reads the board and makes the source's jobs match it. Every attempt is
+  // a row in ingest_runs, failed ones included.
+  async syncSource(sourceId: number): Promise<RunView> {
+    const source = await this.sources.findById(sourceId);
+    if (!source) throw new NotFoundException(`Source ${sourceId} not found`);
+    if (source.paused) {
+      throw new ConflictException('This source is paused: resume it to sync');
+    }
+    const adapter = this.adapters.get(source.provider);
+    if (!adapter) {
+      throw new UnprocessableEntityException(
+        `Syncing ${source.provider} boards is not supported yet`,
+      );
+    }
+
+    let run: RunView;
+    try {
+      run = await this.runs.start(sourceId);
+    } catch (err) {
+      if (err instanceof SyncInProgressError) {
+        throw new ConflictException('A sync of this source is already running');
+      }
+      throw err;
+    }
+
+    try {
+      const list = await adapter.fetchJobs(source.boardId);
+      // No board: closing every job because of it would be wrong, so the run
+      // fails and the jobs stay as they are
+      if (!list) {
+        await this.runs.fail(run.id, 'The board no longer exists');
+        throw new UnprocessableEntityException({
+          statusCode: 422,
+          error: 'Unprocessable Entity',
+          message:
+            'The board no longer exists: check the link or delete the source',
+          runId: run.id,
+        });
+      }
+
+      const counts = await this.jobs.syncJobs({
+        sourceId,
+        companyId: source.company.id,
+        runId: run.id,
+        seenAt: run.startedAt,
+        jobs: list.map(normalizeJob),
+      });
+      return await this.runs.succeed(run.id, counts);
+    } catch (err) {
+      if (err instanceof UnprocessableEntityException) throw err;
+      const message = err instanceof Error ? err.message : String(err);
+      await this.runs.fail(run.id, message);
+      this.logger.warn(`Sync of source ${sourceId} failed: ${message}`);
+      if (err instanceof BoardUnavailableError) {
+        throw new BadGatewayException({
+          statusCode: 502,
+          error: 'Bad Gateway',
+          message: 'The job board did not answer, try again later',
+          runId: run.id,
+        });
+      }
+      throw err;
+    }
+  }
+}
