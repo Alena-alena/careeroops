@@ -86,8 +86,16 @@ export class SyncService implements OnApplicationBootstrap {
     } catch (err) {
       if (err instanceof UnprocessableEntityException) throw err;
       const message = err instanceof Error ? err.message : String(err);
-      await this.runs.fail(run.id, message);
       this.logger.warn(`Sync of source ${sourceId} failed: ${message}`);
+      try {
+        await this.runs.fail(run.id, message);
+      } catch (recordErr) {
+        // Keep the original error: it says why the sync failed. The run stays
+        // running until the next startup marks it failed.
+        this.logger.error(
+          `Could not record the failure of run ${run.id}: ${String(recordErr)}`,
+        );
+      }
       if (err instanceof BoardUnavailableError) {
         throw new BadGatewayException({
           statusCode: 502,

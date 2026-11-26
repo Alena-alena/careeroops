@@ -148,6 +148,18 @@ describe('SyncService.syncSource (database)', () => {
     expect((await jobRows())[0].closedAt).toBeNull();
   });
 
+  it('keeps the original error when recording the failure fails too', async () => {
+    vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    vi.spyOn(RunsRepository.prototype, 'fail').mockRejectedValue(
+      new Error('connection terminated'),
+    );
+    fetchJobs.mockRejectedValue(new BoardUnavailableError('timeout'));
+
+    await expect(service.syncSource(sourceId)).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
+  });
+
   it('refuses a second sync while one is running', async () => {
     await db.insert(ingestRuns).values({ sourceId }); // status: running
 

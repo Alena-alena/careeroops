@@ -53,6 +53,8 @@ pnpm test   # unit tests of every app that has them (the API for now)
 pnpm test:db   # API tests that run real SQL against a separate careeroops_test database; needs pnpm db:up
 ```
 
+Run `pnpm test:db` before a pull request that touches repositories, migrations or the sync: much of that behaviour lives in SQL and only these tests check it.
+
 ### Database
 
 ```bash
