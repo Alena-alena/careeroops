@@ -90,4 +90,66 @@ describe('SourcesService.check', () => {
     );
     warn.mockRestore();
   });
+
+  describe('checkBatch', () => {
+    it('answers each line as the single check would, in order', async () => {
+      getBoard.mockImplementation(async (id) =>
+        id === 'netlify' ? { name: 'Netlify', jobCount: 5 } : null,
+      );
+
+      await expect(
+        service.checkBatch([
+          link,
+          'https://stripe.com/jobs',
+          'boards.greenhouse.io/nope',
+        ]),
+      ).resolves.toEqual([
+        {
+          link,
+          status: 'found',
+          ...board,
+          companyName: 'Netlify',
+          jobCount: 5,
+        },
+        {
+          link: 'https://stripe.com/jobs',
+          status: 'unsupported',
+          provider: null,
+          boardId: null,
+        },
+        {
+          link: 'boards.greenhouse.io/nope',
+          status: 'not_found',
+          provider: 'greenhouse',
+          boardId: 'nope',
+        },
+      ]);
+    });
+
+    it('marks a second link to the same board as a repeat and checks it once', async () => {
+      getBoard.mockResolvedValue({ name: 'Netlify', jobCount: 5 });
+      // Another spelling of the same board: job page, other host, capitals
+      const again = 'https://boards.greenhouse.io/Netlify/jobs/123';
+
+      const items = await service.checkBatch([link, again]);
+
+      expect(items[1]).toEqual({ link: again, status: 'repeat', sameAs: 0 });
+      expect(getBoard).toHaveBeenCalledTimes(1);
+    });
+
+    it('keeps the rest of the list when one board does not answer', async () => {
+      vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      getBoard
+        .mockRejectedValueOnce(new BoardUnavailableError('timeout'))
+        .mockResolvedValueOnce({ name: 'Stripe', jobCount: 9 });
+
+      const items = await service.checkBatch([
+        link,
+        'https://boards.greenhouse.io/stripe',
+      ]);
+
+      expect(items.map((i) => i.status)).toEqual(['unavailable', 'found']);
+      vi.restoreAllMocks();
+    });
+  });
 });

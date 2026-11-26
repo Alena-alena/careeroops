@@ -33,6 +33,9 @@ pnpm --filter @careeroops/web lint        # oxlint
 
 - The app calls the API on relative paths such as `/api/health`. In dev, Vite proxies `/api` to `http://localhost:${PORT}`, with `PORT` taken from the repo-root `.env`, so there is no CORS to set up.
 - Server data is loaded with `useQuery` from TanStack Query. The one `QueryClient` lives in `src/main.tsx`.
+- Requests go through `api()` in `src/lib/api.ts`: JSON in and out, and a non-2xx answer becomes an `ApiError` carrying the API's own message, which pages show as is.
+- Each feature keeps its API types and calls in one file, such as `src/lib/sources.ts`. The types mirror the API's by hand, with a comment naming the API file; keep them in step when the API changes.
+- Writes use `useMutation`. After one, either put the returned object in the cache with `setQueryData` (the pause switch) or refetch with `invalidateQueries` (add, sync, delete).
 - The status at the bottom of the sidebar polls `/api/health`. To see it green, run `pnpm dev` from the repo root: it starts Postgres, the API and this app together.
 
 ## Components

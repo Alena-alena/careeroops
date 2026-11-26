@@ -11,7 +11,7 @@ import {
 } from '../db/schema.js';
 import { SourcesRepository } from './sources.repository.js';
 
-describe('SourcesRepository.delete (database)', () => {
+describe('SourcesRepository (database)', () => {
   let db: Db;
   let pool: Pool;
   let repository: SourcesRepository;
@@ -82,7 +82,28 @@ describe('SourcesRepository.delete (database)', () => {
     expect(await db.select().from(applications)).toHaveLength(2);
   });
 
-  it('returns null for a source that does not exist', async () => {
+  it('list counts open jobs only and shows the newest run', async () => {
+    await addJob('1');
+    await addJob('2');
+    await addJob('3', new Date());
+    await db.insert(ingestRuns).values([
+      { sourceId, status: 'failed', startedAt: new Date('2026-11-20') },
+      { sourceId, status: 'succeeded', startedAt: new Date('2026-11-21') },
+    ]);
+    // A source with no jobs and no runs
+    await db
+      .insert(sources)
+      .values({ companyId, provider: 'greenhouse', boardId: 'netlify2' });
+
+    const [first, second] = await repository.list();
+
+    expect(first.openJobs).toBe(2);
+    expect(first.lastRun?.status).toBe('succeeded');
+    expect(second.openJobs).toBe(0);
+    expect(second.lastRun).toBeNull();
+  });
+
+  it('delete returns null for a source that does not exist', async () => {
     await expect(repository.delete(999)).resolves.toBeNull();
   });
 

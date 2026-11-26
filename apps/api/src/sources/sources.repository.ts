@@ -18,6 +18,8 @@ export type SourceView = {
   paused: boolean;
   createdAt: Date;
   company: { id: number; name: string };
+  // Jobs of this source still on the board (closed ones not counted)
+  openJobs: number;
   // The newest sync attempt, null before the first one
   lastRun: {
     id: number;
@@ -160,6 +162,12 @@ export class SourcesRepository {
         paused: sources.paused,
         createdAt: sources.createdAt,
         company: { id: companies.id, name: companies.name },
+        // Jobs still on the board. A subquery per source row; the unique
+        // (source_id, external_id) index serves the lookup by source_id.
+        openJobs: sql<number>`(
+          select count(*)::int from ${jobs}
+          where ${jobs.sourceId} = ${sources.id} and ${jobs.closedAt} is null
+        )`.mapWith(Number),
         // A LEFT JOIN with no match fills every field with NULL, and Drizzle
         // turns such a nested object into null
         lastRun: {

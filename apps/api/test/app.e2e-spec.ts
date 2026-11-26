@@ -62,6 +62,33 @@ describe('API (e2e)', () => {
       .expect({ status: 'error', api: 'ok', db: 'down' });
   });
 
+  it.each([
+    ['no links', { links: [] }],
+    ['more than 50 links', { links: Array(51).fill('x') }],
+    ['an empty line', { links: ['  '] }],
+  ])('POST /api/sources/check-batch rejects %s with 400', async (_, body) => {
+    await request(app.getHttpServer())
+      .post('/api/sources/check-batch')
+      .send(body)
+      .expect(400);
+  });
+
+  it('POST /api/sources/check-batch answers 200 with a result per line', async () => {
+    const { body } = await request(app.getHttpServer())
+      .post('/api/sources/check-batch')
+      .send({ links: ['https://stripe.com/jobs', 'https://stripe.com/jobs'] })
+      .expect(200);
+    expect(body).toEqual([
+      {
+        link: 'https://stripe.com/jobs',
+        status: 'unsupported',
+        provider: null,
+        boardId: null,
+      },
+      { link: 'https://stripe.com/jobs', status: 'repeat', sameAs: 0 },
+    ]);
+  });
+
   it('POST /api/sources/check rejects a body without a link', async () => {
     const res = await request(app.getHttpServer())
       .post('/api/sources/check')
