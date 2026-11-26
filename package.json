@@ -7,9 +7,12 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev:api": "pnpm --filter @careeroops/api start:dev",
+    "dev": "pnpm db:up && pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:api": "pnpm --filter @careeroops/api dev",
     "dev:web": "pnpm --filter @careeroops/web dev",
-    "db:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "db:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d --wait",
     "db:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
     "db:ps": "docker compose -f infra/docker-compose.yml --env-file .env ps",
     "db:logs": "docker compose -f infra/docker-compose.yml --env-file .env logs -f db",
