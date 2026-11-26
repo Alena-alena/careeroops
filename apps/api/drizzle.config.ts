@@ -10,5 +10,7 @@ export default defineConfig({
   dialect: 'postgresql',
   schema: './src/db/schema.ts',
   out: './drizzle',
+  // camelCase in schema.ts, snake_case in Postgres; DbModule sets the same
+  casing: 'snake_case',
   dbCredentials: { url },
 });
