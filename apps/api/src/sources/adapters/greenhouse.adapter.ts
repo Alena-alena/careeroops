@@ -15,10 +15,9 @@ const CHECK_TIMEOUT_MS = 10_000;
 const JOBS_TIMEOUT_MS = 30_000;
 
 const boardAnswer = z.object({ name: z.string() });
-const countAnswer = z.object({ jobs: z.array(z.unknown()) });
-// The job list is checked loosely, and each job on its own below: one odd
-// job is skipped instead of failing the whole board
-const jobsAnswer = z.object({ jobs: z.array(z.unknown()) });
+// The job list is checked loosely here, and each job on its own in fetchJobs:
+// one odd job is skipped instead of failing the whole board
+const jobListAnswer = z.object({ jobs: z.array(z.unknown()) });
 
 // Only the fields we use; Greenhouse sends many more
 const greenhouseJob = z.object({
@@ -44,7 +43,7 @@ export class GreenhouseAdapter implements SourceAdapter {
     if (!board) return null;
     const jobs = await getJson(
       `${API}/${id}/jobs`,
-      countAnswer,
+      jobListAnswer,
       CHECK_TIMEOUT_MS,
     );
     if (!jobs) return null;
@@ -56,7 +55,7 @@ export class GreenhouseAdapter implements SourceAdapter {
     // content=true adds each job's description; without it there is no text
     const answer = await getJson(
       `${API}/${id}/jobs?content=true`,
-      jobsAnswer,
+      jobListAnswer,
       JOBS_TIMEOUT_MS,
     );
     if (!answer) return null;
