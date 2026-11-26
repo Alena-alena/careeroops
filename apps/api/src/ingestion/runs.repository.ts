@@ -42,7 +42,8 @@ export class RunsRepository {
     }
   }
 
-  async succeed(id: number, counts: RunCounts): Promise<RunView> {
+  // null when the run is gone: its source was deleted meanwhile (cascade)
+  async succeed(id: number, counts: RunCounts): Promise<RunView | null> {
     return this.finish(id, {
       status: 'succeeded',
       newCount: counts.new,
@@ -52,7 +53,7 @@ export class RunsRepository {
     });
   }
 
-  async fail(id: number, error: string): Promise<RunView> {
+  async fail(id: number, error: string): Promise<RunView | null> {
     return this.finish(id, { status: 'failed', error });
   }
 
@@ -74,12 +75,12 @@ export class RunsRepository {
   private async finish(
     id: number,
     values: Partial<typeof ingestRuns.$inferInsert>,
-  ): Promise<RunView> {
+  ): Promise<RunView | null> {
     const [run] = await this.db
       .update(ingestRuns)
       .set({ ...values, finishedAt: new Date() })
       .where(eq(ingestRuns.id, id))
       .returning();
-    return run;
+    return run ?? null;
   }
 }

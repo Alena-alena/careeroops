@@ -187,6 +187,20 @@ describe('SyncService.syncSource (database)', () => {
     });
   });
 
+  it('answers 409 when the source is deleted while the sync runs', async () => {
+    fetchJobs.mockImplementation(async () => {
+      // The delete waits for nothing here: the sync hasn't written jobs yet,
+      // so it goes through, and the sync finds its run gone at the end
+      await sourcesRepo.delete(sourceId);
+      return [];
+    });
+
+    await expect(service.syncSource(sourceId)).rejects.toThrow(
+      'The source was deleted during the sync',
+    );
+    expect(await db.select().from(sources)).toHaveLength(0);
+  });
+
   it('refuses a paused source and a missing one', async () => {
     await db
       .update(sources)
