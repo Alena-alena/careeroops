@@ -24,7 +24,7 @@ Drizzle ORM (`drizzle-orm` with the `node-postgres` pool) for the schema and que
 
 ## Consequences
 
-- Easier: queries read almost like SQL and stay typed, including optional conditions and joins. The `vector` column type is supported for stage 4. Migrations are readable SQL that can be reviewed in a pull request.
+- Easier: queries read almost like SQL and stay typed, including optional conditions and joins. The `vector` column type is supported for stage 4; the database side still needs an image with the pgvector extension and a migration that enables it. Migrations are readable SQL that can be reviewed in a pull request.
 - Harder: Drizzle is younger, with fewer answers online and breaking changes between minor versions before 1.0. Versions are pinned in the lockfile, and upgrades are done on purpose.
 - Harder: `drizzle-kit migrate` hides the real error behind "exit code 1" in some cases (see the README).
 - A migration that has run anywhere is never edited; mistakes are fixed with a new one.
