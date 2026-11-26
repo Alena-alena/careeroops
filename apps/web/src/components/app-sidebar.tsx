@@ -1,13 +1,21 @@
 import { NavLink, useMatch } from 'react-router'
-import { Building2, ChartLine, CircleUser, Radar, type LucideIcon } from 'lucide-react'
+import {
+  Building2,
+  ChartLine,
+  CircleUser,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Radar,
+  type LucideIcon,
+} from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarRail,
   useSidebar,
 } from '@/components/ui/sidebar'
 
@@ -23,7 +31,8 @@ export function AppSidebar() {
     // collapsible="icon": collapsed, the sidebar keeps a rail of icons instead of hiding
     <Sidebar collapsible="icon">
       <SidebarHeader>
-        <div className="flex h-8 items-center px-2 font-heading text-xl font-bold">
+        {/* Collapsed, the rail is only 2rem inside: drop the padding and center the initials */}
+        <div className="flex h-8 items-center px-2 font-heading text-xl font-bold group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           {/* Two spellings: the full name open, the initials when collapsed */}
           <span className="group-data-[collapsible=icon]:hidden">
             Career<span className="text-primary">Oops</span>
@@ -42,8 +51,33 @@ export function AppSidebar() {
           </SidebarMenu>
         </nav>
       </SidebarContent>
-      <SidebarRail />
+      <SidebarFooter>
+        <CollapseButton />
+      </SidebarFooter>
     </Sidebar>
+  )
+}
+
+// As in the prototype: the toggle sits at the bottom of the sidebar. On a phone
+// the sidebar is a sheet instead, opened from the header, so it is hidden there
+function CollapseButton() {
+  const { open, isMobile, toggleSidebar } = useSidebar()
+  if (isMobile) return null
+
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          onClick={toggleSidebar}
+          aria-expanded={open}
+          tooltip="Expand the menu"
+          className="text-muted-foreground"
+        >
+          {open ? <PanelLeftClose /> : <PanelLeftOpen />}
+          <span>Collapse</span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
   )
 }
 

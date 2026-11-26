@@ -15,7 +15,8 @@ export function AppShell() {
       <AppSidebar />
       <SidebarInset>
         <header className="flex h-14 items-center gap-2 border-b px-4">
-          <SidebarTrigger />
+          {/* Only phones need it: on desktop the toggle is at the bottom of the sidebar */}
+          <SidebarTrigger className="md:hidden" />
           <div className="ml-auto">
             <ThemeMenu />
           </div>

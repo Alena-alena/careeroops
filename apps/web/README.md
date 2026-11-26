@@ -26,7 +26,7 @@ pnpm --filter @careeroops/web lint        # oxlint
 - Routes are in `src/router.tsx`. One layout route renders `AppShell` (sidebar and header), and each page renders inside its `<Outlet />`.
 - Pages live in `src/pages/`. To add one, create the page, add its route, and add a menu item to `NAV` in `src/components/app-sidebar.tsx`.
 - Each page names its browser tab with `<PageTitle title="..." />`.
-- The sidebar collapses to icons with the header button or Cmd/Ctrl+B. The `sidebar_state` cookie remembers the choice.
+- The sidebar collapses to icons with the Collapse button at its bottom or Cmd/Ctrl+B. The `sidebar_state` cookie remembers the choice. On a phone the sidebar is a sheet opened from the header button.
 
 ## Components
 
