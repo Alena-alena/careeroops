@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev:api": "pnpm --filter @careeroops/api start:dev",
+    "dev:web": "pnpm --filter @careeroops/web dev",
     "db:up": "docker compose -f infra/docker-compose.yml --env-file .env up -d",
     "db:down": "docker compose -f infra/docker-compose.yml --env-file .env down",
     "db:ps": "docker compose -f infra/docker-compose.yml --env-file .env ps",
