@@ -26,7 +26,7 @@ export class HealthService {
     } catch (err) {
       // Drizzle wraps driver errors as "Failed query: ..."; the real reason is in cause
       const cause = err instanceof Error && err.cause ? err.cause : err;
-      this.logger.warn(`DB check failed: ${describe(cause)}`);
+      this.logger.warn(`DB check failed: ${errorReason(cause)}`);
       return false;
     } finally {
       clearTimeout(timer);
@@ -36,7 +36,7 @@ export class HealthService {
 
 // "localhost" resolves to IPv6 and IPv4, so a refused connection arrives as an
 // AggregateError with an empty message; its code (ECONNREFUSED) is the useful part
-function describe(err: unknown): string {
+function errorReason(err: unknown): string {
   if (!(err instanceof Error)) return String(err);
   const code = (err as NodeJS.ErrnoException).code;
   return err.message || code || err.name;
