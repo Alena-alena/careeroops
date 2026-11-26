@@ -1,4 +1,4 @@
-import { BadGatewayException, Injectable } from '@nestjs/common';
+import { BadGatewayException, Injectable, Logger } from '@nestjs/common';
 import { parseBoardLink, type Provider } from './board-link.js';
 import {
   BoardUnavailableError,
@@ -33,6 +33,8 @@ export type CheckResult =
 
 @Injectable()
 export class SourcesService {
+  private readonly logger = new Logger(SourcesService.name);
+
   constructor(
     private readonly repository: SourcesRepository,
     private readonly greenhouse: GreenhouseClient,
@@ -61,6 +63,8 @@ export class SourcesService {
     } catch (err) {
       // Not the user's mistake and not an answer about the board: 502
       if (err instanceof BoardUnavailableError) {
+        // The reason (timeout, status, shape) is only in the log, not the answer
+        this.logger.warn(`Check of ${board.boardId} failed: ${err.message}`);
         throw new BadGatewayException(
           'The job board did not answer, try again',
         );

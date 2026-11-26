@@ -1,4 +1,4 @@
-import { BadGatewayException } from '@nestjs/common';
+import { BadGatewayException, Logger } from '@nestjs/common';
 import {
   BoardUnavailableError,
   type GreenhouseClient,
@@ -71,11 +71,20 @@ describe('SourcesService.check', () => {
     });
   });
 
-  it('turns a board that does not answer into 502', async () => {
-    getBoard.mockRejectedValue(new BoardUnavailableError('timeout'));
+  it('turns a board that does not answer into 502 and logs why', async () => {
+    const warn = vi
+      .spyOn(Logger.prototype, 'warn')
+      .mockImplementation(() => undefined);
+    getBoard.mockRejectedValue(
+      new BoardUnavailableError('Greenhouse answered 503'),
+    );
 
     await expect(service.check(link)).rejects.toBeInstanceOf(
       BadGatewayException,
     );
+    expect(warn).toHaveBeenCalledWith(
+      'Check of netlify failed: Greenhouse answered 503',
+    );
+    warn.mockRestore();
   });
 });

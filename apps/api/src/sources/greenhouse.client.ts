@@ -22,11 +22,12 @@ export class BoardUnavailableError extends Error {}
 export class GreenhouseClient {
   async getBoard(boardId: string): Promise<GreenhouseBoard | null> {
     const id = encodeURIComponent(boardId);
-    const [board, jobs] = await Promise.all([
-      this.get(`${API}/${id}`, boardAnswer),
-      this.get(`${API}/${id}/jobs`, jobsAnswer),
-    ]);
-    if (!board || !jobs) return null;
+    // One after the other: a board that doesn't exist is answered by its 404
+    // alone, even if the jobs endpoint would have timed out
+    const board = await this.get(`${API}/${id}`, boardAnswer);
+    if (!board) return null;
+    const jobs = await this.get(`${API}/${id}/jobs`, jobsAnswer);
+    if (!jobs) return null;
     return { name: board.name, jobCount: jobs.jobs.length };
   }
 

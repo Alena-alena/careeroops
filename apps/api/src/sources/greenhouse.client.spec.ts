@@ -39,6 +39,14 @@ describe('GreenhouseClient', () => {
     await expect(client.getBoard('no-such-board')).resolves.toBeNull();
   });
 
+  it('does not ask for jobs once the board is a 404', async () => {
+    fetch.mockResolvedValueOnce(json({ status: 404 }, 404));
+    fetch.mockRejectedValueOnce(new DOMException('timed out', 'TimeoutError'));
+
+    await expect(client.getBoard('typo')).resolves.toBeNull();
+    expect(fetch).toHaveBeenCalledOnce();
+  });
+
   it('throws BoardUnavailableError on a 5xx', async () => {
     fetch.mockResolvedValue(json({}, 503));
 
