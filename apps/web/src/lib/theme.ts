@@ -1,14 +1,40 @@
-export type Theme = 'light' | 'dark';
+// "system" is not stored: an absent key means "follow the OS",
+// which is also what the pre-paint script in index.html assumes
+export type ThemePreference = 'light' | 'dark' | 'system'
 
-export function currentTheme(): Theme {
-  return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+const STORAGE_KEY = 'theme'
+const darkQuery = window.matchMedia('(prefers-color-scheme: dark)')
+
+export function getThemePreference(): ThemePreference {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY)
+    if (saved === 'light' || saved === 'dark') return saved
+  } catch {
+    // Storage blocked: fall through to the system theme
+  }
+  return 'system'
 }
 
-export function setTheme(theme: Theme): void {
-  document.documentElement.classList.toggle('dark', theme === 'dark');
+export function setThemePreference(preference: ThemePreference): void {
   try {
-    localStorage.setItem('theme', theme);
+    if (preference === 'system') localStorage.removeItem(STORAGE_KEY)
+    else localStorage.setItem(STORAGE_KEY, preference)
   } catch {
     // Private mode or blocked storage: the theme still applies for this visit
   }
+  applyTheme(preference)
+}
+
+function applyTheme(preference: ThemePreference): void {
+  const dark = preference === 'dark' || (preference === 'system' && darkQuery.matches)
+  document.documentElement.classList.toggle('dark', dark)
+}
+
+// Repaint when the OS theme changes (matters only for "system") and when
+// another tab changes the choice: the storage event fires only in other tabs
+export function followSystemTheme(): void {
+  darkQuery.addEventListener('change', () => applyTheme(getThemePreference()))
+  window.addEventListener('storage', (event) => {
+    if (event.key === STORAGE_KEY || event.key === null) applyTheme(getThemePreference())
+  })
 }
