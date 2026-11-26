@@ -27,7 +27,7 @@ pnpm --filter @careeroops/web lint        # oxlint
 - Pages live in `src/pages/`. To add one, create the page, add its route, and add a menu item to `NAV` in `src/components/app-sidebar.tsx`.
 - Each page names its browser tab with `<PageTitle title="..." />`.
 - The sidebar collapses to icons with the Collapse button at its bottom or Cmd/Ctrl+B. `localStorage['sidebar-collapsed']` remembers the choice.
-- Desktop only for now: `index.html` sets a 1024px viewport, so phones show the desktop layout zoomed out. The shadcn sidebar in `src/components/ui/sidebar.tsx` has its mobile sheet and cookie removed.
+- Desktop only for now: `index.html` sets a 1024px viewport, so phones show the desktop layout zoomed out. `src/components/ui/sidebar.tsx` is edited to match, so don't re-add it with `shadcn add`.
 
 ## Components
 

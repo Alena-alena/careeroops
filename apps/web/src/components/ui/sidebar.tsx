@@ -14,9 +14,8 @@ import {
 } from "@/components/ui/tooltip"
 import { PanelLeftIcon } from "lucide-react"
 
-// Changed from the shadcn original: the app is desktop-only for now, so the
-// mobile sheet is gone, and saving the open state is left to the caller
-// (onOpenChange) instead of a cookie
+// Edited after `shadcn add`, so re-adding the component overwrites this:
+// desktop-only, and the caller saves the open state through onOpenChange
 const SIDEBAR_WIDTH = "16rem"
 const SIDEBAR_WIDTH_ICON = "3rem"
 const SIDEBAR_KEYBOARD_SHORTCUT = "b"
