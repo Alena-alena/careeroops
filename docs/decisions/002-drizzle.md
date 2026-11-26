@@ -7,7 +7,7 @@
 
 The API needs an ORM or query builder for Postgres. The hardest queries the project will have:
 
-- the job feed: filters that are switched on and off by the user, sorting by verdict and score, and facet counts next to each filter (M2);
+- the job feed: filters that are switched on and off by the user, pagination and a count next to each filter option, each counted with all the other filters applied (M2); sorting by verdict and score joins them in M5;
 - similar-job search with pgvector in stage 4.
 
 Both are dynamic, SQL-heavy queries. The choice should keep them typed instead of pushing them into raw SQL strings.
@@ -18,7 +18,7 @@ Drizzle ORM (`drizzle-orm` with the `node-postgres` pool) for the schema and que
 
 ## Alternatives considered
 
-- **Prisma.** The most tutorials and a polished schema language. But dynamic filters, facet counts and vector search go to `$queryRaw`, which returns untyped rows, and the generated client is a separate build step.
+- **Prisma.** The most tutorials and a polished schema language. But facet counts and vector search go to raw SQL. `$queryRaw` returns untyped rows; TypedSQL types the results of `.sql` files, but their SQL is static, so filters that come and go still mean building strings by hand. The generated client is also a separate build step.
 - **TypeORM.** The closest to NestJS docs, with decorators and entities. But query results are weakly typed, and its migrations are generated from entities with less control over the SQL.
 - **Plain `pg` with SQL strings.** Full control and nothing to learn. But no types for results, no migration tooling, and building optional filters by string concatenation invites mistakes.
 

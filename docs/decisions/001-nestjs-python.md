@@ -5,7 +5,7 @@
 
 ## Context
 
-CareerOops stores jobs, sources and my profile, syncs company boards every day and serves an API to the React app. From M3 it also asks a model to assess how well each job fits.
+CareerOops stores jobs, sources and my profile, syncs company boards every day and serves an API to the React app. From M3 it also uses a model: first to extract structured fields from job postings, and in M5 to assess how well each job fits.
 
 The two halves pull in different directions:
 
@@ -27,6 +27,6 @@ NestJS calls the AI service over HTTP with an internal token. The AI service nev
 ## Consequences
 
 - Easier: each side uses the ecosystem it is best in. The AI service can be changed, scaled or replaced without touching the data model, and NestJS does not depend on the model or provider.
-- Harder: two languages, two processes and a contract between them. Request and response shapes have to be kept in sync by hand until there is a shared schema (OpenAPI or JSON Schema). One `pnpm dev` no longer starts everything once Python is added.
+- Harder: two languages, two processes and a contract between them. Request and response shapes have to be kept in sync by hand until there is a shared schema (OpenAPI or JSON Schema). When the service arrives, `pnpm dev` has to be extended to start it too.
 - Harder: every model call is a network hop with its own timeouts, retries and error handling in NestJS.
-- Revisit if the AI service stays a thin wrapper around one SDK call after M4: then it costs more than it gives, and the call can move into NestJS.
+- Revisit after M5, once fit assessment ships: if the AI service is still a thin wrapper around one SDK call, it costs more than it gives, and the calls can move into NestJS.
