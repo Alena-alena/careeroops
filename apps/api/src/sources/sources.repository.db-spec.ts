@@ -82,10 +82,16 @@ describe('SourcesRepository (database)', () => {
     expect(await db.select().from(applications)).toHaveLength(2);
   });
 
-  it('list counts open jobs only and shows the newest run', async () => {
-    await addJob('1');
-    await addJob('2');
+  it('list counts open, all and marked jobs and shows the newest run', async () => {
+    const marked = await addJob('1');
+    // Open but first seen a month ago: not new
+    const old = await addJob('2');
+    await db
+      .update(jobs)
+      .set({ firstSeenAt: new Date(Date.now() - 30 * 86_400_000) })
+      .where(eq(jobs.id, old));
     await addJob('3', new Date());
+    await db.insert(applications).values({ jobId: marked, status: 'applied' });
     await db.insert(ingestRuns).values([
       { sourceId, status: 'failed', startedAt: new Date('2026-11-20') },
       { sourceId, status: 'succeeded', startedAt: new Date('2026-11-21') },
@@ -97,9 +103,19 @@ describe('SourcesRepository (database)', () => {
 
     const [first, second] = await repository.list();
 
-    expect(first.openJobs).toBe(2);
+    expect(first).toMatchObject({
+      openJobs: 2,
+      newJobs: 1,
+      totalJobs: 3,
+      markedJobs: 1,
+    });
     expect(first.lastRun?.status).toBe('succeeded');
-    expect(second.openJobs).toBe(0);
+    expect(second).toMatchObject({
+      openJobs: 0,
+      newJobs: 0,
+      totalJobs: 0,
+      markedJobs: 0,
+    });
     expect(second.lastRun).toBeNull();
   });
 

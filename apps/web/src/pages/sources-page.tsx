@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Loader2 } from 'lucide-react'
 import { PageTitle } from '@/components/page-title'
 import { AddSources } from '@/components/sources/add-sources'
 import { SourcesTable } from '@/components/sources/sources-table'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { fetchSources, sourcesKey } from '@/lib/sources'
+import { fetchSources, sourcesKey, syncSource } from '@/lib/sources'
 
 export function SourcesPage() {
   const { data, isPending, isError, refetch } = useQuery({
@@ -15,8 +16,23 @@ export function SourcesPage() {
     // running: poll until it ends so the row turns into its result
     refetchInterval: (query) => (query.state.data?.some((s) => s.lastRun?.status === 'running') ? 3_000 : false),
   })
+  const queryClient = useQueryClient()
   const [addOpen, setAddOpen] = useState(false)
-  const [notice, setNotice] = useState<string | null>(null)
+  // The source "Sync all" is on right now; its row shows Syncing
+  const [syncingId, setSyncingId] = useState<number | null>(null)
+  // One source after another, like the daily run will (M3): a failure is
+  // recorded as a failed run and shows in its row, so the loop goes on
+  const syncAll = useMutation({
+    mutationFn: async (ids: number[]) => {
+      for (const id of ids) {
+        setSyncingId(id)
+        await syncSource(id).catch(() => undefined)
+        await queryClient.invalidateQueries({ queryKey: sourcesKey })
+      }
+    },
+    onSettled: () => setSyncingId(null),
+  })
+  const watched = data?.filter((s) => !s.paused) ?? []
   // With no sources, adding is the only thing to do here, so the card opens.
   // It is set in state, not derived: the card stays open (with its results)
   // once the first source is added and the list is no longer empty.
@@ -33,22 +49,22 @@ export function SourcesPage() {
           </p>
         </div>
         {!empty && (
-          <Button variant={addOpen ? 'outline' : 'default'} aria-expanded={addOpen} onClick={() => setAddOpen(!addOpen)}>
-            {addOpen ? 'Close' : '+ Add sources'}
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            <Button variant="outline" aria-expanded={addOpen} onClick={() => setAddOpen(!addOpen)}>
+              {addOpen ? 'Close' : '+ Add sources'}
+            </Button>
+            <Button
+              disabled={!data || watched.length === 0 || syncAll.isPending}
+              onClick={() => syncAll.mutate(watched.map((s) => s.id))}
+            >
+              {syncAll.isPending && <Loader2 className="animate-spin" aria-hidden />}
+              {syncAll.isPending ? 'Syncing…' : 'Sync all now'}
+            </Button>
+          </div>
         )}
       </div>
 
       {addOpen && <AddSources />}
-
-      {notice && (
-        <div role="status" className="flex items-center justify-between rounded-lg bg-muted px-4 py-2 text-sm">
-          {notice}
-          <Button size="xs" variant="ghost" onClick={() => setNotice(null)}>
-            Dismiss
-          </Button>
-        </div>
-      )}
 
       {isPending ? (
         <div className="space-y-3 rounded-xl border bg-card p-4" aria-label="Loading sources">
@@ -66,12 +82,10 @@ export function SourcesPage() {
       ) : empty ? (
         <div className="rounded-xl border bg-card p-6 text-center">
           <b>No sources on the radar</b>
-          <p className="text-muted-foreground">
-            Add five to ten company job boards you would really apply to.
-          </p>
+          <p className="text-muted-foreground">Add five to ten company job boards you would really apply to.</p>
         </div>
       ) : (
-        <SourcesTable sources={data} onDeleted={setNotice} />
+        <SourcesTable sources={data} syncingId={syncingId} syncingAll={syncAll.isPending} />
       )}
     </div>
   )

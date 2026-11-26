@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
 import { deleteSource, PROVIDER_NAME, setPaused, sourcesKey, syncSource, type Run, type Source } from '@/lib/sources'
@@ -20,13 +21,23 @@ function LastRun({ run, syncing }: { run: Run | null; syncing: boolean }) {
       </Badge>
     )
   }
-  if (!run) return <span className="text-faint">Never synced</span>
+  if (!run) {
+    return (
+      <>
+        <span className="text-faint">Never synced</span>
+        <div className="text-xs text-faint">Press Sync to read the board</div>
+      </>
+    )
+  }
   const at = when.format(new Date(run.startedAt))
   if (run.status === 'failed') {
     return (
       <>
         <Badge variant="bad">Failed · {at}</Badge>
-        <div className="text-xs text-faint">{run.error}</div>
+        {/* One line; the full reason is in the tooltip */}
+        <div className="truncate text-xs text-faint" title={run.error ?? undefined}>
+          {run.error}
+        </div>
       </>
     )
   }
@@ -43,9 +54,48 @@ function LastRun({ run, syncing }: { run: Run | null; syncing: boolean }) {
   )
 }
 
-function SourceRow({ source, onDeleted }: { source: Source; onDeleted: (message: string) => void }) {
+// A column header with an ⓘ that explains it, as in the prototype. A button,
+// so keyboard users reach the tip too.
+function HeadTip({ tip, children }: { tip: string; children: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button type="button" className="cursor-help">
+          {children} <span aria-hidden>ⓘ</span>
+        </button>
+      </TooltipTrigger>
+      <TooltipContent className="max-w-64">{tip}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+const jobsText = (n: number) => `${n} ${n === 1 ? 'job' : 'jobs'}`
+
+// The prototype's wording, with the numbers delete() will act on
+function deleteQuestion(source: Source): string {
+  const kept = source.markedJobs
+  const removed = source.totalJobs - kept
+  const fate =
+    source.totalJobs === 0
+      ? 'It has no jobs yet.'
+      : kept === 0
+        ? `Its ${jobsText(removed)} ${removed === 1 ? 'is' : 'are'} removed.`
+        : `${jobsText(kept)} you marked or wrote notes on ${kept === 1 ? 'stays' : 'stay'} in the feed; ` +
+          (removed === 0 ? 'nothing else is removed.' : `the other ${removed} ${removed === 1 ? 'is' : 'are'} removed.`)
+  return `The radar stops checking it. ${fate} This can’t be undone; to stop checking without losing jobs, pause it instead.`
+}
+
+type RowProps = {
+  source: Source
+  confirming: boolean
+  setConfirming: (on: boolean) => void
+  // Sync all is on this source right now / running at all
+  syncingNow: boolean
+  syncingAll: boolean
+}
+
+function SourceRow({ source, confirming, setConfirming, syncingNow, syncingAll }: RowProps) {
   const queryClient = useQueryClient()
-  const [confirming, setConfirming] = useState(false)
   const name = source.company.name
   const refresh = () => queryClient.invalidateQueries({ queryKey: sourcesKey })
 
@@ -58,18 +108,9 @@ function SourceRow({ source, onDeleted }: { source: Source; onDeleted: (message:
   // A failed sync is recorded as a run too, so refresh either way: the row
   // then shows the new last run, failed or not
   const sync = useMutation({ mutationFn: () => syncSource(source.id), onSettled: refresh })
-  const remove = useMutation({
-    mutationFn: () => deleteSource(source.id),
-    onSuccess: ({ deletedJobs, keptJobs }) => {
-      onDeleted(
-        `Deleted ${name}: ${deletedJobs} ${deletedJobs === 1 ? 'job' : 'jobs'} removed` +
-          (keptJobs ? `, ${keptJobs} you marked or noted kept in the feed.` : '.'),
-      )
-      return refresh()
-    },
-    // A 404 means another tab deleted it: refresh so the row goes away
-    onError: refresh,
-  })
+  // The confirmation already said what happens, so success just removes the
+  // row. A 404 means another tab deleted it: refreshing removes it too.
+  const remove = useMutation({ mutationFn: () => deleteSource(source.id), onSettled: refresh })
   // Only the latest action's error is shown: an old 409 from Sync must not
   // linger under the buttons after a pause that worked
   const [last, setLast] = useState<'pause' | 'sync' | 'remove' | null>(null)
@@ -79,11 +120,24 @@ function SourceRow({ source, onDeleted }: { source: Source; onDeleted: (message:
   return (
     <>
       <TableRow>
-        <TableCell className="font-medium">{name}</TableCell>
-        <TableCell className="text-muted-foreground">{PROVIDER_NAME[source.provider]}</TableCell>
-        <TableCell className="font-mono text-xs text-muted-foreground">{source.boardId}</TableCell>
-        <TableCell className="text-right tabular-nums">{source.openJobs}</TableCell>
-        <TableCell className="whitespace-normal">
+        <TableCell className="truncate font-medium" title={name}>
+          {name}
+        </TableCell>
+        <TableCell className="truncate" title={source.boardId}>
+          <span className="text-muted-foreground">{PROVIDER_NAME[source.provider]}</span>
+          <div className="truncate font-mono text-xs text-faint">{source.boardId}</div>
+        </TableCell>
+        <TableCell className="text-right tabular-nums">
+          {source.openJobs}
+          <div
+            className={source.newJobs ? 'text-xs text-ok' : 'text-xs text-faint'}
+            title="Of the open jobs, first seen in the last 7 days"
+          >
+            {source.newJobs} new
+          </div>
+        </TableCell>
+        {/* Always two lines high, whatever the state, so a row never changes height */}
+        <TableCell className="h-14 truncate pl-6">
           {source.paused ? (
             <>
               <Badge variant="secondary">Paused</Badge>
@@ -92,7 +146,7 @@ function SourceRow({ source, onDeleted }: { source: Source; onDeleted: (message:
               </div>
             </>
           ) : (
-            <LastRun run={source.lastRun} syncing={sync.isPending} />
+            <LastRun run={source.lastRun} syncing={sync.isPending || syncingNow} />
           )}
         </TableCell>
         <TableCell>
@@ -114,7 +168,7 @@ function SourceRow({ source, onDeleted }: { source: Source; onDeleted: (message:
             <Button
               size="sm"
               variant="outline"
-              disabled={source.paused || sync.isPending || source.lastRun?.status === 'running'}
+              disabled={source.paused || sync.isPending || syncingAll || source.lastRun?.status === 'running'}
               onClick={() => {
                 setLast('sync')
                 sync.mutate()
@@ -127,8 +181,8 @@ function SourceRow({ source, onDeleted }: { source: Source; onDeleted: (message:
               Delete
             </Button>
           </div>
-          {error && (
-            <div role="alert" className="mt-1 max-w-[220px] text-xs whitespace-normal text-bad">
+          {error && last !== 'remove' && (
+            <div role="alert" className="mt-1 text-xs whitespace-normal text-bad">
               {errorText(error)}
             </div>
           )}
@@ -136,11 +190,15 @@ function SourceRow({ source, onDeleted }: { source: Source; onDeleted: (message:
       </TableRow>
       {confirming && (
         <TableRow className="bg-bad-bg hover:bg-bad-bg">
-          <TableCell colSpan={7} className="whitespace-normal">
+          <TableCell colSpan={6} className="whitespace-normal">
             <div className="flex items-center justify-between gap-4">
               <span className="text-sm">
-                <b>Delete {name}?</b> The radar stops checking it and its jobs leave the feed, except the ones you
-                marked or wrote notes on. This can’t be undone; to stop checking without losing jobs, pause it instead.
+                <b>Delete {name}?</b> {deleteQuestion(source)}
+                {remove.isError && (
+                  <span role="alert" className="block text-bad">
+                    {errorText(remove.error)}
+                  </span>
+                )}
               </span>
               <span className="flex shrink-0 gap-1.5">
                 {/* Focus lands on the safe choice, so a keyboard user hears the question */}
@@ -155,7 +213,7 @@ function SourceRow({ source, onDeleted }: { source: Source; onDeleted: (message:
                 </Button>
                 <Button
                   size="sm"
-                  className="bg-bad text-white hover:bg-bad/85"
+                  className="bg-bad text-background hover:bg-bad/85"
                   onClick={() => {
                     setLast('remove')
                     remove.mutate()
@@ -174,29 +232,47 @@ function SourceRow({ source, onDeleted }: { source: Source; onDeleted: (message:
   )
 }
 
-export function SourcesTable({ sources, onDeleted }: { sources: Source[]; onDeleted: (message: string) => void }) {
+type TableProps = { sources: Source[]; syncingId: number | null; syncingAll: boolean }
+
+export function SourcesTable({ sources, syncingId, syncingAll }: TableProps) {
+  // One delete confirmation at a time, as in the prototype: opening another
+  // closes the first
+  const [confirmingId, setConfirmingId] = useState<number | null>(null)
   return (
-    <div className="rounded-xl border bg-card">
-      {/* Fits the content area at the app's 1024px viewport with the sidebar open */}
-      <Table className="min-w-[680px]">
+    // overflow-hidden clips the rows' hover background to the rounded corners
+    <div className="overflow-hidden rounded-xl border bg-card">
+      {/* table-fixed: columns take the widths below, not their content's, so
+          pausing a source ("Paused", a longer last-sync line) moves nothing.
+          Source takes the rest. min-w is the content area at the app's 1024px
+          viewport with the sidebar open, so Sync and Delete stay in view. */}
+      <Table className="min-w-[700px] table-fixed">
         <TableHeader>
           <TableRow>
             <TableHead>Source</TableHead>
-            <TableHead>System</TableHead>
-            <TableHead>Board ID</TableHead>
-            <TableHead className="text-right">Open jobs</TableHead>
-            <TableHead>Last sync</TableHead>
-            <TableHead title="Paused: the radar skips the source, and its jobs stay in the feed as they were">
-              Watching
+            <TableHead className="w-[124px]">Board</TableHead>
+            <TableHead className="w-[84px] text-right">Open jobs</TableHead>
+            {/* pl-6: room between the right-aligned numbers and this column */}
+            <TableHead className="w-[176px] pl-6">Last sync</TableHead>
+            <TableHead className="w-[104px]">
+              <HeadTip tip="Turn off to pause: the radar skips the source and its jobs stay in the feed as they were. A failing source is never paused automatically.">
+                Watching
+              </HeadTip>
             </TableHead>
-            <TableHead>
+            <TableHead className="w-[136px]">
               <span className="sr-only">Actions</span>
             </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {sources.map((source) => (
-            <SourceRow key={source.id} source={source} onDeleted={onDeleted} />
+            <SourceRow
+              key={source.id}
+              source={source}
+              confirming={confirmingId === source.id}
+              setConfirming={(on) => setConfirmingId(on ? source.id : null)}
+              syncingNow={syncingId === source.id}
+              syncingAll={syncingAll}
+            />
           ))}
         </TableBody>
       </Table>

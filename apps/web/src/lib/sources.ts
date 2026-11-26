@@ -25,6 +25,11 @@ export type Source = {
   createdAt: string
   company: { id: number; name: string }
   openJobs: number
+  // Open jobs first seen in the last 7 days
+  newJobs: number
+  // Deleting the source keeps markedJobs and removes the rest of totalJobs
+  totalJobs: number
+  markedJobs: number
   lastRun: Run | null
 }
 

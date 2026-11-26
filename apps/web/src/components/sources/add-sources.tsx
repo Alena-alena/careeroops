@@ -1,23 +1,44 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
-import { addSource, BATCH_MAX, checkLinks, PROVIDER_NAME, sourcesKey, type BatchItem } from '@/lib/sources'
+import {
+  addSource,
+  BATCH_MAX,
+  checkLinks,
+  fetchSources,
+  PROVIDER_NAME,
+  sourcesKey,
+  type BatchItem,
+  type Source,
+} from '@/lib/sources'
 
 type Tone = 'ok' | 'warn' | 'bad' | 'secondary'
 
-// Badge and explanation for one checked line
-function describe(item: BatchItem): [label: string, tone: Tone, detail: string] {
+const added = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
+
+// Badge and explanation for one checked line. `sources` names the source a
+// duplicate line already is.
+function describe(item: BatchItem, sources: Source[] | undefined): [label: string, tone: Tone, detail: string] {
   switch (item.status) {
     case 'found':
       return ['Ready to add', 'ok', `${item.companyName} · ${item.jobCount} open jobs`]
-    case 'duplicate':
-      return ['Already on the radar', 'secondary', 'This board is already a source']
+    case 'duplicate': {
+      const source = sources?.find((s) => s.id === item.sourceId)
+      return [
+        'Already on the radar',
+        'secondary',
+        source
+          ? `Already on the radar: ${source.company.name}, added ${added.format(new Date(source.createdAt))}`
+          : 'This board is already a source',
+      ]
+    }
     case 'repeat':
       return ['Repeated in the list', 'secondary', `Same board as line ${item.sameAs + 1}; checked once`]
     case 'not_found':
@@ -48,6 +69,21 @@ const SUMMARY: [BatchItem['status'], string][] = [
   ['unavailable', 'no answer'],
 ]
 
+// The prototype's tip, for what this version does: 50 links, checked while you wait
+const TIMING_TIP =
+  'Each link is a request to the company’s job board. CareerOops checks 5 at a time, about a second each, so as not to overload those sites. Up to 50 links: about 10 s, checked while you wait. Longer lists, checked in the background, come later.'
+
+// What the check does, per link: the prototype's steps up to the ones that
+// need settings and the AI (later milestones)
+const STEPS: [title: string, detail: string][] = [
+  ['Recognise the link', 'Work out the system (Greenhouse for now) and the board ID from the URL'],
+  ['Fetch the public feed', 'Call the board’s public job feed once, without saving anything'],
+  ['Read the jobs', 'Make sure the answer is a list of jobs we can read: title, location, link'],
+  ['Check it isn’t on the radar already', 'Compare with the sources already added, so nothing is doubled'],
+]
+
+type Show = 'all' | 'ready' | 'problems'
+
 const toLines = (text: string) =>
   text
     .split('\n')
@@ -73,6 +109,9 @@ export function AddSources() {
   // Ticked rows by line index; found rows start ticked
   const [selected, setSelected] = useState<Record<number, boolean>>({})
   const [outcomes, setOutcomes] = useState<Record<number, Outcome>>({})
+  const [show, setShow] = useState<Show>('all')
+  // Same cache as the table below: names the source of a duplicate line
+  const { data: sources } = useQuery({ queryKey: sourcesKey, queryFn: fetchSources })
 
   const lines = toLines(text)
   const results = checked?.key === lines.join('\n') ? checked.items : null
@@ -83,6 +122,7 @@ export function AddSources() {
       setChecked({ key: links.join('\n'), items })
       setSelected(Object.fromEntries(items.flatMap((item, i) => (item.status === 'found' ? [[i, true]] : []))))
       setOutcomes({})
+      setShow('all')
     },
   })
 
@@ -107,23 +147,40 @@ export function AddSources() {
   })
 
   const busy = check.isPending || add.isPending
-  const added = Object.values(outcomes).filter((o) => o.ok).length
+  const addedCount = Object.values(outcomes).filter((o) => o.ok).length
   const count = (status: BatchItem['status']) => results?.filter((r) => r.status === status).length ?? 0
+  const ready = count('found')
+  // Ready rows not added yet: what "Select all ready" ticks
+  const readyIndices = results?.flatMap((item, i) => (item.status === 'found' && !outcomes[i]?.ok ? [i] : [])) ?? []
+  const shown =
+    results
+      ?.map((item, i) => [item, i] as const)
+      .filter(([item]) => show === 'all' || (show === 'ready') === (item.status === 'found')) ?? []
 
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <h2 className="text-lg font-semibold">Add sources</h2>
-      <label htmlFor="links" className="block text-sm font-medium">
-        Paste one link or a whole list, one per line
-      </label>
+      <div className="flex items-center gap-2">
+        <label htmlFor="links" className="text-sm font-medium">
+          Paste one link or a whole list, one per line
+        </label>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant="link" size="xs" className="text-muted-foreground" aria-label="How long checking takes">
+              ⓘ How long does it take?
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent className="max-w-72">{TIMING_TIP}</TooltipContent>
+        </Tooltip>
+      </div>
       <Textarea
         id="links"
-        rows={6}
+        rows={7}
         value={text}
         onChange={(e) => setText(e.target.value)}
         disabled={busy}
         aria-describedby="links-estimate"
-        placeholder={'https://job-boards.greenhouse.io/netlify\nhttps://boards.greenhouse.io/stripe'}
+        placeholder={'For example:\nhttps://job-boards.greenhouse.io/netlify\nhttps://boards.greenhouse.io/stripe'}
         className="font-mono text-[13px]"
       />
       <div className="flex items-center justify-between gap-4">
@@ -154,69 +211,131 @@ export function AddSources() {
 
       {results && (
         <>
-          <Table className="min-w-[720px]">
-            <TableHeader>
-              <TableRow>
-                <TableHead className="w-8">
-                  <span className="sr-only">Add</span>
-                </TableHead>
-                <TableHead>Link</TableHead>
-                <TableHead>Result</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {results.map((item, i) => {
-                const [label, tone, detail] = describe(item)
-                const outcome = outcomes[i]
-                return (
-                  <TableRow key={i}>
-                    <TableCell>
-                      {item.status === 'found' && (
-                        <Checkbox
-                          checked={!!selected[i]}
-                          disabled={busy || outcome?.ok}
-                          onCheckedChange={(on) => setSelected((prev) => ({ ...prev, [i]: on === true }))}
-                          aria-label={`Add ${item.companyName}`}
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell className="max-w-[340px] font-mono text-xs break-all whitespace-normal">
-                      {item.link}
-                    </TableCell>
-                    <TableCell className="whitespace-normal">
-                      {outcome ? (
-                        <>
-                          <Badge variant={outcome.ok ? 'ok' : 'bad'}>{outcome.ok ? 'Added' : 'Not added'}</Badge>
-                          {!outcome.ok && <div className="text-xs text-faint">{outcome.message}</div>}
-                        </>
-                      ) : (
-                        <>
-                          <Badge variant={tone}>{label}</Badge>
-                          <div className="text-xs text-faint">{detail}</div>
-                        </>
-                      )}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex rounded-lg border p-0.5" role="group" aria-label="Show rows">
+              {(
+                [
+                  ['all', `All ${results.length}`],
+                  ['ready', `Ready ${ready}`],
+                  ['problems', `Needs a look ${results.length - ready}`],
+                ] as const
+              ).map(([key, label]) => (
+                <Button
+                  key={key}
+                  size="xs"
+                  variant={show === key ? 'secondary' : 'ghost'}
+                  aria-pressed={show === key}
+                  onClick={() => setShow(key)}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+            <div className="flex gap-1">
+              <Button
+                size="xs"
+                variant="link"
+                disabled={busy || readyIndices.length === 0}
+                onClick={() => setSelected(Object.fromEntries(readyIndices.map((i) => [i, true])))}
+              >
+                Select all ready
+              </Button>
+              <Button size="xs" variant="link" disabled={busy || chosen.length === 0} onClick={() => setSelected({})}>
+                Clear selection
+              </Button>
+            </div>
+          </div>
+          <div className="overflow-hidden rounded-lg border">
+            <Table className="min-w-[600px] table-fixed">
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="w-10">
+                    <span className="sr-only">Add</span>
+                  </TableHead>
+                  <TableHead>Link</TableHead>
+                  <TableHead className="w-[104px]">System</TableHead>
+                  <TableHead className="w-[45%]">Result</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {shown.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-faint">
+                      Nothing in this view.
                     </TableCell>
                   </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
+                )}
+                {shown.map(([item, i]) => {
+                  const [label, tone, detail] = describe(item, sources)
+                  const outcome = outcomes[i]
+                  return (
+                    <TableRow key={i}>
+                      <TableCell>
+                        {item.status === 'found' && (
+                          <Checkbox
+                            checked={!!selected[i]}
+                            disabled={busy || outcome?.ok}
+                            onCheckedChange={(on) => setSelected((prev) => ({ ...prev, [i]: on === true }))}
+                            aria-label={`Add ${item.companyName}`}
+                          />
+                        )}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs break-all whitespace-normal">{item.link}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {'provider' in item && item.provider ? PROVIDER_NAME[item.provider] : '—'}
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
+                        {outcome ? (
+                          <>
+                            <Badge variant={outcome.ok ? 'ok' : 'bad'}>{outcome.ok ? 'Added' : 'Not added'}</Badge>
+                            {!outcome.ok && <div className="text-xs text-faint">{outcome.message}</div>}
+                          </>
+                        ) : (
+                          <>
+                            <Badge variant={tone}>{label}</Badge>
+                            <div className="text-xs text-faint">{detail}</div>
+                          </>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          </div>
           <div className="flex items-center justify-between gap-4">
             <span className="text-sm text-muted-foreground">
               {SUMMARY.filter(([status]) => count(status) > 0)
                 .map(([status, words]) => `${count(status)} ${words}`)
                 .join(' · ')}
-              {added > 0 && `. Added ${added}.`}
+              {addedCount > 0 && `. Added ${addedCount}.`}
             </span>
             <Button disabled={busy || chosen.length === 0} onClick={() => add.mutate(chosen)}>
               {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
-              {chosen.length === 0 && added > 0
+              {chosen.length === 0 && addedCount > 0
                 ? 'Added'
                 : `Add ${chosen.length} ${chosen.length === 1 ? 'source' : 'sources'}`}
             </Button>
           </div>
         </>
       )}
+
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium">What the check does for each link</summary>
+        <ol className="mt-2 space-y-2">
+          {STEPS.map(([title, detail], i) => (
+            <li key={title} className="flex gap-3">
+              <span className="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs">
+                {i + 1}
+              </span>
+              <div>
+                <b className="font-medium">{title}</b>
+                <div className="text-muted-foreground">{detail}</div>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </details>
     </section>
   )
 }
