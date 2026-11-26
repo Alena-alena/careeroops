@@ -50,6 +50,7 @@ More on each app: [apps/api/README.md](apps/api/README.md) and [apps/web/README.
 ```bash
 pnpm lint   # oxlint in every app
 pnpm test   # unit tests of every app that has them (the API for now)
+pnpm test:db   # API tests that run real SQL against a separate careeroops_test database; needs pnpm db:up
 ```
 
 ### Database
