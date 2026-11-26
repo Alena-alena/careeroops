@@ -21,7 +21,8 @@ const OPTIONS = {
   system: { label: 'System', icon: Monitor },
 } satisfies Record<ThemePreference, unknown>
 
-const ORDER: ThemePreference[] = ['light', 'dark', 'system']
+// Menu order is the order of the keys above
+const ORDER = Object.keys(OPTIONS) as ThemePreference[]
 
 export function ThemeMenu() {
   // The choice lives in localStorage, outside React: subscribing keeps the label
