@@ -2,7 +2,13 @@ import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 import { Pool } from 'pg';
-import { createPool, DbModule, DRIZZLE, PG_POOL, type Db } from './db.module.js';
+import {
+  createPool,
+  DbModule,
+  DRIZZLE,
+  PG_POOL,
+  type Db,
+} from './db.module.js';
 import { sources } from './schema.js';
 
 const URL = 'postgres://test:test@localhost:5432/test';

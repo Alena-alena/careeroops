@@ -11,7 +11,8 @@ import {
 
 // Columns are camelCase here and snake_case in Postgres: `casing` in
 // drizzle.config.ts and in DbModule does the mapping
-const createdAt = () => timestamp({ withTimezone: true }).notNull().defaultNow();
+const createdAt = () =>
+  timestamp({ withTimezone: true }).notNull().defaultNow();
 
 export const sourceProvider = pgEnum('source_provider', [
   'greenhouse',

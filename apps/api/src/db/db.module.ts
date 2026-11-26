@@ -44,7 +44,8 @@ export function createPool(connectionString: string): Pool {
     {
       provide: DRIZZLE,
       inject: [PG_POOL],
-      useFactory: (pool: Pool): Db => drizzle({ client: pool, schema, casing: 'snake_case' }),
+      useFactory: (pool: Pool): Db =>
+        drizzle({ client: pool, schema, casing: 'snake_case' }),
     },
   ],
   exports: [DRIZZLE],
