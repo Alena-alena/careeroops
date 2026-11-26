@@ -17,14 +17,44 @@ The Python AI service (`services/ai`) is added in M3.
 
 Node 24 (see `.nvmrc`), Docker, and pnpm in the version pinned in `package.json`. The simplest way to get it: run `corepack enable` once.
 
+## Quick start
+
+```bash
+cp .env.example .env            # then set your own POSTGRES_PASSWORD
+pnpm install
+pnpm db:up && pnpm db:migrate   # start Postgres and create the tables
+pnpm dev                        # then open http://localhost:5173
+```
+
+The bottom of the sidebar should say "API ok · DB ok".
+
 ## Run
+
+### Everything at once
+
+`pnpm dev` starts Postgres, waits until it is healthy, then runs the API and the web app together in one terminal. Lines are prefixed with `apps/api dev:` and `apps/web dev:`. Ctrl+C stops both apps; Postgres keeps running until `pnpm db:down`.
+
+To run one part alone:
+
+```bash
+pnpm dev:api   # NestJS in watch mode on PORT (3000)
+pnpm dev:web   # Vite on http://localhost:5173, proxies /api to the API
+```
+
+More on each app: [apps/api/README.md](apps/api/README.md) and [apps/web/README.md](apps/web/README.md).
+
+### Checks
+
+```bash
+pnpm lint   # oxlint in every app
+pnpm test   # unit tests of every app that has them (the API for now)
+```
 
 ### Database
 
 ```bash
-cp .env.example .env   # then set your own POSTGRES_PASSWORD
-pnpm db:up             # start Postgres in Docker
-pnpm db:ps             # wait for "healthy"
+pnpm db:up             # start Postgres in Docker and wait until it is healthy
+pnpm db:ps             # show the container and its health
 pnpm db:psql           # open psql; add -c "select 1;" for a one-off query
 pnpm db:down           # stop; the data stays in the pgdata volume
 ```
@@ -52,4 +82,9 @@ Never edit a migration that is already applied anywhere: databases that ran it w
 
 If `db:migrate` fails with only "exit code 1", drizzle-kit has hidden the reason. The usual one is a password mismatch: `POSTGRES_PASSWORD` is applied only when the volume is created, so after changing it in `.env` run `pnpm db:down -v` (wipes data) or `ALTER USER` in psql.
 
-The API and web app instructions are added as the apps appear.
+## Troubleshooting
+
+- **The sidebar says "API unreachable" (red).** The API is not running or failed at startup. Look at the `apps/api dev:` lines; a wrong `DATABASE_URL` or a missing `.env` is reported there.
+- **The sidebar says "API ok · DB down" (yellow).** Postgres is stopped: run `pnpm db:up`.
+- **Vite started on 5174, not 5173.** An older dev server still holds 5173. Stop it, or use the port Vite printed.
+- **`pnpm dev` stops at the database step.** Docker is not running, or `.env` has no `POSTGRES_PASSWORD`.
