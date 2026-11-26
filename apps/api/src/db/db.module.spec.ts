@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { ConfigModule } from '@nestjs/config';
 import { Pool } from 'pg';
@@ -26,9 +27,16 @@ describe('DbModule', () => {
     expect(end).toHaveBeenCalledOnce();
   });
 
-  it('survives an error on an idle client instead of crashing', async () => {
+  it('logs an error on an idle client instead of crashing', async () => {
+    const log = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
     const pool = createPool(URL);
+
     expect(() => pool.emit('error', new Error('terminated'))).not.toThrow();
+    expect(log).toHaveBeenCalledWith('Idle pg client error: terminated');
+
+    log.mockRestore();
     await pool.end();
   });
 });
