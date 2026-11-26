@@ -17,6 +17,11 @@ describe('parseBoardLink', () => {
     ['jobs.lever.co/snaplogic/28907abc', 'lever', 'snaplogic'],
     ['https://jobs.ashbyhq.com/ElevenLabs/c7d5', 'ashby', 'elevenlabs'],
     ['  https://jobs.ashbyhq.com/mistral.ai  ', 'ashby', 'mistral.ai'],
+    [
+      'jobs.lever.co/snaplogic/1?utm_source=https://news.example',
+      'lever',
+      'snaplogic',
+    ],
   ])('reads %s', (link, provider, boardId) => {
     expect(parseBoardLink(link)).toEqual({ provider, boardId });
   });

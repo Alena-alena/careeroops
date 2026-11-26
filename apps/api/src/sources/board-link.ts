@@ -1,5 +1,7 @@
-// The providers in the sources.provider enum
-export type Provider = 'greenhouse' | 'lever' | 'ashby';
+import type { sourceProvider } from '../db/schema.js';
+
+// The providers of the source_provider enum, so the two never drift apart
+export type Provider = (typeof sourceProvider.enumValues)[number];
 
 export type BoardLink = { provider: Provider; boardId: string };
 
@@ -14,7 +16,9 @@ export function parseBoardLink(input: string): BoardLink | null {
   let url: URL;
   try {
     // People paste "jobs.lever.co/x" without the scheme
-    url = new URL(text.includes('://') ? text : `https://${text}`);
+    url = new URL(
+      /^[a-z][a-z0-9+.-]*:\/\//i.test(text) ? text : `https://${text}`,
+    );
   } catch {
     return null;
   }
