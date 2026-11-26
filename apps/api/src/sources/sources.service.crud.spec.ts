@@ -64,11 +64,20 @@ describe('SourcesService: add, pause, delete', () => {
       expect(repository.create).not.toHaveBeenCalled();
     });
 
-    it('answers 409 when the same board is saved by another request first', async () => {
+    it('answers 409 with the new source id when another request saved it first', async () => {
       getBoard.mockResolvedValue({ name: 'Netlify', jobCount: 5 });
       repository.create.mockRejectedValue(new DuplicateSourceError());
+      // First lookup (the check) sees nothing, the one after the race sees it
+      repository.findIdByBoard
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(8);
 
-      await expect(service.add(link)).rejects.toBeInstanceOf(ConflictException);
+      const err = await service.add(link).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ConflictException);
+      expect((err as ConflictException).getResponse()).toMatchObject({
+        statusCode: 409,
+        sourceId: 8,
+      });
     });
 
     it.each([

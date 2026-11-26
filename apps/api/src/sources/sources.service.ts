@@ -96,13 +96,7 @@ export class SourcesService {
       case 'found':
         break;
       case 'duplicate':
-        // Same shape as Nest's other errors, plus the id of the existing source
-        throw new ConflictException({
-          statusCode: 409,
-          error: 'Conflict',
-          message: 'This board is already a source',
-          sourceId: result.sourceId,
-        });
+        throw duplicate(result.sourceId);
       case 'not_found':
         throw new UnprocessableEntityException('No job board at this link');
       case 'unsupported':
@@ -111,16 +105,15 @@ export class SourcesService {
         );
     }
 
+    const board = { provider: result.provider, boardId: result.boardId };
     let id: number;
     try {
-      id = await this.repository.create(
-        { provider: result.provider, boardId: result.boardId },
-        result.companyName,
-      );
+      id = await this.repository.create(board, result.companyName);
     } catch (err) {
-      // Added by another request between the check and the insert
+      // Added by another request between the check and the insert: answer
+      // exactly as the check would have, with the id that request created
       if (err instanceof DuplicateSourceError) {
-        throw new ConflictException('This board is already a source');
+        throw duplicate(await this.repository.findIdByBoard(board));
       }
       throw err;
     }
@@ -145,4 +138,14 @@ export class SourcesService {
       throw new NotFoundException(`Source ${id} not found`);
     }
   }
+}
+
+// Same shape as Nest's other errors, plus the id of the existing source
+function duplicate(sourceId: number | null): ConflictException {
+  return new ConflictException({
+    statusCode: 409,
+    error: 'Conflict',
+    message: 'This board is already a source',
+    sourceId,
+  });
 }
