@@ -1,0 +1,113 @@
+import {
+  ConflictException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import type { GreenhouseClient } from './greenhouse.client.js';
+import {
+  DuplicateSourceError,
+  type SourcesRepository,
+  type SourceView,
+} from './sources.repository.js';
+import { SourcesService } from './sources.service.js';
+
+describe('SourcesService: add, pause, delete', () => {
+  const repository = {
+    findIdByBoard: vi.fn<SourcesRepository['findIdByBoard']>(),
+    create: vi.fn<SourcesRepository['create']>(),
+    findById: vi.fn<SourcesRepository['findById']>(),
+    setPaused: vi.fn<SourcesRepository['setPaused']>(),
+    delete: vi.fn<SourcesRepository['delete']>(),
+  };
+  const getBoard = vi.fn<GreenhouseClient['getBoard']>();
+  const service = new SourcesService(
+    repository as unknown as SourcesRepository,
+    { getBoard } as unknown as GreenhouseClient,
+  );
+  const link = 'https://job-boards.greenhouse.io/netlify';
+  const view: SourceView = {
+    id: 1,
+    provider: 'greenhouse',
+    boardId: 'netlify',
+    paused: false,
+    createdAt: new Date('2026-11-27T10:00:00Z'),
+    company: { id: 1, name: 'Netlify' },
+  };
+
+  beforeEach(() => {
+    for (const fn of Object.values(repository)) fn.mockReset();
+    getBoard.mockReset();
+    repository.findIdByBoard.mockResolvedValue(null);
+  });
+
+  describe('add', () => {
+    it('saves a found board under the company name from Greenhouse', async () => {
+      getBoard.mockResolvedValue({ name: 'Netlify', jobCount: 5 });
+      repository.create.mockResolvedValue(1);
+      repository.findById.mockResolvedValue(view);
+
+      await expect(service.add(link)).resolves.toEqual(view);
+      expect(repository.create).toHaveBeenCalledWith(
+        { provider: 'greenhouse', boardId: 'netlify' },
+        'Netlify',
+      );
+    });
+
+    it('answers 409 with the existing source for a duplicate', async () => {
+      repository.findIdByBoard.mockResolvedValue(7);
+
+      const err = await service.add(link).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(ConflictException);
+      expect((err as ConflictException).getResponse()).toMatchObject({
+        sourceId: 7,
+      });
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 when the same board is saved by another request first', async () => {
+      getBoard.mockResolvedValue({ name: 'Netlify', jobCount: 5 });
+      repository.create.mockRejectedValue(new DuplicateSourceError());
+
+      await expect(service.add(link)).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it.each([
+      ['a board that does not exist', link, null],
+      ['a link that is not a board', 'https://stripe.com/jobs', undefined],
+      [
+        'a provider with no adapter yet',
+        'https://jobs.ashbyhq.com/resend',
+        undefined,
+      ],
+    ])('answers 422 for %s and saves nothing', async (_, input, board) => {
+      getBoard.mockResolvedValue(board ?? null);
+
+      await expect(service.add(input)).rejects.toBeInstanceOf(
+        UnprocessableEntityException,
+      );
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+  });
+
+  it('pauses a source and returns it', async () => {
+    repository.setPaused.mockResolvedValue(true);
+    repository.findById.mockResolvedValue({ ...view, paused: true });
+
+    await expect(service.setPaused(1, true)).resolves.toMatchObject({
+      paused: true,
+    });
+    expect(repository.setPaused).toHaveBeenCalledWith(1, true);
+  });
+
+  it.each([
+    ['pausing', () => service.setPaused(99, true), 'setPaused'],
+    ['deleting', () => service.remove(99), 'delete'],
+  ] as const)(
+    'answers 404 when %s a source that does not exist',
+    async (_, call, method) => {
+      repository[method].mockResolvedValue(false);
+
+      await expect(call()).rejects.toBeInstanceOf(NotFoundException);
+    },
+  );
+});
