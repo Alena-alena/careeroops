@@ -4,6 +4,7 @@ import { validateEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IngestionModule } from './ingestion/ingestion.module.js';
+import { JobsModule } from './jobs/jobs.module.js';
 import { SourcesModule } from './sources/sources.module.js';
 
 @Module({
@@ -19,6 +20,7 @@ import { SourcesModule } from './sources/sources.module.js';
     HealthModule,
     SourcesModule,
     IngestionModule,
+    JobsModule,
   ],
 })
 export class AppModule {}

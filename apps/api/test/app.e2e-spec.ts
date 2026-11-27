@@ -56,7 +56,77 @@ describe('API (e2e)', () => {
     await request(app.getHttpServer())
       .get('/api/health')
       .expect(503)
-      .expect({ status: 'error', api: 'ok', db: 'down' });
+      .expect((res) =>
+        // The health body, plus the fields every error has
+        expect(res.body).toMatchObject({
+          status: 'error',
+          api: 'ok',
+          db: 'down',
+          code: 'unavailable',
+        }),
+      );
+  });
+
+  it('errors are { code, message, requestId }, and the id is in the header too', async () => {
+    const res = await request(app.getHttpServer())
+      .get('/api/jobs?status=hired&limit=500')
+      .expect(400);
+
+    expect(res.body).toEqual({
+      code: 'validation_failed',
+      message: expect.stringContaining('status'),
+      details: expect.arrayContaining([expect.stringContaining('limit')]),
+      requestId: res.headers['x-request-id'],
+    });
+    expect(res.headers['x-request-id']).toMatch(/^[0-9a-f-]{36}$/);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('keeps a caller request id that is plain, replaces one that is not', async () => {
+    const kept = await request(app.getHttpServer())
+      .get('/api/nope')
+      .set('x-request-id', 'trace-42')
+      .expect(404);
+    expect(kept.body).toMatchObject({
+      code: 'not_found',
+      requestId: 'trace-42',
+    });
+
+    const replaced = await request(app.getHttpServer())
+      .get('/api/nope')
+      .set('x-request-id', '<script>')
+      .expect(404);
+    expect(replaced.body.requestId).not.toBe('<script>');
+  });
+
+  it.each([
+    [
+      'a cursor this API did not give out',
+      '/api/jobs?cursor=abc',
+      'invalid_cursor',
+    ],
+    [
+      'an unknown posted window',
+      '/api/jobs/facets?posted=2d',
+      'validation_failed',
+    ],
+    ['a job id that is not a number', '/api/jobs/abc', 'validation_failed'],
+  ])('GET answers 400 to %s', async (_, path, code) => {
+    const res = await request(app.getHttpServer()).get(path).expect(400);
+    expect(res.body.code).toBe(code);
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an unknown status', { status: 'hired', note: null }],
+    ['a missing note', { status: 'applied' }],
+    ['a note over 5000 characters', { status: null, note: 'x'.repeat(5001) }],
+  ])('PUT /api/jobs/:id/application answers 400 to %s', async (_, body) => {
+    await request(app.getHttpServer())
+      .put('/api/jobs/1/application')
+      .send(body)
+      .expect(400);
+    expect(execute).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -92,9 +162,8 @@ describe('API (e2e)', () => {
       .send({ url: 'https://job-boards.greenhouse.io/netlify' })
       .expect(400);
 
-    expect(res.body.message).toEqual(
-      expect.arrayContaining([expect.stringContaining('link')]),
-    );
+    expect(res.body.code).toBe('validation_failed');
+    expect(res.body.message).toContain('link');
   });
 
   it('POST /api/sources/check answers unsupported for a careers page', async () => {

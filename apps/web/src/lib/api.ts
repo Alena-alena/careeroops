@@ -1,11 +1,17 @@
-// An answer from the API that is not 2xx. `message` is the API's own text
-// when it sent one (Nest puts it in the body), so the page can show it as is.
+// An answer from the API that is not 2xx, in the API's error shape
+// { code, message, requestId } (apps/api/src/common/api-exception.filter.ts).
+// `message` is the API's own text, so pages can show it as is; `code` is for
+// branching; `requestId` is what to quote when reporting a failure.
 export class ApiError extends Error {
   readonly status: number
+  readonly code: string
+  readonly requestId: string | undefined
 
-  constructor(status: number, message: string) {
-    super(message)
+  constructor(status: number, body: { code?: unknown; message?: unknown; requestId?: unknown } | null) {
+    super(typeof body?.message === 'string' ? body.message : `API answered ${status}`)
     this.status = status
+    this.code = typeof body?.code === 'string' ? body.code : `http_${status}`
+    this.requestId = typeof body?.requestId === 'string' ? body.requestId : undefined
   }
 }
 
@@ -16,13 +22,8 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: init.body === undefined ? undefined : JSON.stringify(init.body),
   })
+  // A proxy error page is not JSON: then the body is null and the status speaks
   const body: unknown = await res.json().catch(() => null)
-  if (!res.ok) {
-    // Nest's errors: { statusCode, message, error }; message is a string or,
-    // for validation errors, a list
-    const message = (body as { message?: unknown } | null)?.message
-    const text = Array.isArray(message) ? message.join('; ') : typeof message === 'string' ? message : null
-    throw new ApiError(res.status, text ?? `API answered ${res.status}`)
-  }
+  if (!res.ok) throw new ApiError(res.status, body as ConstructorParameters<typeof ApiError>[1])
   return body as T
 }

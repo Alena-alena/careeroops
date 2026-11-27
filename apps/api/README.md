@@ -25,5 +25,23 @@ All routes live under `/api`. Configuration comes from the root `.env` and is va
 | `PATCH /api/sources/:id` | `{ "paused": true \| false }`: pauses or resumes a source; 404 if there is none |
 | `POST /api/sources/:id/sync` | Reads the board and makes the source's jobs match it; 200 with the run (`new`, `updated`, `unchanged`, `closed` counts). 409 if the source is paused or already syncing, 422 if the board is gone, 502 if it did not answer: the run is recorded as failed and no job is closed |
 | `DELETE /api/sources/:id` | 200 with `{ deletedJobs, keptJobs }`: its runs and the jobs I never touched are deleted; jobs with an application row (a status or a note) stay, closed and with no source. 404 if there is none |
+| `GET /api/jobs` | The feed, newest first: `{ items, nextCursor }`. Filters: `q` (title or company), `companyId`, `status` (an application status or `none`), `posted` (`1d`, `7d`, `30d`), `new=true` (brought in by the last successful sync of its source), `closed` (`hide` by default, `include`, `only`). Pages: `limit` (1-50, default 20) and `cursor` (the `nextCursor` of the previous page) |
+| `GET /api/jobs/facets` | For the same filters: jobs per company, per status, per posted window and how many are new. Each facet counts without its own filter |
+| `GET /api/jobs/:id` | One job with its text, source (null once the source is deleted) and my application; 404 if there is none |
+| `PUT /api/jobs/:id/application` | `{ status, note }`, both required, null clears one: saves my status and note and answers `{ application }`. Both null deletes the row (`application: null`), and also the job itself if its source is already deleted (it was kept only for the mark). `appliedAt` is set the first time the status is `applied` and kept after. 404 if there is no such job |
 
-Request bodies are validated with Zod: a handler declares `@Body({ schema })`, and the `StandardSchemaValidationPipe` from `setupApp()` answers 400 when the body doesn't match.
+Request bodies, path params and query strings are validated with Zod: a handler declares `@Body({ schema })`, `@Param('id', { schema })` or `@Query({ schema })`, and the `StandardSchemaValidationPipe` from `setupApp()` answers 400 when the input doesn't match.
+
+## Errors
+
+Every error has one shape, from `ApiExceptionFilter` (`src/common/api-exception.filter.ts`):
+
+```json
+{ "code": "validation_failed", "message": "status: Invalid option…", "details": ["status: Invalid option…"], "requestId": "1ab0a48f-…" }
+```
+
+- `code` is stable and machine-readable: `validation_failed`, `not_found`, `conflict`, `unprocessable`, `bad_gateway`, `invalid_cursor`, `internal_error`… The web app branches on it, not on the text.
+- `message` is for people. `details` lists each validation problem.
+- Fields a handler adds stay in the body, such as `sourceId` on a duplicate or `runId` on a failed sync.
+- `requestId` is also in the `x-request-id` response header and in the log line of an unexpected error. A caller may send its own `x-request-id` (up to 64 letters, digits, `.`, `_` or `-`); otherwise the API makes one.
+- An unexpected error answers 500 `internal_error` with no details: the cause goes only to the log.
