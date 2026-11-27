@@ -1,0 +1,318 @@
+import { Inject, Injectable } from '@nestjs/common';
+import {
+  and,
+  count,
+  desc,
+  eq,
+  gte,
+  ilike,
+  isNotNull,
+  isNull,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
+import { DRIZZLE, type Db } from '../db/db.module.js';
+import {
+  applications,
+  companies,
+  ingestRuns,
+  jobs,
+  sources,
+} from '../db/schema.js';
+import {
+  likePattern,
+  POSTED_DAYS,
+  type Cursor,
+  type FeedFilters,
+  type Posted,
+  type StatusFilter,
+} from './feed.js';
+
+export type ApplicationView = {
+  status: (typeof applications.$inferSelect)['status'];
+  note: string | null;
+  appliedAt: Date | null;
+  updatedAt: Date;
+};
+
+// One card of the feed
+export type JobListItem = {
+  id: number;
+  title: string;
+  company: { id: number; name: string };
+  locationRaw: string | null;
+  applyUrl: string;
+  postedAt: Date | null;
+  firstSeenAt: Date;
+  closedAt: Date | null;
+  // The last successful sync of its source brought it in
+  isNew: boolean;
+  application: ApplicationView | null;
+};
+
+// The job page: the card plus the text and where it came from
+export type JobDetail = JobListItem & {
+  descriptionText: string | null;
+  lastSeenAt: Date;
+  // Null once the source is deleted (the job stays because I touched it)
+  source: { id: number; provider: string; boardId: string } | null;
+};
+
+export type Facets = {
+  companies: { id: number; name: string; count: number }[];
+  statuses: { value: StatusFilter; count: number }[];
+  posted: Record<Posted, number>;
+  new: number;
+};
+
+// A facet ignores its own filter: the company list shows how many jobs each
+// company has under the other filters, so picking a second company is
+// still possible after picking one
+type FacetName = 'company' | 'status' | 'posted' | 'new';
+
+// The date the feed filters "posted within" on: the board's own date when it
+// gives one, else the day the radar first saw the job
+const postedOn = sql`coalesce(${jobs.postedAt}, ${jobs.firstSeenAt})`;
+
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+
+@Injectable()
+export class FeedRepository {
+  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+
+  // The id of the newest successful run of every source: a job is "new"
+  // when that run first saw it
+  private lastRunIds() {
+    return this.db
+      .selectDistinctOn([ingestRuns.sourceId], { id: ingestRuns.id })
+      .from(ingestRuns)
+      .where(eq(ingestRuns.status, 'succeeded'))
+      .orderBy(ingestRuns.sourceId, desc(ingestRuns.startedAt));
+  }
+
+  private isNew(): SQL<boolean> {
+    return sql<boolean>`coalesce(${jobs.firstSeenRunId} in (${this.lastRunIds()}), false)`;
+  }
+
+  // Every value goes in as a bind parameter ($1, $2…), the q text too:
+  // nothing a user types becomes SQL
+  private where(f: FeedFilters, skip?: FacetName): SQL | undefined {
+    const status = (s: StatusFilter) =>
+      s === 'none' ? isNull(applications.jobId) : eq(applications.status, s);
+    return and(
+      f.closed === 'hide' ? isNull(jobs.closedAt) : undefined,
+      f.closed === 'only' ? isNotNull(jobs.closedAt) : undefined,
+      f.q
+        ? or(
+            ilike(jobs.title, likePattern(f.q)),
+            ilike(companies.name, likePattern(f.q)),
+          )
+        : undefined,
+      f.companyId && skip !== 'company'
+        ? eq(jobs.companyId, f.companyId)
+        : undefined,
+      f.status && skip !== 'status' ? status(f.status) : undefined,
+      f.posted && skip !== 'posted'
+        ? gte(postedOn, daysAgo(POSTED_DAYS[f.posted]))
+        : undefined,
+      f.new && skip !== 'new' ? this.isNew() : undefined,
+    );
+  }
+
+  private listColumns() {
+    return {
+      id: jobs.id,
+      title: jobs.title,
+      company: { id: companies.id, name: companies.name },
+      locationRaw: jobs.locationRaw,
+      applyUrl: jobs.applyUrl,
+      postedAt: jobs.postedAt,
+      firstSeenAt: jobs.firstSeenAt,
+      closedAt: jobs.closedAt,
+      isNew: this.isNew(),
+      // Flat, not a nested object: Drizzle turns a left-joined object into
+      // null when some of its fields are null (a note without a status), so
+      // withApplication() builds it from updatedAt, which is NOT NULL in a row
+      applicationStatus: applications.status,
+      applicationNote: applications.note,
+      applicationAppliedAt: applications.appliedAt,
+      applicationUpdatedAt: applications.updatedAt,
+    };
+  }
+
+  // Newest first. Keyset pagination: the next page is "below the last row
+  // of this one" in (first_seen_at, id) order, which the feed index serves
+  // directly; rows added meanwhile land above and never shift a page.
+  // Each row also carries `cursorAt`: its first_seen_at as text, to the
+  // microsecond, for the next page's cursor
+  async feed(
+    filters: FeedFilters,
+    after: Cursor | undefined,
+    limit: number,
+  ): Promise<(JobListItem & { cursorAt: string })[]> {
+    const rows = await this.db
+      .select({
+        ...this.listColumns(),
+        cursorAt: sql<string>`to_char(${jobs.firstSeenAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+      })
+      .from(jobs)
+      .innerJoin(companies, eq(companies.id, jobs.companyId))
+      .leftJoin(applications, eq(applications.jobId, jobs.id))
+      .where(
+        and(
+          this.where(filters),
+          after
+            ? sql`(${jobs.firstSeenAt}, ${jobs.id}) < (${after.at}::timestamptz, ${after.id})`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(jobs.firstSeenAt), desc(jobs.id))
+      .limit(limit);
+    return rows.map(withApplication);
+  }
+
+  async facets(filters: FeedFilters): Promise<Facets> {
+    // Each facet is its own query over the same joins, with every filter
+    // but its own; the four run in parallel on the pool
+    const statusValue = sql<StatusFilter>`coalesce(${applications.status}::text, 'none')`;
+    const countSince = (days: number) =>
+      sql<number>`count(*) filter (where ${postedOn} >= ${daysAgo(days)})`.mapWith(
+        Number,
+      );
+    const [byCompany, byStatus, [posted], [fresh]] = await Promise.all([
+      this.db
+        .select({ id: companies.id, name: companies.name, count: count() })
+        .from(jobs)
+        .innerJoin(companies, eq(companies.id, jobs.companyId))
+        .leftJoin(applications, eq(applications.jobId, jobs.id))
+        .where(this.where(filters, 'company'))
+        .groupBy(companies.id, companies.name)
+        .orderBy(desc(count()), companies.name),
+      this.db
+        .select({ value: statusValue, count: count() })
+        .from(jobs)
+        .innerJoin(companies, eq(companies.id, jobs.companyId))
+        .leftJoin(applications, eq(applications.jobId, jobs.id))
+        .where(this.where(filters, 'status'))
+        .groupBy(statusValue),
+      // One pass, three counts
+      this.db
+        .select({
+          '1d': countSince(1),
+          '7d': countSince(7),
+          '30d': countSince(30),
+        })
+        .from(jobs)
+        .innerJoin(companies, eq(companies.id, jobs.companyId))
+        .leftJoin(applications, eq(applications.jobId, jobs.id))
+        .where(this.where(filters, 'posted')),
+      this.db
+        .select({
+          count: sql<number>`count(*) filter (where ${this.isNew()})`.mapWith(
+            Number,
+          ),
+        })
+        .from(jobs)
+        .innerJoin(companies, eq(companies.id, jobs.companyId))
+        .leftJoin(applications, eq(applications.jobId, jobs.id))
+        .where(this.where(filters, 'new')),
+    ]);
+    return {
+      companies: byCompany,
+      statuses: byStatus,
+      posted,
+      new: fresh.count,
+    };
+  }
+
+  async findById(id: number): Promise<JobDetail | null> {
+    const [row] = await this.db
+      .select({
+        ...this.listColumns(),
+        descriptionText: jobs.descriptionText,
+        lastSeenAt: jobs.lastSeenAt,
+        source: {
+          id: sources.id,
+          provider: sources.provider,
+          boardId: sources.boardId,
+        },
+      })
+      .from(jobs)
+      .innerJoin(companies, eq(companies.id, jobs.companyId))
+      .leftJoin(applications, eq(applications.jobId, jobs.id))
+      .leftJoin(sources, eq(sources.id, jobs.sourceId))
+      .where(eq(jobs.id, id));
+    return row ? withApplication(row) : null;
+  }
+
+  async exists(id: number): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: jobs.id })
+      .from(jobs)
+      .where(eq(jobs.id, id));
+    return !!row;
+  }
+
+  // My status and note of a job. Both empty means "I never touched it":
+  // the row is deleted, so the job counts as untouched again (deleting its
+  // source would then remove it).
+  async saveApplication(
+    jobId: number,
+    input: { status: ApplicationView['status']; note: string | null },
+  ): Promise<ApplicationView | null> {
+    if (input.status === null && input.note === null) {
+      await this.db.delete(applications).where(eq(applications.jobId, jobId));
+      return null;
+    }
+    const now = new Date();
+    const [row] = await this.db
+      .insert(applications)
+      .values({
+        jobId,
+        ...input,
+        appliedAt: input.status === 'applied' ? now : null,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: applications.jobId,
+        set: {
+          status: input.status,
+          note: input.note,
+          updatedAt: now,
+          // The first time I applied stays, whatever the status becomes later
+          appliedAt: sql`coalesce(${applications.appliedAt}, excluded.applied_at)`,
+        },
+      })
+      .returning({
+        status: applications.status,
+        note: applications.note,
+        appliedAt: applications.appliedAt,
+        updatedAt: applications.updatedAt,
+      });
+    return row;
+  }
+}
+
+// The application fields of a row, as one object or null. A job I never
+// touched has no applications row, so the left join gives NULL in every
+// field; updatedAt is NOT NULL in a real row, so it tells the two apart.
+function withApplication<
+  T extends {
+    applicationStatus: ApplicationView['status'];
+    applicationNote: string | null;
+    applicationAppliedAt: Date | null;
+    applicationUpdatedAt: Date | null;
+  },
+>({
+  applicationStatus: status,
+  applicationNote: note,
+  applicationAppliedAt: appliedAt,
+  applicationUpdatedAt: updatedAt,
+  ...job
+}: T) {
+  return {
+    ...job,
+    application: updatedAt ? { status, note, appliedAt, updatedAt } : null,
+  };
+}

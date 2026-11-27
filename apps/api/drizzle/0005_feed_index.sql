@@ -1,0 +1,1 @@
+CREATE INDEX "jobs_feed_idx" ON "jobs" USING btree ("first_seen_at" DESC NULLS FIRST,"id" DESC NULLS FIRST) WHERE "jobs"."closed_at" is null;

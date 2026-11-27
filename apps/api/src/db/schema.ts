@@ -121,6 +121,14 @@ export const jobs = pgTable(
     // Deleting a source cascades to its runs, and each run sets this column
     // to NULL: without an index that is a full scan of jobs per run
     index().on(t.firstSeenRunId),
+    // The feed: open jobs, newest first, a page at a time. The order and the
+    // keyset condition (first_seen_at, id) < (…) both use it; partial, so
+    // closed jobs, which the feed hides by default, don't make it bigger.
+    index('jobs_feed_idx')
+      // NULLS FIRST is what ORDER BY … DESC means in Postgres; an index with
+      // another null order can't serve that sort
+      .on(t.firstSeenAt.desc().nullsFirst(), t.id.desc().nullsFirst())
+      .where(sql`${t.closedAt} is null`),
   ],
 );
 

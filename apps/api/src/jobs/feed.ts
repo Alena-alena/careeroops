@@ -1,0 +1,77 @@
+import { BadRequestException } from '@nestjs/common';
+import { z } from 'zod';
+import { applicationStatus } from '../db/schema.js';
+
+const INT_MAX = 2_147_483_647;
+
+// "Posted within": how far back, in days
+export const POSTED_DAYS = { '1d': 1, '7d': 7, '30d': 30 } as const;
+export type Posted = keyof typeof POSTED_DAYS;
+
+// My status of a job, or `none` for a job I never touched
+export const STATUS_FILTERS = [
+  ...applicationStatus.enumValues,
+  'none',
+] as const;
+export type StatusFilter = (typeof STATUS_FILTERS)[number];
+
+// Query-string filters of the feed. Every value arrives as a string;
+// a bad one is a 400 that names the field.
+export const feedFilters = z.object({
+  // Matches the title or the company name
+  q: z
+    .string()
+    .trim()
+    .max(200)
+    .optional()
+    .transform((v) => v || undefined),
+  companyId: z.coerce.number().int().positive().max(INT_MAX).optional(),
+  status: z.enum(STATUS_FILTERS).optional(),
+  posted: z.enum(['1d', '7d', '30d']).optional(),
+  // Only jobs that the last successful sync of their source brought in
+  new: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((v) => v === 'true'),
+  // Closed jobs are hidden unless asked for
+  closed: z.enum(['hide', 'include', 'only']).default('hide'),
+});
+export type FeedFilters = z.infer<typeof feedFilters>;
+
+export const feedQuery = feedFilters.extend({
+  cursor: z.string().max(200).optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+});
+export type FeedQuery = z.infer<typeof feedQuery>;
+
+// Where the previous page ended: the feed is ordered by (first_seen_at, id)
+// descending, so the next page starts strictly below this pair. `at` is the
+// time as Postgres wrote it, to the microsecond: a JS Date keeps only
+// milliseconds, and a cut time would skip rows that share it.
+export type Cursor = { at: string; id: number };
+
+// Opaque to the client: base64url of [ISO time, id]. Opaque so the client
+// never builds or edits one, and the order can change without breaking it.
+export function encodeCursor({ at, id }: Cursor): string {
+  return Buffer.from(JSON.stringify([at, id])).toString('base64url');
+}
+
+export function decodeCursor(cursor: string): Cursor {
+  try {
+    const [at, id] = z
+      .tuple([z.iso.datetime(), z.number().int().positive().max(INT_MAX)])
+      .parse(JSON.parse(Buffer.from(cursor, 'base64url').toString()));
+    return { at, id };
+  } catch {
+    throw new BadRequestException({
+      code: 'invalid_cursor',
+      message: 'The cursor is not one this API gave out: start from page one',
+    });
+  }
+}
+
+// `%`, `_` and `\` are wildcards in ILIKE: "100%" must match the text
+// "100%", not "100 and anything"
+export function likePattern(q: string): string {
+  return `%${q.replace(/[\\%_]/g, '\\$&')}%`;
+}
