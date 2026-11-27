@@ -7,7 +7,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
-import { deleteSource, PROVIDER_NAME, setPaused, sourcesKey, syncSource, type Run, type Source } from '@/lib/sources'
+import { boardLabel, deleteSource, PROVIDER_NAME, setPaused, sourcesKey, syncSource, type Run, type Source } from '@/lib/sources'
 
 const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -139,9 +139,9 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
         <TableCell className="truncate font-medium" title={name}>
           {name}
         </TableCell>
-        <TableCell className="truncate" title={source.boardId}>
+        <TableCell className="truncate" title={boardLabel(source)}>
           <span className="text-muted-foreground">{PROVIDER_NAME[source.provider]}</span>
-          <div className="truncate font-mono text-xs text-faint">{source.boardId}</div>
+          <div className="truncate font-mono text-xs text-faint">{boardLabel(source)}</div>
         </TableCell>
         <TableCell className="text-right tabular-nums">
           {source.openJobs}

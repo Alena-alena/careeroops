@@ -17,6 +17,7 @@ const job = (
   locationRaw: 'Remote',
   postedAt: new Date('2026-11-01T00:00:00Z'),
   contentHash: `hash-${id}`,
+  companyName: null,
   ...overrides,
 });
 
@@ -172,6 +173,49 @@ describe('JobsRepository.syncJobs (database)', () => {
       closed: 0,
     });
     expect(await rows()).toHaveLength(2);
+  });
+
+  describe('an aggregator', () => {
+    it('files each job under its employer, making the companies it has not seen', async () => {
+      await db.insert(companies).values({ name: 'Akvelon' });
+      await upsert(
+        [
+          job('h1', { companyName: 'Bjak' }),
+          job('h2', { companyName: 'Akvelon' }),
+          job('h3', { companyName: 'Bjak' }),
+        ],
+        day1,
+      );
+
+      const names = await db
+        .select({ externalId: jobs.externalId, company: companies.name })
+        .from(jobs)
+        .innerJoin(companies, eq(companies.id, jobs.companyId))
+        .orderBy(asc(jobs.externalId));
+      expect(names).toEqual([
+        { externalId: 'h1', company: 'Bjak' },
+        { externalId: 'h2', company: 'Akvelon' },
+        { externalId: 'h3', company: 'Bjak' },
+      ]);
+      // Bjak was made once; Akvelon was reused
+      expect(await db.select().from(companies)).toHaveLength(3);
+    });
+
+    it('takes back a kept job when its search is added again', async () => {
+      await upsert([job('h1', { companyName: 'Bjak' })], day1);
+      // The source was deleted; the job stayed because I marked it
+      await db.update(jobs).set({ sourceId: null, closedAt: day1 });
+      const [{ id: again }] = await db
+        .insert(sources)
+        .values({ companyId, provider: 'himalayas', boardId: 'q=ai' })
+        .returning({ id: sources.id });
+
+      await upsert([job('h1', { companyName: 'Bjak' })], day2, again);
+
+      const saved = await rows();
+      expect(saved).toHaveLength(1);
+      expect(saved[0]).toMatchObject({ sourceId: again, closedAt: null });
+    });
   });
 
   it('handles a large board in batches', async () => {

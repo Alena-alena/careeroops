@@ -43,9 +43,55 @@ export function parseBoardLink(input: string): BoardLink | null {
       return board('lever', first);
     case 'jobs.ashbyhq.com':
       return board('ashby', first);
+    case 'himalayas.app':
+      // Only the API's search link: the site's own pages sit behind a bot
+      // check, so their URLs can't be read reliably
+      return first === 'jobs' && second === 'api' && third === 'search'
+        ? himalayasSearch(url.searchParams)
+        : null;
     default:
       return null;
   }
+}
+
+// The search parameters a Himalayas source keeps; paging and sorting are the
+// adapter's, so they are dropped. Values listed in their docs.
+const HIMALAYAS_KEYS = [
+  'q',
+  'country',
+  'seniority',
+  'employment_type',
+  'worldwide',
+  'exclude_worldwide',
+  'timezone',
+] as const;
+
+// A Himalayas search as one canonical string, the source's boardId: keys in
+// a fixed order, values trimmed, so the same search pasted twice is one
+// source ("country=PL&q=typescript"). Without keywords or a country it
+// would be every remote job on the site: refused.
+function himalayasSearch(params: URLSearchParams): BoardLink | null {
+  const kept = new URLSearchParams();
+  for (const key of HIMALAYAS_KEYS) {
+    const values = params
+      .getAll(key)
+      .flatMap((v) => v.split(','))
+      .map((v) => v.trim())
+      .filter(Boolean);
+    if (values.length === 0) continue;
+    // One spelling for the same search: lower-case keywords, sorted lists
+    const value =
+      key === 'q'
+        ? values.join(' ').toLowerCase()
+        : [...new Set(values)].sort().join(',');
+    // A country code is upper-case (PL); a name or slug is left as given
+    kept.set(
+      key,
+      key === 'country' && value.length === 2 ? value.toUpperCase() : value,
+    );
+  }
+  if (!kept.has('q') && !kept.has('country')) return null;
+  return { provider: 'himalayas', boardId: kept.toString() };
 }
 
 function board(

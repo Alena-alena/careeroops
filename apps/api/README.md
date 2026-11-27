@@ -8,7 +8,7 @@ pnpm --filter @careeroops/api test         # unit tests (Vitest)
 pnpm --filter @careeroops/api test:e2e     # HTTP tests against the app
 pnpm --filter @careeroops/api test:db      # repository tests on real Postgres (careeroops_test); needs pnpm db:up
 pnpm --filter @careeroops/api lint         # oxlint
-LIVE_API=1 pnpm --filter @careeroops/api test adapter.live   # adapters against the real Greenhouse, Lever and Ashby APIs
+LIVE_API=1 pnpm --filter @careeroops/api test adapter.live   # adapters against the real Greenhouse, Lever, Ashby and Himalayas APIs
 ```
 
 All routes live under `/api`. Configuration comes from the root `.env` and is validated at startup (`src/config/env.ts`): the app refuses to start if a variable is missing or malformed.
@@ -33,6 +33,15 @@ All routes live under `/api`. Configuration comes from the root `.env` and is va
 | `PUT /api/jobs/:id/application` | `{ status, note }`, both required, null clears one: saves my status and note and answers `{ application }`. Both null deletes the row (`application: null`), and also the job itself if its source is already deleted (it was kept only for the mark). `appliedAt` is set the first time the status is `applied` and kept after. 404 if there is no such job |
 
 Request bodies, path params and query strings are validated with Zod: a handler declares `@Body({ schema })`, `@Param('id', { schema })` or `@Query({ schema })`, and the `StandardSchemaValidationPipe` from `setupApp()` answers 400 when the input doesn't match.
+
+## Aggregators
+
+An aggregator's jobs come from many companies. Himalayas is the one supported ([decision 004](../../docs/decisions/004-himalayas.md)):
+
+- A source is a saved search, added with the API's own link, `https://himalayas.app/jobs/api/search?q=typescript&country=PL&seniority=Senior`. Its `boardId` is the search in one spelling (`q=typescript&country=PL&seniority=Senior`); a search with no keywords and no country is refused.
+- A search matching more than 300 jobs fails its sync instead of being read in part: a job past the last page would look gone and be closed.
+- Each job is filed under its employer, made on first sight; the source itself belongs to a company named Himalayas.
+- Their terms: the job links to its Himalayas page and Apply goes through it, the web app names Himalayas next to that link, expired jobs are left out, and the jobs go to no other job board.
 
 ## Daily radar
 

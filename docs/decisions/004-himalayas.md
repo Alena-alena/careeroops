@@ -1,0 +1,40 @@
+# 004. Himalayas instead of Remotive as the first aggregator
+
+- Status: Accepted
+- Date: 2026-11-27
+
+## Context
+
+M3 adds the first job aggregator, to catch companies I don't know yet. The plan named Remotive. Its free API turned out to return 17 jobs for the whole site, about 5 of them in software, and to ignore its category filter. It also asks for at most 4 requests a day.
+
+## Decision
+
+Himalayas, through its free search API (`himalayas.app/jobs/api/search`):
+
+- About 117,000 remote jobs; search by keywords, country, seniority and employment type, 20 jobs a page.
+- No key needed; personal tools are allowed by its terms.
+- A source is a saved search. Its `boardId` is the search's query string in one spelling, so the same search added twice is a duplicate, as a board is.
+- A search wider than 300 jobs fails its sync (not retried) instead of being read in part, since a job past the last page read would look gone and be closed. The web form shows the count before adding and offers Add only up to 300.
+- Pages are read about a second apart; the API caches answers for an hour, so a sync is cheap for them.
+- Each job is filed under its employer (`companyName` on the adapter's job), with the company made on first sight. The source belongs to a company named Himalayas.
+
+Their terms, and how we keep them:
+
+- Name Himalayas as the source with a link to the job: every Himalayas job links to its page there, labelled "On Himalayas".
+- Apply through `applicationLink`: it is the job's `applyUrl`.
+- Remove expired jobs: they are left out of the list, so the sync closes them.
+- Don't pass the jobs to other job boards: the app shows them only to me.
+
+## Alternatives considered
+
+- **Remotive as planned.** Follows the plan, but about 5 relevant jobs a month and no working category filter.
+- **Jobicy.** Filters by industry and region with cursor pages and needs a credit link; smaller than Himalayas.
+- **Remote OK.** The latest 100 jobs only, no search.
+- **Arbeitnow.** Mostly German on-site jobs; few remote ones.
+
+## Consequences
+
+- Easier: one form adds a focused feed (keywords, country, seniority), and the same check-and-add flow as boards handles it.
+- Harder: an aggregator's job and the company's own posting of it are two cards until the dedup task (M3) joins them.
+- Harder: the site's own pages sit behind a bot check, so only the API's link can be pasted, not a link copied from the browser.
+- Revisit if Himalayas adds a required key or lowers its limits, or when the aggregator catalog (M3) adds a second one.

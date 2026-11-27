@@ -22,6 +22,17 @@ describe('parseBoardLink', () => {
       'lever',
       'snaplogic',
     ],
+    // An aggregator: the search is the boardId, in one canonical spelling
+    [
+      'https://himalayas.app/jobs/api/search?q=TypeScript&country=pl&sort=recent&page=3',
+      'himalayas',
+      'q=typescript&country=PL',
+    ],
+    [
+      'himalayas.app/jobs/api/search?seniority=Senior,Mid-level&country=Poland',
+      'himalayas',
+      'country=Poland&seniority=Mid-level%2CSenior',
+    ],
   ])('reads %s', (link, provider, boardId) => {
     expect(parseBoardLink(link)).toEqual({ provider, boardId });
   });
@@ -37,6 +48,12 @@ describe('parseBoardLink', () => {
     ['a board ID with odd characters', 'https://jobs.lever.co/%3Cscript%3E'],
     ['text that is not a link', 'not a link at all'],
     ['another scheme', 'ftp://jobs.lever.co/snaplogic'],
+    // Every remote job on the site: too wide to be a source
+    [
+      'a Himalayas search with no keywords or country',
+      'https://himalayas.app/jobs/api/search?seniority=Senior',
+    ],
+    ['a Himalayas site page', 'https://himalayas.app/jobs/countries/poland'],
   ])('returns null for %s', (_, link) => {
     expect(parseBoardLink(link)).toBeNull();
   });
