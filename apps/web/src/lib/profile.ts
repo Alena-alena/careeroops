@@ -8,6 +8,8 @@ export type WorkMode = 'remote' | 'hybrid' | 'office'
 export type Fact = { id?: number; kind: FactKind; text: string; skills: string[] }
 export type Skill = { name: string; level: SkillLevel }
 export type TargetRole = {
+  // Set on a saved role; a save replaces roles, so it isn't sent
+  id?: number
   title: string
   level: string
   minSalary: number | null

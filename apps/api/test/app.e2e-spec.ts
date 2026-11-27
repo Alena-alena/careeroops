@@ -261,6 +261,26 @@ describe('API (e2e)', () => {
     expect(body.message).toMatch(/React is listed twice/);
   });
 
+  it('PUT /api/profile answers 400 for a skill outside the dictionary listed twice', async () => {
+    const { body } = await request(app.getHttpServer())
+      .put('/api/profile')
+      .send({
+        version: 0,
+        currency: 'EUR',
+        workModes: [],
+        countries: [],
+        language: 'English',
+        facts: [],
+        skills: [
+          { name: 'Data Viz', level: 'strong' },
+          { name: 'data-viz', level: 'some' },
+        ],
+        roles: [],
+      })
+      .expect(400);
+    expect(body.message).toMatch(/data-viz is listed twice/);
+  });
+
   it('PUT /api/profile answers 400 for a fact too short to mean anything', async () => {
     await request(app.getHttpServer())
       .put('/api/profile')

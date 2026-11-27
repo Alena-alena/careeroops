@@ -12,7 +12,7 @@ import {
   StaleProfileError,
   UnknownFactError,
 } from './profile.repository.js';
-import { normalizeSkill, SKILL_DICTIONARY } from './skills.js';
+import { normalizeSkill, SKILL_DICTIONARY, skillKey } from './skills.js';
 
 const skillName = z.string().trim().min(1).max(60).transform(normalizeSkill);
 const salary = z.number().int().min(0).max(10_000_000).nullable();
@@ -78,9 +78,11 @@ export class ProfileController {
   @Put('profile')
   async save(@Body({ schema: profileBody }) body: z.infer<typeof profileBody>) {
     const { version, ...input } = body;
-    const names = input.skills.map((s) => s.name.toLowerCase());
+    // By the same key the dictionary matches on, so "Data Viz" and
+    // "data-viz" are one skill even when the dictionary doesn't know it
+    const keys = input.skills.map((s) => skillKey(s.name));
     const twice = input.skills.find(
-      (s, i) => names.indexOf(s.name.toLowerCase()) !== i,
+      (s, i) => keys.indexOf(skillKey(s.name)) !== i,
     );
     if (twice) {
       throw new BadRequestException(

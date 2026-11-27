@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
+import { useBlocker } from 'react-router'
 import { PageTitle } from '@/components/page-title'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
@@ -94,6 +95,8 @@ export function ProfilePage() {
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
+  // And so does a link inside the app, which beforeunload doesn't see
+  const leaving = useBlocker(dirty)
 
   if (profile.isPending || !edit) {
     if (profile.isError) {
@@ -410,8 +413,13 @@ export function ProfilePage() {
           normalize={normalize}
           onClose={close}
           onSave={(name, level) => {
-            const others = p.skills.filter((s) => s.name !== (dialog.type === 'skillEdit' ? dialog.name : name))
-            set({ skills: [...others, { name, level }] })
+            // An edited skill stays where it is, so an unchanged one isn't an edit
+            set({
+              skills:
+                dialog.type === 'skillEdit'
+                  ? p.skills.map((s) => (s.name === dialog.name ? { name, level } : s))
+                  : [...p.skills, { name, level }],
+            })
             close()
           }}
           onRemove={() => {
@@ -434,6 +442,22 @@ export function ProfilePage() {
             close()
           }}
         />
+      )}
+      {leaving.state === 'blocked' && (
+        <Modal
+          title="Leave without saving?"
+          onClose={() => leaving.reset()}
+          actions={
+            <>
+              <Button variant="outline" onClick={() => leaving.proceed()}>
+                Leave
+              </Button>
+              <Button onClick={() => leaving.reset()}>Stay</Button>
+            </>
+          }
+        >
+          <p className="text-muted-foreground">Your profile has unsaved changes. They are lost if you leave this page now.</p>
+        </Modal>
       )}
     </Page>
   )
@@ -461,9 +485,14 @@ function Actions({ onClose, saveLabel, onSave, remove }: { onClose: () => void; 
   )
 }
 
-const amount = (text: string) => {
-  const digits = text.replace(/[^\d]/g, '')
-  return digits ? Number(digits) : null
+// A yearly amount as typed: "75000", "75 000", "€75,000" or "75k" (the
+// page shows amounts as 75k). null for empty, undefined for anything else
+const amount = (text: string): number | null | undefined => {
+  const plain = text.replace(/[\s,€$]/g, '').toLowerCase()
+  if (!plain) return null
+  const match = /^(\d+(?:\.\d+)?)(k?)$/.exec(plain)
+  if (!match) return undefined
+  return Math.round(Number(match[1]) * (match[2] ? 1000 : 1))
 }
 
 function RoleDialog({ role, currency, onClose, onSave, onRemove }: { role: TargetRole | null; currency: Profile['currency']; onClose: () => void; onSave: (role: TargetRole) => void; onRemove: () => void }) {
@@ -485,7 +514,16 @@ function RoleDialog({ role, currency, onClose, onSave, onRemove }: { role: Targe
           remove={role ? { label: 'Remove role', onClick: onRemove } : undefined}
           onSave={() => {
             if (!title.trim()) return setError('Give the role a title.')
-            onSave({ title: title.trim(), level, minSalary: amount(min), targetSalary: amount(target), note: note.trim() || null })
+            const minSalary = amount(min)
+            const targetSalary = amount(target)
+            if (minSalary === undefined || targetSalary === undefined) {
+              return setError('Write an amount as 75000 or 75k.')
+            }
+            if (minSalary !== null && targetSalary !== null && minSalary > targetSalary) {
+              return setError('The minimum is above the target.')
+            }
+            // The id stays, so an unchanged role doesn't count as an edit
+            onSave({ ...(role?.id ? { id: role.id } : {}), title: title.trim(), level, minSalary, targetSalary, note: note.trim() || null })
           }}
         />
       }
@@ -532,8 +570,21 @@ function CountryDialog({ taken, onClose, onSave }: { taken: string[]; onClose: (
   const left = COUNTRIES.filter((c) => !taken.includes(c))
   const [country, setCountry] = useState(left[0] ?? '')
   return (
-    <Modal title="Add a country" onClose={onClose} actions={<Actions onClose={onClose} saveLabel="Add country" onSave={() => country && onSave(country)} />}>
-      <label className={FIELD}>
+    <Modal
+      title="Add a country"
+      onClose={onClose}
+      actions={
+        left.length ? (
+          <Actions onClose={onClose} saveLabel="Add country" onSave={() => country && onSave(country)} />
+        ) : (
+          <Button variant="outline" onClick={onClose}>
+            Close
+          </Button>
+        )
+      }
+    >
+      {!left.length && <p className="text-muted-foreground">Every country on the list is already added.</p>}
+      <label className={cn(FIELD, !left.length && 'hidden')}>
         Country I can work from
         <select className={INPUT} value={country} onChange={(e) => setCountry(e.target.value)} autoFocus>
           {left.map((c) => (
@@ -565,7 +616,7 @@ function SkillDialog({ skill, skills, dictionary, normalize, onClose, onSave, on
             if (skill) return onSave(skill.name, level)
             const canonical = normalize(name)
             if (!canonical) return setError('Type the skill’s name.')
-            if (skills.some((s) => s.toLowerCase() === canonical.toLowerCase())) return setError(`${canonical} is already in your skills.`)
+            if (skills.some((s) => skillKey(s) === skillKey(canonical))) return setError(`${canonical} is already in your skills.`)
             onSave(canonical, level)
           }}
         />
