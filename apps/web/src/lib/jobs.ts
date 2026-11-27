@@ -35,6 +35,15 @@ export type JobDetail = JobListItem & {
   copies: { provider: Provider; applyUrl: string }[]
   // This job is itself such a copy: the job the feed shows instead
   duplicateOfId: number | null
+  // The posting as I applied to it, when it has changed since
+  appliedVersion: {
+    savedAt: string
+    changedAt: string | null
+    title: string
+    locationRaw: string | null
+    descriptionText: string | null
+    applyUrl: string
+  } | null
 }
 
 export type FeedPage = { items: JobListItem[]; nextCursor: string | null }

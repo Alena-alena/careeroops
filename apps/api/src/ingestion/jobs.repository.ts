@@ -1,7 +1,13 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNull, lt, notExists, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/db.module.js';
-import { applications, companies, jobs, sources } from '../db/schema.js';
+import {
+  applications,
+  companies,
+  jobSnapshots,
+  jobs,
+  sources,
+} from '../db/schema.js';
 import { AGGREGATORS } from '../sources/board-link.js';
 import { alias } from 'drizzle-orm/pg-core';
 import type { NormalizedJob } from './normalize-job.js';
@@ -128,6 +134,9 @@ export class JobsRepository {
               locationRaw: excluded('location_raw'),
               postedAt: excluded('posted_at'),
               contentHash: excluded('content_hash'),
+              // The row's own values here are the old ones: a new hash
+              // means the board changed the posting now
+              contentChangedAt: sql`case when ${jobs.contentHash} <> excluded.content_hash then ${input.seenAt}::timestamptz else ${jobs.contentChangedAt} end`,
               lastSeenAt: excluded('last_seen_at'),
               // Seen again, so open again, with no misses counted
               closedAt: null,
@@ -239,18 +248,35 @@ export class JobsRepository {
       // The prototype's rule: my status and notes move to the original. Not
       // if it has its own already: then the copy keeps them and stays in the
       // feed. One copy per original moves (the latest touched), since an
-      // original can hold one application.
+      // original can hold one application. The version I applied to goes
+      // with them: it is what I applied to, whichever card shows it. Its
+      // hash becomes the original's current one: the two texts differ by
+      // source, which is no change; a later edit of the original then is.
+      const moving = sql`
+        select distinct on (j.duplicate_of_id) ap.job_id, j.duplicate_of_id
+        from ${applications} ap
+        join ${jobs} j on j.id = ap.job_id
+        where j.duplicate_of_id is not null
+          and not exists (
+            select 1 from ${applications} o where o.job_id = j.duplicate_of_id
+          )
+        order by j.duplicate_of_id, ap.updated_at desc
+      `;
       await tx.execute(sql`
-        with moving as (
-          select distinct on (j.duplicate_of_id) ap.job_id, j.duplicate_of_id
-          from ${applications} ap
-          join ${jobs} j on j.id = ap.job_id
-          where j.duplicate_of_id is not null
-            and not exists (
-              select 1 from ${applications} o where o.job_id = j.duplicate_of_id
-            )
-          order by j.duplicate_of_id, ap.updated_at desc
-        )
+        with moving as (${moving})
+        update ${jobSnapshots} sn
+        set job_id = moving.duplicate_of_id,
+          content_hash = (
+            select o.content_hash from ${jobs} o where o.id = moving.duplicate_of_id
+          )
+        from moving
+        where sn.job_id = moving.job_id
+          and not exists (
+            select 1 from ${jobSnapshots} o where o.job_id = moving.duplicate_of_id
+          )
+      `);
+      await tx.execute(sql`
+        with moving as (${moving})
         update ${applications} ap
         set job_id = moving.duplicate_of_id
         from moving

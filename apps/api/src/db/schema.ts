@@ -138,6 +138,9 @@ export const jobs = pgTable(
     // Successful syncs in a row that didn't list it. A company board closes a
     // job at the first; an aggregator's list shifts, so at the third.
     missedSyncs: integer().notNull().default(0),
+    // When a sync last found the posting's content changed (a new hash);
+    // null while it is as first seen
+    contentChangedAt: timestamp({ withTimezone: true }),
     // The title as copies are matched on (matchKey)
     titleKey: text().generatedAlwaysAs(sql.raw(matchKey('title'))),
     // An aggregator's copy of a job the radar also has from the company's
@@ -181,6 +184,22 @@ export const applications = pgTable('applications', {
   note: text(),
   appliedAt: timestamp({ withTimezone: true }),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+// The posting as it was when I first marked the job applied: it can change
+// after, and what I applied to is what an interview will ask about. One row
+// per job; kept when the status moves on, deleted with my mark.
+export const jobSnapshots = pgTable('job_snapshots', {
+  jobId: integer()
+    .primaryKey()
+    .references(() => jobs.id, { onDelete: 'cascade' }),
+  title: text().notNull(),
+  locationRaw: text(),
+  descriptionText: text(),
+  applyUrl: text().notNull(),
+  // Compared with the job's current hash: different means it changed
+  contentHash: text().notNull(),
+  savedAt: createdAt(),
 });
 
 // The daily radar: one row per run over every watched source (each source's

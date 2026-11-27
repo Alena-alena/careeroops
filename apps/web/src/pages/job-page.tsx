@@ -10,7 +10,8 @@ import { ApiError } from '@/lib/api'
 import { daysAgo, formatDate, safeUrl, shortLocation } from '@/lib/format'
 import { aggregatorOf, fetchJob, jobsKey, type JobDetail } from '@/lib/jobs'
 import { boardLabel, PROVIDER_NAME } from '@/lib/sources'
-import { BTN, BTN_PLAIN, CARD, CARD_LOW, INPUT, LINK_BTN, PILL } from '@/lib/styles'
+import { BTN, BTN_PLAIN, BTN_SM, CARD, CARD_LOW, INPUT, LINK_BTN, PILL } from '@/lib/styles'
+import { describeDiff, diffPosting } from '@/lib/posting-diff'
 import { cn } from '@/lib/utils'
 
 export function JobPage() {
@@ -18,6 +19,11 @@ export function JobPage() {
   const navigate = useNavigate()
   const id = Number(useParams().id)
   const valid = Number.isInteger(id) && id > 0
+  // A posting that changed after I applied: the job whose current text I
+  // asked for. Kept per job, since this page stays mounted from one job to
+  // the next: another job opens on the version I applied to.
+  const [currentFor, setCurrentFor] = useState<number | null>(null)
+  const showCurrent = currentFor === id
   const job = useQuery({
     queryKey: [...jobsKey, id],
     queryFn: () => fetchJob(id),
@@ -85,6 +91,11 @@ export function JobPage() {
   const j = job.data
   const original = safeUrl(j.applyUrl)
   const via = aggregatorOf(j)
+  // The prototype: after a change, the page shows what I applied to, and the
+  // banner says what changed. A closed job keeps its own banner instead.
+  const applied = !j.closedAt ? j.appliedVersion : null
+  const diff = applied ? diffPosting(applied, j) : null
+  const shown = applied && !showCurrent ? applied : j
   return (
     <Page>
       {back}
@@ -99,6 +110,37 @@ export function JobPage() {
             </Link>
             .
           </span>
+        </div>
+      )}
+      {applied && diff && (
+        // The prototype's banner, word for word where it can be: the "what
+        // changed" sentence lists fields and paragraphs instead of the AI's
+        // summary, which comes with the model (M6)
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 rounded-xl bg-warn-bg px-4 py-[11px]"
+        >
+          <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-0.5">
+            <b className="text-warn">
+              The posting changed{applied.changedAt && ` on ${formatDate(applied.changedAt)}`}, after you applied
+            </b>
+            <span>
+              {showCurrent
+                ? 'You’re seeing the current posting.'
+                : `You’re seeing the version you applied to (saved ${formatDate(applied.savedAt)}).`}{' '}
+              What changed: {describeDiff(diff)}.
+            </span>
+          </div>
+          <div className="flex gap-2">
+            <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setCurrentFor(showCurrent ? null : id)}>
+              {showCurrent ? 'Show what I applied to' : 'Show the current text'}
+            </button>
+            {original && (
+              <a href={original} target="_blank" rel="noreferrer" className={cn(BTN_SM, BTN_PLAIN, 'no-underline')}>
+                Open current posting ↗
+              </a>
+            )}
+          </div>
         </div>
       )}
       {j.closedAt && (
@@ -119,11 +161,11 @@ export function JobPage() {
         <div className="flex items-start gap-3.5">
           <Logo name={j.company.name} />
           <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
-            <PageTitle title={j.title} />
+            <PageTitle title={shown.title} />
             <span className="text-muted-foreground">
               {[
                 j.company.name,
-                shortLocation(j.locationRaw),
+                shortLocation(shown.locationRaw),
                 j.postedAt ? `posted ${daysAgo(j.postedAt)}` : `found ${daysAgo(j.firstSeenAt)}`,
               ]
                 .filter(Boolean)
@@ -168,10 +210,29 @@ export function JobPage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section className={CARD}>
           <h2 className="text-[17px]">The posting</h2>
-          {j.descriptionText ? (
+          {/* Above the text, not under it: a posting is long, and this is
+              what the banner points to */}
+          {diff && (diff.removed.length > 0 || diff.added.length > 0) && (
+            <details className="text-sm">
+              <summary className="cursor-pointer text-foreground">What changed in the text</summary>
+              <div className="mt-2 flex flex-col gap-2">
+                {diff.removed.map((p) => (
+                  <p key={`-${p}`} className="border-l-2 border-bad pl-3 whitespace-pre-wrap text-muted-foreground line-through">
+                    {p}
+                  </p>
+                ))}
+                {diff.added.map((p) => (
+                  <p key={`+${p}`} className="border-l-2 border-ok pl-3 whitespace-pre-wrap text-foreground">
+                    {p}
+                  </p>
+                ))}
+              </div>
+            </details>
+          )}
+          {shown.descriptionText ? (
             // Plain text from the board: paragraphs and lists kept by the
             // normalizer, shown as text, never as HTML
-            <div className="text-muted-foreground whitespace-pre-wrap">{j.descriptionText}</div>
+            <div className="text-muted-foreground whitespace-pre-wrap">{shown.descriptionText}</div>
           ) : (
             <p className="text-muted-foreground">The board sent no description for this job.</p>
           )}
