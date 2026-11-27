@@ -20,6 +20,7 @@ import {
   applications,
   companies,
   ingestRuns,
+  jobSnapshots,
   jobs,
   sources,
 } from '../db/schema.js';
@@ -66,6 +67,17 @@ export type JobDetail = JobListItem & {
   copies: { provider: Provider; applyUrl: string }[];
   // This job is itself such a copy: the job the feed shows instead
   duplicateOfId: number | null;
+  // The posting as I applied to it, when it has changed since; null if it
+  // hasn't or I haven't applied
+  appliedVersion: {
+    savedAt: Date;
+    // When the sync found it changed
+    changedAt: Date | null;
+    title: string;
+    locationRaw: string | null;
+    descriptionText: string | null;
+    applyUrl: string;
+  } | null;
 };
 
 export type Facets = {
@@ -285,6 +297,16 @@ export class FeedRepository {
         descriptionText: jobs.descriptionText,
         lastSeenAt: jobs.lastSeenAt,
         duplicateOfId: jobs.duplicateOfId,
+        contentHash: jobs.contentHash,
+        contentChangedAt: jobs.contentChangedAt,
+        snapshot: {
+          savedAt: jobSnapshots.savedAt,
+          title: jobSnapshots.title,
+          locationRaw: jobSnapshots.locationRaw,
+          descriptionText: jobSnapshots.descriptionText,
+          applyUrl: jobSnapshots.applyUrl,
+          contentHash: jobSnapshots.contentHash,
+        },
         source: {
           id: sources.id,
           provider: sources.provider,
@@ -295,6 +317,7 @@ export class FeedRepository {
       .innerJoin(companies, eq(companies.id, jobs.companyId))
       .leftJoin(applications, eq(applications.jobId, jobs.id))
       .leftJoin(sources, eq(sources.id, jobs.sourceId))
+      .leftJoin(jobSnapshots, eq(jobSnapshots.jobId, jobs.id))
       .where(eq(jobs.id, id));
     if (!row) return null;
     const copies = await this.db
@@ -304,7 +327,20 @@ export class FeedRepository {
       // Only copies still listed: a closed one would link to a gone page
       .where(and(eq(jobs.duplicateOfId, id), isNull(jobs.closedAt)))
       .orderBy(jobs.id);
-    return { ...withApplication(row), copies };
+    const { contentHash, contentChangedAt, snapshot, ...job } = row;
+    // Shown only when the posting differs from what I applied to
+    const appliedVersion =
+      snapshot && snapshot.contentHash !== contentHash
+        ? {
+            savedAt: snapshot.savedAt,
+            changedAt: contentChangedAt,
+            title: snapshot.title,
+            locationRaw: snapshot.locationRaw,
+            descriptionText: snapshot.descriptionText,
+            applyUrl: snapshot.applyUrl,
+          }
+        : null;
+    return { ...withApplication(job), copies, appliedVersion };
   }
 
   async exists(id: number): Promise<boolean> {
@@ -325,6 +361,8 @@ export class FeedRepository {
     if (input.status === null && input.note === null) {
       await this.db.transaction(async (tx) => {
         await tx.delete(applications).where(eq(applications.jobId, jobId));
+        // The version I applied to goes with my mark
+        await tx.delete(jobSnapshots).where(eq(jobSnapshots.jobId, jobId));
         // A job without a source exists only because I had marked it when
         // its source was deleted. Unmarked, nothing would ever remove it,
         // so it goes now, as it would have gone with its source.
@@ -335,31 +373,54 @@ export class FeedRepository {
       return null;
     }
     const now = new Date();
-    const [row] = await this.db
-      .insert(applications)
-      .values({
-        jobId,
-        ...input,
-        appliedAt: input.status === 'applied' ? now : null,
-        updatedAt: now,
-      })
-      .onConflictDoUpdate({
-        target: applications.jobId,
-        set: {
-          status: input.status,
-          note: input.note,
+    return this.db.transaction(async (tx) => {
+      // Applied: keep the posting as it is now, once. A later status
+      // (interview) keeps the first copy, as appliedAt keeps the first date.
+      if (input.status === 'applied') {
+        await tx
+          .insert(jobSnapshots)
+          .select(
+            tx
+              .select({
+                jobId: jobs.id,
+                title: jobs.title,
+                locationRaw: jobs.locationRaw,
+                descriptionText: jobs.descriptionText,
+                applyUrl: jobs.applyUrl,
+                contentHash: jobs.contentHash,
+                savedAt: sql`now()`.as('saved_at'),
+              })
+              .from(jobs)
+              .where(eq(jobs.id, jobId)),
+          )
+          .onConflictDoNothing();
+      }
+      const [row] = await tx
+        .insert(applications)
+        .values({
+          jobId,
+          ...input,
+          appliedAt: input.status === 'applied' ? now : null,
           updatedAt: now,
-          // The first time I applied stays, whatever the status becomes later
-          appliedAt: sql`coalesce(${applications.appliedAt}, excluded.applied_at)`,
-        },
-      })
-      .returning({
-        status: applications.status,
-        note: applications.note,
-        appliedAt: applications.appliedAt,
-        updatedAt: applications.updatedAt,
-      });
-    return row;
+        })
+        .onConflictDoUpdate({
+          target: applications.jobId,
+          set: {
+            status: input.status,
+            note: input.note,
+            updatedAt: now,
+            // The first time I applied stays, whatever the status becomes later
+            appliedAt: sql`coalesce(${applications.appliedAt}, excluded.applied_at)`,
+          },
+        })
+        .returning({
+          status: applications.status,
+          note: applications.note,
+          appliedAt: applications.appliedAt,
+          updatedAt: applications.updatedAt,
+        });
+      return row;
+    });
   }
 }
 
