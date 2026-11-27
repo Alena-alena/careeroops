@@ -156,7 +156,9 @@ describe('SyncService.syncSource (database)', () => {
       .mockRejectedValueOnce(new BoardUnavailableError('answered 503', true))
       .mockResolvedValueOnce([boardJob('1')]);
 
-    await expect(service.syncSource(sourceId, { retry: true })).resolves.toMatchObject({
+    await expect(
+      service.syncSource(sourceId, { retry: true }),
+    ).resolves.toMatchObject({
       status: 'succeeded',
       newCount: 1,
     });
