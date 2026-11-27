@@ -26,6 +26,8 @@ const CODES: Record<number, string> = {
   400: 'bad_request',
   404: 'not_found',
   409: 'conflict',
+  // body-parser's size limit
+  413: 'payload_too_large',
   422: 'unprocessable',
   502: 'bad_gateway',
   503: 'unavailable',

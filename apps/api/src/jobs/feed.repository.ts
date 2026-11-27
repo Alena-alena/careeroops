@@ -13,6 +13,7 @@ import {
   type SQL,
 } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/db.module.js';
+import type { Provider } from '../sources/board-link.js';
 import {
   applications,
   companies,
@@ -56,7 +57,7 @@ export type JobDetail = JobListItem & {
   descriptionText: string | null;
   lastSeenAt: Date;
   // Null once the source is deleted (the job stays because I touched it)
-  source: { id: number; provider: string; boardId: string } | null;
+  source: { id: number; provider: Provider; boardId: string } | null;
 };
 
 export type Facets = {
