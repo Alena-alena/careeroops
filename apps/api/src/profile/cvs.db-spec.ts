@@ -7,7 +7,12 @@ import { applications, companies, jobs } from '../db/schema.js';
 import { FeedRepository } from '../jobs/feed.repository.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import { CvsRepository } from './cvs.repository.js';
-import { cvFilename, CvsService, type UploadedCv } from './cvs.service.js';
+import {
+  cvFilename,
+  CvsService,
+  isPdf,
+  type UploadedCv,
+} from './cvs.service.js';
 
 // The smallest bytes a PDF starts with; enough for the type check
 const pdf = (text = 'my cv'): UploadedCv => {
@@ -148,5 +153,13 @@ describe('CVs (database)', () => {
     ['C:\\Users\\me\\cv.pdf', 'cv.pdf'],
   ])('names the upload %s as %s', (original, name) => {
     expect(cvFilename(original)).toBe(name);
+  });
+
+  it.each([
+    ['%PDF-1.7 at the start', '%PDF-1.7\n', true],
+    ['a BOM and whitespace before it', '\uFEFF  \n%PDF-1.4\n', true],
+    ['HTML named .pdf', '<html>%</html>', false],
+  ])('reads %s as a PDF: %s', (_, start, expected) => {
+    expect(isPdf(Buffer.from(`${start}rest of the file`))).toBe(expected);
   });
 });

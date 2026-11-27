@@ -42,7 +42,7 @@ export class CvsService {
   async upload(file: UploadedCv): Promise<CvView> {
     // By its first bytes, not by the type or the name the browser sent:
     // those are whatever the client says
-    if (detectContentType(file.buffer.subarray(0, 16)) !== 'application/pdf') {
+    if (!isPdf(file.buffer)) {
       throw new BadRequestException({
         code: 'not_pdf',
         message:
@@ -100,6 +100,15 @@ export class CvsService {
 }
 
 const notFound = (id: number) => new NotFoundException(`CV ${id} not found`);
+
+// A PDF by its bytes. Most start with "%PDF-"; the format lets a file carry
+// a few bytes before it (a BOM, whitespace), and readers look for it in the
+// first 1024, so this does too.
+export function isPdf(buffer: Buffer): boolean {
+  if (detectContentType(buffer.subarray(0, 16)) === 'application/pdf')
+    return true;
+  return buffer.subarray(0, 1024).includes('%PDF-');
+}
 
 const duplicate = (filename: string) =>
   new ConflictException({

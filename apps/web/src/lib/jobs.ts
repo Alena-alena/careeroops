@@ -89,7 +89,7 @@ export const fetchFacets = (params: URLSearchParams) => api<Facets>(`/jobs/facet
 export const fetchJob = (id: number) => api<JobDetail>(`/jobs/${id}`)
 export const saveApplication = (
   id: number,
-  body: { status: ApplicationStatus | null; note: string | null; cvId: number | null },
+  body: { status: ApplicationStatus | null; note: string | null; cvId?: number | null },
 ) =>
   api<{ application: Application | null }>(`/jobs/${id}/application`, { method: 'PUT', body })
 

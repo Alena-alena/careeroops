@@ -183,7 +183,13 @@ export function CvsCard() {
           }}
           actions={
             <>
-              <Button variant="outline" onClick={() => setRemoving(null)}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setRemoving(null)
+                  remove.reset()
+                }}
+              >
                 Cancel
               </Button>
               <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate(removing)}>

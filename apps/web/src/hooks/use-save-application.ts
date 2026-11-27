@@ -34,7 +34,9 @@ export function useSaveApplication(jobId: number) {
 
   const merged = (change: ApplicationChange) => {
     const now = current()
-    return { status: now?.status ?? null, note: now?.note ?? null, cvId: now?.cvId ?? null, ...change }
+    // cvId goes only with a change that sets it: left out, the API keeps the
+    // CV as it is, so a note saved here can't undo a CV picked in another tab
+    return { status: now?.status ?? null, note: now?.note ?? null, ...change }
   }
 
   const patch = (application: Application | null) => {
@@ -61,10 +63,16 @@ export function useSaveApplication(jobId: number) {
       // Everything this change touches, to put back on failure
       const before = queryClient.getQueriesData({ queryKey: jobsKey })
       const next = merged(change)
+      const now = current()
       patch(
         next.status === null && next.note === null
           ? null
-          : { ...next, appliedAt: current()?.appliedAt ?? null, updatedAt: new Date().toISOString() },
+          : {
+              ...next,
+              cvId: 'cvId' in next ? (next.cvId ?? null) : (now?.cvId ?? null),
+              appliedAt: now?.appliedAt ?? null,
+              updatedAt: new Date().toISOString(),
+            },
       )
       return { before }
     },

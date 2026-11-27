@@ -16,16 +16,24 @@ export function StatusButtons({ job, size = 'sm' }: { job: JobListItem; size?: '
   const queryClient = useQueryClient()
   const save = useSaveApplication(job.id)
   const current = job.application?.status ?? null
-  // The CVs to pick from, while the question is open
-  const [asking, setAsking] = useState<Cv[] | null>(null)
+  // The question while it is open: the status being set and the CVs
+  const [asking, setAsking] = useState<{ status: 'applied' | 'interview'; cvs: Cv[] } | null>(null)
+  // The CV list on its way after a click
+  const [loading, setLoading] = useState(false)
 
-  const markApplied = async () => {
+  // Applied, or Interview with no CV noted yet (applied outside the app),
+  // asks which CV was sent
+  const markSent = async (status: 'applied' | 'interview') => {
+    setLoading(true)
     // Read when the button is pressed, not by every card in the feed. A
     // failed read doesn't stop the mark: it is saved without a CV.
     const cvs = await queryClient.fetchQuery({ queryKey: cvsKey, queryFn: fetchCvs, staleTime: 60_000 }).catch(() => [])
-    if (cvs.length) setAsking(cvs)
-    else save.mutate({ status: 'applied' })
+    setLoading(false)
+    if (cvs.length) setAsking({ status, cvs })
+    else save.mutate({ status })
   }
+  const asks = (value: string, on: boolean) =>
+    !on && (value === 'applied' || (value === 'interview' && job.application?.cvId == null))
 
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -38,8 +46,12 @@ export function StatusButtons({ job, size = 'sm' }: { job: JobListItem; size?: '
             aria-pressed={on}
             // The saves of a job queue up in order anyway (see
             // useSaveApplication); disabling just shows one is on its way
-            disabled={save.isPending}
-            onClick={() => (value === 'applied' && !on ? void markApplied() : save.mutate({ status: on ? null : value }))}
+            disabled={save.isPending || loading}
+            onClick={() =>
+              asks(value, on)
+                ? void markSent(value as 'applied' | 'interview')
+                : save.mutate({ status: on ? null : value })
+            }
             // The prototype's .btn (.btn.sm on cards), filled when current
             className={cn(size === 'sm' ? BTN_SM : BTN, on ? BTN_ON : BTN_PLAIN)}
           >
@@ -55,12 +67,12 @@ export function StatusButtons({ job, size = 'sm' }: { job: JobListItem; size?: '
       {asking && (
         <CvQuestion
           title="Which CV did you send?"
-          cvs={asking}
+          cvs={asking.cvs}
           current={job.application?.cvId ?? null}
-          saveLabel="Mark applied"
+          saveLabel={asking.status === 'applied' ? 'Mark applied' : 'Mark interview'}
           onClose={() => setAsking(null)}
           onSave={(cvId) => {
-            save.mutate({ status: 'applied', cvId })
+            save.mutate({ status: asking.status, cvId })
             setAsking(null)
           }}
         />
@@ -76,8 +88,10 @@ export function SentWith({ job }: { job: JobListItem }) {
   const cvs = useQuery({ queryKey: cvsKey, queryFn: fetchCvs })
   const [open, setOpen] = useState(false)
   const application = job.application
-  // Only once applied, and only when there are CVs to name
-  if (!application?.appliedAt || !cvs.data?.length) return null
+  // Only once applied (or at the interview), and only when there are CVs to
+  // name
+  const sent = application?.appliedAt || application?.status === 'applied' || application?.status === 'interview'
+  if (!application || !sent || !cvs.data?.length) return null
   const cv = cvs.data.find((c) => c.id === application.cvId)
   return (
     <p className="text-sm text-muted-foreground">
