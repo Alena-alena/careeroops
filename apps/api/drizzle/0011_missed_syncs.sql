@@ -1,0 +1,1 @@
+ALTER TABLE "jobs" ADD COLUMN "missed_syncs" integer DEFAULT 0 NOT NULL;

@@ -56,6 +56,7 @@ describe('SyncService.syncSource (database)', () => {
     sourcesRepo = new SourcesRepository(db);
     const adapters = new AdapterRegistry([
       { provider: 'greenhouse', getBoard: vi.fn(), fetchJobs },
+      { provider: 'himalayas', getBoard: vi.fn(), fetchJobs },
     ]);
     // The real retry policy of job boards, without the waits between tries
     const policy = new RetryPolicy({
@@ -89,6 +90,30 @@ describe('SyncService.syncSource (database)', () => {
 
   const runs = () => db.select().from(ingestRuns).orderBy(asc(ingestRuns.id));
   const jobRows = () => db.select().from(jobs).orderBy(asc(jobs.externalId));
+
+  it('gives an aggregator search three syncs before a missing job closes', async () => {
+    const [{ id: companyId }] = await db
+      .insert(companies)
+      .values({ name: 'Himalayas' })
+      .returning({ id: companies.id });
+    const [{ id: search }] = await db
+      .insert(sources)
+      .values({ companyId, provider: 'himalayas', boardId: 'q=ai' })
+      .returning({ id: sources.id });
+
+    fetchJobs.mockResolvedValue([boardJob('1'), boardJob('2')]);
+    await service.syncSource(search);
+    fetchJobs.mockResolvedValue([boardJob('1')]);
+
+    // A company board would close job 2 here; the search keeps it
+    await expect(service.syncSource(search)).resolves.toMatchObject({
+      closedCount: 0,
+    });
+    await service.syncSource(search);
+    await expect(service.syncSource(search)).resolves.toMatchObject({
+      closedCount: 1,
+    });
+  });
 
   it('saves the jobs and records a succeeded run with the counts', async () => {
     fetchJobs.mockResolvedValue([boardJob('1'), boardJob('2')]);

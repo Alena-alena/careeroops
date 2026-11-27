@@ -80,11 +80,10 @@ export class HimalayasAdapter implements SourceAdapter {
       if (next.jobs.length === 0) break;
       raw.push(...next.jobs);
     }
-    const now = Date.now() / 1000;
     return collectJobs(
       raw,
       himalayasJob,
-      (job) => toAdapterJob(job, now),
+      toAdapterJob,
       `himalayas ${search}`,
       this.logger,
     );
@@ -105,12 +104,7 @@ export class HimalayasAdapter implements SourceAdapter {
   }
 }
 
-function toAdapterJob(
-  job: z.infer<typeof himalayasJob>,
-  now: number,
-): AdapterJob | null {
-  // Expired jobs must go (their terms); left out, the sync closes them
-  if (job.expiryDate && job.expiryDate < now) return null;
+function toAdapterJob(job: z.infer<typeof himalayasJob>): AdapterJob {
   return {
     externalId: job.guid,
     title: job.title,
@@ -120,6 +114,9 @@ function toAdapterJob(
     postedAt: job.pubDate ? new Date(job.pubDate * 1000) : null,
     contentHtml: job.description ?? '',
     companyName: job.companyName.trim(),
+    // Their terms: an expired job must go. Passed on, not dropped: missing
+    // from the list, it would stay open for three syncs
+    expiresAt: job.expiryDate ? new Date(job.expiryDate * 1000) : undefined,
   };
 }
 

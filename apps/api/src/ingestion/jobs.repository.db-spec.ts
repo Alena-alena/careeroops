@@ -18,6 +18,7 @@ const job = (
   postedAt: new Date('2026-11-01T00:00:00Z'),
   contentHash: `hash-${id}`,
   companyName: null,
+  expiresAt: null,
   ...overrides,
 });
 
@@ -173,6 +174,72 @@ describe('JobsRepository.syncJobs (database)', () => {
       closed: 0,
     });
     expect(await rows()).toHaveLength(2);
+  });
+
+  describe('closing after several missed syncs (an aggregator)', () => {
+    const day = (n: number) => new Date(Date.UTC(2026, 10, 27 + n, 7));
+    const upsertAgg = async (list: NormalizedJob[], seenAt: Date) =>
+      repository.syncJobs({
+        sourceId,
+        companyId,
+        runId: await newRun(),
+        seenAt,
+        jobs: list,
+        closeAfterMisses: 3,
+      });
+    const state = async (id: string) => {
+      const [row] = await db
+        .select({ closedAt: jobs.closedAt, missedSyncs: jobs.missedSyncs })
+        .from(jobs)
+        .where(eq(jobs.externalId, id));
+      return row;
+    };
+
+    it('keeps a job open through two missed syncs and closes it at the third', async () => {
+      await upsertAgg([job('1'), job('2')], day(0));
+
+      await expect(upsertAgg([job('1')], day(1))).resolves.toMatchObject({
+        closed: 0,
+      });
+      expect(await state('2')).toEqual({ closedAt: null, missedSyncs: 1 });
+      await upsertAgg([job('1')], day(2));
+      expect(await state('2')).toEqual({ closedAt: null, missedSyncs: 2 });
+
+      await expect(upsertAgg([job('1')], day(3))).resolves.toMatchObject({
+        closed: 1,
+      });
+      expect(await state('2')).toEqual({ closedAt: day(3), missedSyncs: 3 });
+    });
+
+    it('starts counting again when the job is listed again', async () => {
+      await upsertAgg([job('1'), job('2')], day(0));
+      await upsertAgg([job('1')], day(1));
+      await upsertAgg([job('1')], day(2));
+      // Back on the list: the two misses are forgiven
+      await upsertAgg([job('1'), job('2')], day(3));
+      expect(await state('2')).toEqual({ closedAt: null, missedSyncs: 0 });
+      await upsertAgg([job('1')], day(4));
+      expect(await state('2')).toEqual({ closedAt: null, missedSyncs: 1 });
+    });
+
+    it('closes an expired job at once, even listed and with misses allowed', async () => {
+      await upsertAgg([job('1'), job('2')], day(0));
+
+      const result = await upsertAgg(
+        [job('1'), job('2', { expiresAt: day(1) })],
+        day(1),
+      );
+
+      expect(result.closed).toBe(1);
+      expect(await state('2')).toMatchObject({ closedAt: day(1) });
+    });
+
+    it('a company board still closes at the first miss', async () => {
+      await upsert([job('1'), job('2')], day(0));
+      await expect(upsert([job('1')], day(1))).resolves.toMatchObject({
+        closed: 1,
+      });
+    });
   });
 
   describe('an aggregator', () => {

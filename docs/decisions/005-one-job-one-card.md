@@ -30,4 +30,4 @@ A Himalayas apply link always points to Himalayas, so it never equals the compan
 - Harder: the keys read letters with the database's locale (`[:alnum:]`): under a UTF-8 ctype, as in our Docker image, "Żabka" keeps its "ż"; a database created with the C locale would drop it and match differently. The DB test with "Żabka" guards this.
 - Harder: a company with two postings of one title on its own board gets the aggregator copy linked to one of them.
 - Harder: when the company's posting closes but the aggregator still lists the job, the card shows it closed, and the default feed (closed hidden) no longer shows it. That is the plan's rule, trust the original's status; the copy's page points to the original.
-- Next (M3): closing an aggregator copy only after 3 syncs without it, and trusting the original's status when there is one.
+- Done next (M3): an aggregator's job closes after 3 successful syncs in a row without it (`jobs.missed_syncs`), not at the first: a search's results shift, a job can drop off one page for a day. An expired job closes at once (Himalayas' terms). A copy with an original keeps showing the original's status.

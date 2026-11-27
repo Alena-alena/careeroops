@@ -17,6 +17,9 @@ export type AdapterJob = {
   // The employer, from an aggregator, whose jobs come from many companies.
   // A company's own board leaves it out: its jobs are the source's company.
   companyName?: string;
+  // When the board says the job expires. Past that, the sync closes it at
+  // once, whatever rule it follows for jobs that go missing.
+  expiresAt?: Date;
 };
 
 // The board did not give a usable answer: timeout, network error, 5xx or an
