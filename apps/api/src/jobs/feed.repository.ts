@@ -6,8 +6,10 @@ import {
   eq,
   gte,
   ilike,
+  inArray,
   isNotNull,
   isNull,
+  ne,
   or,
   sql,
   type SQL,
@@ -65,6 +67,9 @@ export type Facets = {
   statuses: { value: StatusFilter; count: number }[];
   posted: Record<Posted, number>;
   new: number;
+  // Jobs under every filter, and under none but `closed`
+  matching: number;
+  all: number;
 };
 
 // A facet ignores its own filter: the company list shows how many jobs each
@@ -112,8 +117,18 @@ export class FeedRepository {
             ilike(companies.name, likePattern(f.q)),
           )
         : undefined,
-      f.companyId && skip !== 'company'
-        ? eq(jobs.companyId, f.companyId)
+      f.companyId?.length && skip !== 'company'
+        ? inArray(jobs.companyId, f.companyId)
+        : undefined,
+      // Part of the status filter, so the status facet still counts them
+      // and picking that status on purpose shows them anyway
+      f.notInterested === 'hide' &&
+        f.status !== 'not_interested' &&
+        skip !== 'status'
+        ? or(
+            isNull(applications.status),
+            ne(applications.status, 'not_interested'),
+          )
         : undefined,
       f.status && skip !== 'status' ? status(f.status) : undefined,
       f.posted && skip !== 'posted'
@@ -183,49 +198,72 @@ export class FeedRepository {
       sql<number>`count(*) filter (where ${postedOn} >= ${daysAgo(days)})`.mapWith(
         Number,
       );
-    const [byCompany, byStatus, [posted], [fresh]] = await Promise.all([
-      this.db
-        .select({ id: companies.id, name: companies.name, count: count() })
-        .from(jobs)
-        .innerJoin(companies, eq(companies.id, jobs.companyId))
-        .leftJoin(applications, eq(applications.jobId, jobs.id))
-        .where(this.where(filters, 'company'))
-        .groupBy(companies.id, companies.name)
-        .orderBy(desc(count()), companies.name),
-      this.db
-        .select({ value: statusValue, count: count() })
-        .from(jobs)
-        .innerJoin(companies, eq(companies.id, jobs.companyId))
-        .leftJoin(applications, eq(applications.jobId, jobs.id))
-        .where(this.where(filters, 'status'))
-        .groupBy(statusValue),
-      // One pass, three counts
-      this.db
-        .select({
-          '1d': countSince(1),
-          '7d': countSince(7),
-          '30d': countSince(30),
-        })
-        .from(jobs)
-        .innerJoin(companies, eq(companies.id, jobs.companyId))
-        .leftJoin(applications, eq(applications.jobId, jobs.id))
-        .where(this.where(filters, 'posted')),
-      this.db
-        .select({
-          count: sql<number>`count(*) filter (where ${this.isNew()})`.mapWith(
-            Number,
+    const [byCompany, byStatus, [posted], [fresh], [totals]] =
+      await Promise.all([
+        this.db
+          .select({ id: companies.id, name: companies.name, count: count() })
+          .from(jobs)
+          .innerJoin(companies, eq(companies.id, jobs.companyId))
+          .leftJoin(applications, eq(applications.jobId, jobs.id))
+          .where(this.where(filters, 'company'))
+          .groupBy(companies.id, companies.name)
+          .orderBy(desc(count()), companies.name),
+        this.db
+          .select({ value: statusValue, count: count() })
+          .from(jobs)
+          .innerJoin(companies, eq(companies.id, jobs.companyId))
+          .leftJoin(applications, eq(applications.jobId, jobs.id))
+          .where(this.where(filters, 'status'))
+          .groupBy(statusValue),
+        // One pass, three counts
+        this.db
+          .select({
+            '1d': countSince(1),
+            '7d': countSince(7),
+            '30d': countSince(30),
+          })
+          .from(jobs)
+          .innerJoin(companies, eq(companies.id, jobs.companyId))
+          .leftJoin(applications, eq(applications.jobId, jobs.id))
+          .where(this.where(filters, 'posted')),
+        this.db
+          .select({
+            count: sql<number>`count(*) filter (where ${this.isNew()})`.mapWith(
+              Number,
+            ),
+          })
+          .from(jobs)
+          .innerJoin(companies, eq(companies.id, jobs.companyId))
+          .leftJoin(applications, eq(applications.jobId, jobs.id))
+          .where(this.where(filters, 'new')),
+        // "N of M jobs": N under every filter, M under none but closed (the
+        // same jobs the feed would show with every filter reset)
+        this.db
+          .select({
+            matching:
+              sql<number>`count(*) filter (where ${this.where(filters) ?? sql`true`})`.mapWith(
+                Number,
+              ),
+            all: count(),
+          })
+          .from(jobs)
+          .innerJoin(companies, eq(companies.id, jobs.companyId))
+          .leftJoin(applications, eq(applications.jobId, jobs.id))
+          .where(
+            this.where({
+              q: undefined,
+              new: false,
+              closed: filters.closed,
+              notInterested: 'show',
+            }),
           ),
-        })
-        .from(jobs)
-        .innerJoin(companies, eq(companies.id, jobs.companyId))
-        .leftJoin(applications, eq(applications.jobId, jobs.id))
-        .where(this.where(filters, 'new')),
-    ]);
+      ]);
     return {
       companies: byCompany,
       statuses: byStatus,
       posted,
       new: fresh.count,
+      ...totals,
     };
   }
 

@@ -25,8 +25,18 @@ export const feedFilters = z.object({
     .max(200)
     .optional()
     .transform((v) => v || undefined),
-  companyId: z.coerce.number().int().positive().max(INT_MAX).optional(),
+  // One or more: ?companyId=1&companyId=2 (Express gives a string for one
+  // value and an array for several, so a single one is wrapped)
+  companyId: z
+    .preprocess(
+      (v) => (v === undefined ? undefined : [v].flat()),
+      z.array(z.coerce.number().int().positive().max(INT_MAX)).max(100),
+    )
+    .optional(),
   status: z.enum(STATUS_FILTERS).optional(),
+  // Jobs I marked Not interested stay out of the way unless asked for. The
+  // web app sends hide by default; the API's own default changes nothing.
+  notInterested: z.enum(['hide', 'show']).default('show'),
   posted: z.enum(['1d', '7d', '30d']).optional(),
   // Only jobs that the last successful sync of their source brought in
   new: z

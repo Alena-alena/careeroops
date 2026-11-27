@@ -35,6 +35,7 @@ pnpm --filter @careeroops/web lint        # oxlint
 - Server data is loaded with `useQuery` from TanStack Query. The one `QueryClient` lives in `src/main.tsx`.
 - Requests go through `api()` in `src/lib/api.ts`: JSON in and out, and a non-2xx answer becomes an `ApiError` carrying the API's own message, which pages show as is.
 - Each feature keeps its API types and calls in one file, such as `src/lib/sources.ts`. The types mirror the API's by hand, with a comment naming the API file; keep them in step when the API changes.
+- Every query about jobs has a key under `['jobs']` (`jobsKey` in `src/lib/jobs.ts`): the feed pages, the facets and each job page. One `invalidateQueries({ queryKey: jobsKey })` after a status change or a sync refreshes them all.
 - Writes use `useMutation`. After one, either put the returned object in the cache with `setQueryData` (the pause switch) or refetch with `invalidateQueries` (add, sync, delete).
 - The status at the bottom of the sidebar polls `/api/health`. To see it green, run `pnpm dev` from the repo root: it starts Postgres, the API and this app together.
 
@@ -47,3 +48,19 @@ pnpm dlx shadcn@latest add dialog
 ```
 
 Imports use the `@/` alias for `src/`. It is set in `vite.config.ts`, `tsconfig.app.json` and `tsconfig.json`.
+
+## Feed
+
+- `/feed` (`src/pages/feed-page.tsx`) lists open jobs newest first, 20 at a time.
+  - It uses `useInfiniteQuery`: "Show more" passes the API's `nextCursor` back.
+  - `keepPreviousData` keeps the old cards, dimmed, while a new filter loads.
+- `/feed/:id` (`src/pages/job-page.tsx`) is one job: the posting text, my status, my note, and a link to the original.
+- Filters live in the page URL (`src/lib/feed-filters.ts`, `src/hooks/use-feed-filters.ts`):
+  - a link shows exactly what it says, and Back undoes a filter;
+  - localStorage remembers the last ones, so opening the feed from the sidebar restores them.
+  - The URL uses short names (`company`, `new=1`); `toApiParams()` turns them into the API's.
+- Counts on the filters come from `GET /api/jobs/facets`, fetched with the same filters.
+- Status buttons and the note save through `useSaveApplication`.
+  - It is optimistic: every card and the job page change at once, and on an error the old value comes back and the API's message is shown.
+  - Buttons are disabled while a save is in flight, so two clicks can't land out of order.
+- Links from job boards go into `href` only through `safeUrl()`: http(s) only, never `javascript:`.

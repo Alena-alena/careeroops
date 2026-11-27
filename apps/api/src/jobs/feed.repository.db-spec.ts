@@ -18,7 +18,12 @@ const cursorOf = (row: { cursorAt: string; id: number }): Cursor => ({
   at: row.cursorAt,
   id: row.id,
 });
-const all: FeedFilters = { q: undefined, new: false, closed: 'hide' };
+const all: FeedFilters = {
+  q: undefined,
+  new: false,
+  closed: 'hide',
+  notInterested: 'show',
+};
 
 describe('FeedRepository (database)', () => {
   let db: Db;
@@ -132,7 +137,8 @@ describe('FeedRepository (database)', () => {
     // The company name matches too, and % is a literal character
     expect(await ids({ q: '100%' })).toEqual([other]);
     expect(await ids({ q: '%' })).toEqual([other]);
-    expect(await ids({ companyId: beta })).toEqual([other]);
+    expect(await ids({ companyId: [beta] })).toEqual([other]);
+    expect(await ids({ companyId: [acme, beta] })).toHaveLength(3);
     expect(await ids({ status: 'applied' })).toEqual([applied]);
     expect(await ids({ status: 'none' })).toEqual([newOne, other]);
     // postedAt 20 days ago is outside 7d; the rest fall back to first_seen_at
@@ -140,6 +146,15 @@ describe('FeedRepository (database)', () => {
     expect(await ids({ new: true })).toEqual([newOne]);
     expect(await ids({ closed: 'only' })).toEqual([closed]);
     expect(await ids({ closed: 'include' })).toHaveLength(4);
+    await db
+      .update(applications)
+      .set({ status: 'not_interested' })
+      .where(eq(applications.jobId, applied));
+    expect(await ids({ notInterested: 'hide' })).toEqual([newOne, other]);
+    // Asking for that status shows them even when hidden by default
+    expect(
+      await ids({ notInterested: 'hide', status: 'not_interested' }),
+    ).toEqual([applied]);
   });
 
   it('counts each facet under the other filters, not its own', async () => {
@@ -148,7 +163,7 @@ describe('FeedRepository (database)', () => {
     await addJob('b1', { companyId: beta, firstSeenRunId: lastRun });
     await db.insert(applications).values({ jobId: a1, status: 'interested' });
 
-    const facets = await repo.facets({ ...all, companyId: acme, new: true });
+    const facets = await repo.facets({ ...all, companyId: [acme], new: true });
 
     // Company ignores companyId, but keeps new: Acme a1, Beta b1
     expect(facets.companies).toEqual([
@@ -160,6 +175,8 @@ describe('FeedRepository (database)', () => {
     // New ignores new, keeps company: a1 of a1, a2
     expect(facets.new).toBe(1);
     expect(facets.posted).toEqual({ '1d': 1, '7d': 1, '30d': 1 });
+    // a1 matches every filter; all three open jobs are in the feed
+    expect(facets).toMatchObject({ matching: 1, all: 3 });
   });
 
   it('saves my status and note, keeps the first applied date, clears to no row', async () => {

@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router'
 import { AppShell } from '@/components/app-shell'
 import { FeedPage } from '@/pages/feed-page'
+import { JobPage } from '@/pages/job-page'
 import { NotFoundPage } from '@/pages/not-found-page'
 import { ProfilePage } from '@/pages/profile-page'
 import { QualityPage } from '@/pages/quality-page'
@@ -13,6 +14,7 @@ export const router = createBrowserRouter([
     children: [
       { path: '/', element: <Navigate to="/feed" replace /> },
       { path: '/feed', element: <FeedPage /> },
+      { path: '/feed/:id', element: <JobPage /> },
       { path: '/sources', element: <SourcesPage /> },
       { path: '/profile', element: <ProfilePage /> },
       { path: '/quality', element: <QualityPage /> },

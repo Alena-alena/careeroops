@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { PageTitle } from '@/components/page-title'
 import { AddSources } from '@/components/sources/add-sources'
 import { SourcesTable } from '@/components/sources/sources-table'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { fetchSources, sourcesKey, syncSource } from '@/lib/sources'
+import { useSyncAll } from '@/hooks/use-sync-all'
+import { fetchSources, sourcesKey } from '@/lib/sources'
 
 export function SourcesPage() {
   const { data, isPending, isError, refetch } = useQuery({
@@ -16,22 +17,8 @@ export function SourcesPage() {
     // running: poll until it ends so the row turns into its result
     refetchInterval: (query) => (query.state.data?.some((s) => s.lastRun?.status === 'running') ? 3_000 : false),
   })
-  const queryClient = useQueryClient()
   const [addOpen, setAddOpen] = useState(false)
-  // The source "Sync all" is on right now; its row shows Syncing
-  const [syncingId, setSyncingId] = useState<number | null>(null)
-  // One source after another, like the daily run will (M3): a failure is
-  // recorded as a failed run and shows in its row, so the loop goes on
-  const syncAll = useMutation({
-    mutationFn: async (ids: number[]) => {
-      for (const id of ids) {
-        setSyncingId(id)
-        await syncSource(id).catch(() => undefined)
-        await queryClient.invalidateQueries({ queryKey: sourcesKey })
-      }
-    },
-    onSettled: () => setSyncingId(null),
-  })
+  const { syncAll, syncingId } = useSyncAll()
   const watched = data?.filter((s) => !s.paused) ?? []
   // With no sources, adding is the only thing to do here, so the card opens.
   // It is set in state, not derived: the card stays open (with its results)
