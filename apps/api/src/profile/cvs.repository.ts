@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, inArray } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/db.module.js';
 import { applications, cvFiles } from '../db/schema.js';
 
@@ -8,7 +8,8 @@ export type CvView = {
   filename: string;
   size: number;
   uploadedAt: Date;
-  // Applications marked as sent with this CV
+  // Jobs marked Applied or Interview with this CV; a mark cleared back to
+  // a note alone keeps its cv_id but isn't counted
   sentWith: number;
 };
 
@@ -27,7 +28,13 @@ export class CvsRepository {
         sentWith: count(applications.jobId),
       })
       .from(cvFiles)
-      .leftJoin(applications, eq(applications.cvId, cvFiles.id))
+      .leftJoin(
+        applications,
+        and(
+          eq(applications.cvId, cvFiles.id),
+          inArray(applications.status, ['applied', 'interview']),
+        ),
+      )
       .groupBy(cvFiles.id)
       .orderBy(desc(cvFiles.uploadedAt), desc(cvFiles.id));
   }

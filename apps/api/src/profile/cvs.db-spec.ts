@@ -135,6 +135,9 @@ describe('CVs (database)', () => {
       note: 'Sent on Monday',
     });
     expect(after?.cvId).toBe(cv.id);
+    // Cleared back to a note alone: no longer counted as sent
+    await feed.saveApplication(jobId, { status: null, note: 'Sent on Monday' });
+    expect((await cvs.list())[0].sentWith).toBe(0);
 
     const service = new JobsService(feed);
     await expect(
