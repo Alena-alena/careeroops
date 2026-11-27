@@ -12,7 +12,8 @@ const SIDEBAR_KEY = 'sidebar-collapsed'
 const SIDEBAR_SIZE = { '--sidebar-width': '200px', '--sidebar-width-icon': '60px' } as CSSProperties
 
 // At 760px and below the prototype moves the menu to a bar on top and drops the
-// rail: the bar always shows the labels. Keep in step with max-[760px] classes
+// rail: the bar always shows the labels. The same query is the `narrow:` variant
+// in index.css; keep them identical
 const narrowQuery = window.matchMedia('(max-width: 760px)')
 
 function subscribeNarrow(onChange: () => void): () => void {
@@ -55,7 +56,7 @@ export function AppShell() {
       open={open || narrow}
       onOpenChange={changeOpen}
       style={SIDEBAR_SIZE}
-      className="max-[760px]:flex-col"
+      className="narrow:flex-col"
     >
       <AppSidebar />
       {/* min-w-0: a flex child is at least as wide as its content by default, so

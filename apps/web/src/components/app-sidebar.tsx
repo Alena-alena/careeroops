@@ -17,7 +17,7 @@ import { cn } from '@/lib/utils'
 
 // .nav: rows 2px apart; on the rail they center, in the top bar they wrap in a row
 const MENU =
-  'gap-0.5 group-data-[collapsible=icon]:items-center max-[760px]:flex-row max-[760px]:flex-wrap'
+  'gap-0.5 group-data-[collapsible=icon]:items-center narrow:flex-row narrow:flex-wrap'
 
 const NAV = [
   { to: '/feed', label: 'Feed', icon: Radar },
@@ -34,9 +34,9 @@ export function AppSidebar() {
     // bar on top: 14px 16px, 10px apart, the menu in a row and no foot
     <Sidebar
       collapsible="icon"
-      className="max-[760px]:static max-[760px]:h-auto max-[760px]:w-full max-[760px]:border-r-0! max-[760px]:border-b"
+      className="narrow:static narrow:h-auto narrow:w-full narrow:border-r-0! narrow:border-b"
     >
-      <SidebarHeader className="gap-0 px-3 pt-[22px] pb-0 group-data-[collapsible=icon]:px-2 max-[760px]:px-4 max-[760px]:pt-3.5">
+      <SidebarHeader className="gap-0 px-3 pt-[22px] pb-0 group-data-[collapsible=icon]:px-2 narrow:px-4 narrow:pt-3.5">
         {/* .brand: padding 0 10px; collapsed, the initials sit in the middle */}
         <div className="flex items-center px-2.5 font-heading text-xl leading-normal font-bold group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           {/* Two spellings: the full name open, the initials when collapsed */}
@@ -48,7 +48,7 @@ export function AppSidebar() {
           </span>
         </div>
       </SidebarHeader>
-      <SidebarContent className="px-3 pt-5 group-data-[collapsible=icon]:px-2 max-[760px]:px-4 max-[760px]:pt-2.5 max-[760px]:pb-3.5">
+      <SidebarContent className="px-3 pt-5 group-data-[collapsible=icon]:px-2 narrow:px-4 narrow:pt-2.5 narrow:pb-3.5">
         <nav aria-label="Main">
           <SidebarMenu className={MENU}>
             {NAV.map((item) => (
@@ -57,7 +57,7 @@ export function AppSidebar() {
           </SidebarMenu>
         </nav>
       </SidebarContent>
-      <SidebarFooter className="gap-0 px-3 pt-5 pb-3.5 group-data-[collapsible=icon]:px-2 max-[760px]:hidden">
+      <SidebarFooter className="gap-0 px-3 pt-5 pb-3.5 group-data-[collapsible=icon]:px-2 narrow:hidden">
         <SidebarMenu className={MENU}>
           <HealthStatus />
           <ThemeMenu />
