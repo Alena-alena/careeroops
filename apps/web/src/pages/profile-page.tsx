@@ -1,10 +1,658 @@
+import { useEffect, useMemo, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Loader2 } from 'lucide-react'
 import { PageTitle } from '@/components/page-title'
+import { Button } from '@/components/ui/button'
+import { Modal } from '@/components/ui/modal'
+import { Skeleton } from '@/components/ui/skeleton'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ApiError } from '@/lib/api'
+import {
+  COUNTRIES,
+  FACT_KINDS,
+  fetchProfile,
+  fetchSkills,
+  LEVELS,
+  profileKey,
+  ROLE_LEVELS,
+  saveProfile,
+  skillsKey,
+  WORK_MODES,
+  type Fact,
+  type FactKind,
+  type Profile,
+  type SkillEntry,
+  type SkillLevel,
+  type TargetRole,
+} from '@/lib/profile'
+import { BTN_ON, BTN_PLAIN, BTN_SM, CARD, INPUT, PILL } from '@/lib/styles'
+import { cn } from '@/lib/utils'
+
+// The same key as the API's skillKey: case, spaces, dots, hyphens don't
+// make another skill
+const skillKey = (text: string) => text.toLowerCase().replace(/[\s.\-_/]+/g, '')
+
+// The dictionary name of a skill as typed, as the API will store it
+function useNormalize(dictionary: SkillEntry[] | undefined) {
+  return useMemo(() => {
+    const byKey = new Map<string, string>()
+    for (const { name, aliases } of dictionary ?? []) {
+      for (const spelling of [name, ...aliases]) byKey.set(skillKey(spelling), name)
+    }
+    return (text: string) => {
+      const trimmed = text.trim().replace(/\s+/g, ' ')
+      return byKey.get(skillKey(trimmed)) ?? trimmed
+    }
+  }, [dictionary])
+}
+
+type Dialog =
+  | { type: 'role'; index: number | null }
+  | { type: 'skill' }
+  | { type: 'skillEdit'; name: string }
+  | { type: 'country' }
+  | { type: 'fact'; index: number | null }
+
+// The prototype's short amounts: €75k, €62.5k
+const money = (n: number | null, currency: Profile['currency']) => {
+  if (n === null) return '—'
+  const sign = currency === 'USD' ? '$' : '€'
+  return n >= 1000 ? `${sign}${+(n / 1000).toFixed(1)}k` : `${sign}${n}`
+}
 
 export function ProfilePage() {
+  const queryClient = useQueryClient()
+  const profile = useQuery({ queryKey: profileKey, queryFn: fetchProfile })
+  const dictionary = useQuery({ queryKey: skillsKey, queryFn: fetchSkills, staleTime: Infinity })
+  const normalize = useNormalize(dictionary.data)
+
+  // Edits gather in a draft and are saved together, as one new version.
+  // `base` is the saved profile the draft started from: the draft is
+  // compared with it, not with the latest load, so a newer version loaded
+  // in the background doesn't count as my change
+  const [edit, setEdit] = useState<{ base: Profile; draft: Profile } | null>(null)
+  const saved = profile.data
+  const dirty = !!edit && JSON.stringify(edit.draft) !== JSON.stringify(edit.base)
+  // The draft starts as the saved profile, and follows it while untouched.
+  // React Query keeps the same object while the data is the same, so this
+  // runs once per new version
+  if (saved && (!edit || (!dirty && edit.base !== saved))) setEdit({ base: saved, draft: saved })
+
+  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const save = useMutation({
+    mutationFn: saveProfile,
+    onSuccess: (next) => {
+      queryClient.setQueryData(profileKey, next)
+      setEdit({ base: next, draft: next })
+    },
+  })
+
+  // Leaving with unsaved edits asks first
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
+  if (profile.isPending || !edit) {
+    if (profile.isError) {
+      return (
+        <Page>
+          <PageTitle title="Profile" />
+          <div role="alert" className={cn(CARD, 'items-center py-11 text-center text-muted-foreground')}>
+            <b className="font-heading text-base text-bad">Could not load your profile</b>
+            <p>The API did not answer. Nothing was changed.</p>
+            <Button variant="outline" onClick={() => profile.refetch()}>
+              Try again
+            </Button>
+          </div>
+        </Page>
+      )
+    }
+    return (
+      <Page aria-label="Loading your profile">
+        <PageTitle title="Profile" />
+        <Skeleton className="h-40 rounded-xl" />
+        <div className="grid gap-4 md:grid-cols-2">
+          <Skeleton className="h-56 rounded-xl" />
+          <Skeleton className="h-56 rounded-xl" />
+        </div>
+      </Page>
+    )
+  }
+
+  const p = edit.draft
+  const set = (patch: Partial<Profile>) => setEdit({ ...edit, draft: { ...p, ...patch } })
+  const fresh = p.version === 0 && !dirty
+  const close = () => setDialog(null)
+
   return (
-    <div className="space-y-2">
-      <PageTitle title="Profile" />
-      <p className="text-muted-foreground">Your skills, preferences and CV.</p>
-    </div>
+    <Page>
+      {/* The prototype's .head */}
+      <div className="flex items-end justify-between gap-3.5">
+        <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+          <PageTitle title="Profile" />
+          <p className="text-muted-foreground">
+            Everything the AI says about you comes from this page.{' '}
+            {fresh ? 'Not set up yet.' : `Profile v${p.version} · ${dirty ? 'unsaved changes' : 'saved'}`}
+          </p>
+        </div>
+        <Button className="shrink-0" disabled={!dirty || save.isPending} onClick={() => save.mutate(p)}>
+          {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
+          {dirty ? 'Save profile' : 'Saved'}
+        </Button>
+      </div>
+
+      {save.isError && (
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-bad-bg px-4 py-[11px] text-sm">
+          <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-0.5">
+            <b className="text-bad">Your profile was not saved</b>
+            <span>{save.error instanceof ApiError ? save.error.message : 'Could not reach the API. Your changes are still here.'}</span>
+          </div>
+          {save.error instanceof ApiError && save.error.code === 'profile_stale' && (
+            <Button size="sm" variant="outline" onClick={() => { setEdit(null); save.reset(); void profile.refetch() }}>
+              Reload the saved profile
+            </Button>
+          )}
+        </div>
+      )}
+
+      {/* Roles I'm looking for */}
+      <section className={CARD}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[17px]">Roles I’m looking for</h2>
+          <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'role', index: null })}>
+            + Add role
+          </button>
+        </div>
+        {p.roles.length ? (
+          <Table className="min-w-[620px]">
+            <TableHeader>
+              <TableRow className="hover:bg-transparent">
+                <TableHead>Role</TableHead>
+                <TableHead>Level</TableHead>
+                <TableHead>Minimum</TableHead>
+                <TableHead>Target</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {p.roles.map((role, i) => (
+                <TableRow key={i}>
+                  <TableCell className="whitespace-normal">
+                    <b className="text-[15px] font-semibold">{role.title}</b>
+                    {role.note && <div className="text-xs text-faint">{role.note}</div>}
+                  </TableCell>
+                  <TableCell className="whitespace-normal">{role.level}</TableCell>
+                  <TableCell className="tabular-nums">{money(role.minSalary, p.currency)}</TableCell>
+                  <TableCell className="tabular-nums">{money(role.targetSalary, p.currency)}</TableCell>
+                  <TableCell>
+                      <div className="flex justify-end gap-1.5">
+                        <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'role', index: i })} aria-label={`Edit role ${role.title}`}>
+                          Edit
+                        </button>
+                        <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => set({ roles: p.roles.filter((_, j) => j !== i) })} aria-label={`Remove role ${role.title}`}>
+                          Remove
+                        </button>
+                      </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <p className="text-muted-foreground">No roles yet. Add the roles you’re looking for.</p>
+        )}
+        <p className="text-xs text-faint">
+          Salary is set per role, because a switch into a new field can start lower. Amounts are a year, gross, in{' '}
+          {p.currency === 'USD' ? 'US dollars' : 'euros'}; either can stay empty.
+        </p>
+      </section>
+
+      {/* The prototype's .grid2 */}
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        <section className={CARD}>
+          <h2 className="text-[17px]">Where and how I work</h2>
+          <div className="flex flex-col gap-1.5 text-sm">
+            <span className="text-muted-foreground">Work format</span>
+            <div className="flex flex-wrap gap-1.5">
+              {WORK_MODES.map(([mode, label]) => {
+                const on = p.workModes.includes(mode)
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={on}
+                    className={cn(BTN_SM, on ? BTN_ON : BTN_PLAIN)}
+                    onClick={() => set({ workModes: on ? p.workModes.filter((m) => m !== mode) : [...p.workModes, mode] })}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+            <span className="text-xs text-faint">Hybrid and office only count in the countries below.</span>
+          </div>
+          <div className="flex flex-col gap-1.5 text-sm">
+            <span className="text-muted-foreground">Countries I can work from</span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {p.countries.length === 0 && <span className="text-faint">None yet</span>}
+              {p.countries.map((c) => (
+                <span key={c} className={cn(PILL, 'bg-muted font-normal text-muted-foreground')}>
+                  {c}
+                  <button type="button" className="text-primary" aria-label={`Remove ${c}`} onClick={() => set({ countries: p.countries.filter((x) => x !== c) })}>
+                    ×
+                  </button>
+                </span>
+              ))}
+              <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'country' })}>
+                + Add country
+              </button>
+            </div>
+            <span className="text-xs text-faint">Remote jobs open to “EU”, “EEA” or “Europe” count as a fit.</span>
+          </div>
+          <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+            Salary currency
+            <select className={INPUT} value={p.currency} onChange={(e) => set({ currency: e.target.value as Profile['currency'] })}>
+              <option value="EUR">Euro (€)</option>
+              <option value="USD">US dollar ($)</option>
+            </select>
+            <span className="text-xs text-faint">One currency for all roles.</span>
+          </label>
+          <label className="flex flex-col gap-1.5 text-sm text-muted-foreground">
+            Language of resume and letters
+            <select className={INPUT} value={p.language} onChange={(e) => set({ language: e.target.value })}>
+              <option>English</option>
+            </select>
+          </label>
+        </section>
+
+        <section className={CARD}>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[17px]">Skills</h2>
+            <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'skill' })}>
+              + Add skill
+            </button>
+          </div>
+          {p.skills.length ? (
+            <>
+              <div>
+                {LEVELS.map(([level, label, hint]) => {
+                  const chips = p.skills.filter((s) => s.level === level)
+                  return (
+                    // The prototype's .skgroup and .sklabel
+                    <div key={level} className="grid grid-cols-[120px_minmax(0,1fr)] items-start gap-2.5 border-t py-2.5 first:border-t-0 first:pt-0">
+                      <span className="flex flex-col text-[13.5px] font-semibold">
+                        {label}
+                        <small className="text-xs font-normal text-faint">{hint}</small>
+                      </span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {chips.length === 0 && <span className="text-sm text-faint">None</span>}
+                        {chips.map((s) => (
+                          <button
+                            key={s.name}
+                            type="button"
+                            className={cn(PILL, 'bg-muted font-normal text-muted-foreground hover:text-foreground')}
+                            onClick={() => setDialog({ type: 'skillEdit', name: s.name })}
+                            aria-label={`Edit ${s.name}, level ${label}`}
+                          >
+                            {s.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+              <p className="text-xs text-faint">
+                Click a skill to change its level or remove it. The level changes the fit score: a required skill at
+                “learning” counts as a gap, at “some” as a partial match.
+              </p>
+            </>
+          ) : (
+            <p className="text-muted-foreground">No skills yet. Add them with a level each.</p>
+          )}
+        </section>
+      </div>
+
+      {/* Facts about me */}
+      <section className={CARD}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[17px]">Facts about me</h2>
+          {p.facts.length > 0 && (
+            <span className="text-sm text-muted-foreground tabular-nums">
+              {p.facts.length} {p.facts.length === 1 ? 'fact' : 'facts'}
+            </span>
+          )}
+        </div>
+        <p className="-mt-1.5 text-xs text-faint">
+          A fact you write yourself is used in assessments in your wording. The AI may quote it, but never rewrites it.
+        </p>
+        {p.facts.length ? (
+          <div className="flex flex-col gap-2">
+            {p.facts.map((fact, i) => (
+              // The prototype's .fact
+              <div key={fact.id ?? `new-${i}`} className="grid grid-cols-[38px_90px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5 rounded-[10px] bg-muted px-3.5 py-[11px] max-sm:grid-cols-[38px_minmax(0,1fr)]">
+                <span className="rounded-md bg-accent px-[7px] py-px font-mono text-xs font-medium text-primary">
+                  {fact.id ? `F${fact.id}` : 'new'}
+                </span>
+                <span className="text-sm text-faint max-sm:hidden">{FACT_KINDS.find(([k]) => k === fact.kind)?.[1]}</span>
+                <div className="flex min-w-0 flex-col gap-1.5">
+                  <span className="text-sm">{fact.text}</span>
+                  {fact.skills.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {fact.skills.map((s) => (
+                        <span key={s} className={cn(PILL, 'bg-card font-normal text-muted-foreground')}>
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <button type="button" className={cn(BTN_SM, BTN_PLAIN, 'max-sm:col-start-2 max-sm:justify-self-start')} onClick={() => setDialog({ type: 'fact', index: i })} aria-label={`Edit fact ${fact.id ? `F${fact.id}` : i + 1}`}>
+                  Edit
+                </button>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <p className="text-muted-foreground">No facts yet. Add the roles, projects and results you want assessments to use.</p>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'fact', index: null })}>
+            + Add a fact by hand
+          </button>
+          <span className="text-xs text-faint">
+            Kinds:{' '}
+            {FACT_KINDS.map(([, label, hint], i) => (
+              <span key={label}>
+                {i > 0 && ' · '}
+                <b className="font-semibold">{label}</b> ({hint})
+              </span>
+            ))}
+          </span>
+        </div>
+      </section>
+
+      {dialog?.type === 'role' && (
+        <RoleDialog
+          role={dialog.index === null ? null : p.roles[dialog.index]}
+          currency={p.currency}
+          onClose={close}
+          onSave={(role) => {
+            set({ roles: dialog.index === null ? [...p.roles, role] : p.roles.map((r, i) => (i === dialog.index ? role : r)) })
+            close()
+          }}
+          onRemove={() => {
+            set({ roles: p.roles.filter((_, i) => i !== dialog.index) })
+            close()
+          }}
+        />
+      )}
+      {dialog?.type === 'country' && (
+        <CountryDialog
+          taken={p.countries}
+          onClose={close}
+          onSave={(c) => {
+            set({ countries: [...p.countries, c] })
+            close()
+          }}
+        />
+      )}
+      {(dialog?.type === 'skill' || dialog?.type === 'skillEdit') && (
+        <SkillDialog
+          skill={dialog.type === 'skillEdit' ? p.skills.find((s) => s.name === dialog.name) ?? null : null}
+          skills={p.skills.map((s) => s.name)}
+          dictionary={dictionary.data ?? []}
+          normalize={normalize}
+          onClose={close}
+          onSave={(name, level) => {
+            const others = p.skills.filter((s) => s.name !== (dialog.type === 'skillEdit' ? dialog.name : name))
+            set({ skills: [...others, { name, level }] })
+            close()
+          }}
+          onRemove={() => {
+            if (dialog.type === 'skillEdit') set({ skills: p.skills.filter((s) => s.name !== dialog.name) })
+            close()
+          }}
+        />
+      )}
+      {dialog?.type === 'fact' && (
+        <FactDialog
+          fact={dialog.index === null ? null : p.facts[dialog.index]}
+          normalize={normalize}
+          onClose={close}
+          onSave={(fact) => {
+            set({ facts: dialog.index === null ? [...p.facts, fact] : p.facts.map((f, i) => (i === dialog.index ? fact : f)) })
+            close()
+          }}
+          onRemove={() => {
+            set({ facts: p.facts.filter((_, i) => i !== dialog.index) })
+            close()
+          }}
+        />
+      )}
+    </Page>
+  )
+}
+
+function Page(props: React.ComponentProps<'div'>) {
+  return <div {...props} className="flex flex-col gap-[18px]" />
+}
+
+const FIELD = 'flex flex-col gap-1.5 text-[13px] text-muted-foreground'
+
+function Actions({ onClose, saveLabel, onSave, remove }: { onClose: () => void; saveLabel: string; onSave: () => void; remove?: { label: string; onClick: () => void } }) {
+  return (
+    <>
+      {remove && (
+        <button type="button" className={cn(BTN_SM, 'mr-auto border-bad bg-card px-3.5 py-[7px] text-[13.5px] text-bad')} onClick={remove.onClick}>
+          {remove.label}
+        </button>
+      )}
+      <Button variant="outline" onClick={onClose}>
+        Cancel
+      </Button>
+      <Button onClick={onSave}>{saveLabel}</Button>
+    </>
+  )
+}
+
+const amount = (text: string) => {
+  const digits = text.replace(/[^\d]/g, '')
+  return digits ? Number(digits) : null
+}
+
+function RoleDialog({ role, currency, onClose, onSave, onRemove }: { role: TargetRole | null; currency: Profile['currency']; onClose: () => void; onSave: (role: TargetRole) => void; onRemove: () => void }) {
+  const [title, setTitle] = useState(role?.title ?? '')
+  const [level, setLevel] = useState(role?.level ?? 'Senior')
+  const [min, setMin] = useState(role?.minSalary?.toString() ?? '')
+  const [target, setTarget] = useState(role?.targetSalary?.toString() ?? '')
+  const [note, setNote] = useState(role?.note ?? '')
+  const [error, setError] = useState('')
+  const sign = currency === 'USD' ? '$' : '€'
+  return (
+    <Modal
+      title={role ? 'Edit role' : 'Add a role'}
+      onClose={onClose}
+      actions={
+        <Actions
+          onClose={onClose}
+          saveLabel={role ? 'Save role' : 'Add role'}
+          remove={role ? { label: 'Remove role', onClick: onRemove } : undefined}
+          onSave={() => {
+            if (!title.trim()) return setError('Give the role a title.')
+            onSave({ title: title.trim(), level, minSalary: amount(min), targetSalary: amount(target), note: note.trim() || null })
+          }}
+        />
+      }
+    >
+      <label className={FIELD}>
+        Role title
+        <input className={INPUT} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Solutions Engineer" autoFocus />
+      </label>
+      <label className={FIELD}>
+        Level I’m aiming for
+        <select className={INPUT} value={level} onChange={(e) => setLevel(e.target.value)}>
+          {ROLE_LEVELS.map((l) => (
+            <option key={l}>{l}</option>
+          ))}
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-3">
+        <label className={cn(FIELD, 'flex-[1_1_140px]')}>
+          Minimum, a year
+          <input className={INPUT} inputMode="numeric" value={min} onChange={(e) => setMin(e.target.value)} placeholder={`${sign}60000`} />
+        </label>
+        <label className={cn(FIELD, 'flex-[1_1_140px]')}>
+          Target, a year
+          <input className={INPUT} inputMode="numeric" value={target} onChange={(e) => setTarget(e.target.value)} placeholder={`${sign}75000`} />
+        </label>
+      </div>
+      <label className={FIELD}>
+        Note to myself, optional
+        <input className={INPUT} value={note} onChange={(e) => setNote(e.target.value)} placeholder="e.g. career switch: ready to start lower" />
+      </label>
+      <p className="text-xs text-faint">
+        The title is matched to postings by meaning, so “Forward Deployed Engineer” also catches “Solutions Engineer”. Salary can stay empty.
+      </p>
+      {error && (
+        <p role="alert" className="text-[13px] text-bad">
+          {error}
+        </p>
+      )}
+    </Modal>
+  )
+}
+
+function CountryDialog({ taken, onClose, onSave }: { taken: string[]; onClose: () => void; onSave: (country: string) => void }) {
+  const left = COUNTRIES.filter((c) => !taken.includes(c))
+  const [country, setCountry] = useState(left[0] ?? '')
+  return (
+    <Modal title="Add a country" onClose={onClose} actions={<Actions onClose={onClose} saveLabel="Add country" onSave={() => country && onSave(country)} />}>
+      <label className={FIELD}>
+        Country I can work from
+        <select className={INPUT} value={country} onChange={(e) => setCountry(e.target.value)} autoFocus>
+          {left.map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </select>
+      </label>
+      <p className="text-xs text-faint">
+        Add a country only if you can legally work from it. Hybrid and office jobs are matched to these countries; remote jobs must allow at least one of them.
+      </p>
+    </Modal>
+  )
+}
+
+function SkillDialog({ skill, skills, dictionary, normalize, onClose, onSave, onRemove }: { skill: { name: string; level: SkillLevel } | null; skills: string[]; dictionary: SkillEntry[]; normalize: (s: string) => string; onClose: () => void; onSave: (name: string, level: SkillLevel) => void; onRemove: () => void }) {
+  const [name, setName] = useState(skill?.name ?? '')
+  const [level, setLevel] = useState<SkillLevel>(skill?.level ?? 'some')
+  const [error, setError] = useState('')
+  return (
+    <Modal
+      title={skill ? `Edit ${skill.name}` : 'Add a skill'}
+      onClose={onClose}
+      actions={
+        <Actions
+          onClose={onClose}
+          saveLabel={skill ? 'Save' : 'Add skill'}
+          remove={skill ? { label: 'Remove skill', onClick: onRemove } : undefined}
+          onSave={() => {
+            if (skill) return onSave(skill.name, level)
+            const canonical = normalize(name)
+            if (!canonical) return setError('Type the skill’s name.')
+            if (skills.some((s) => s.toLowerCase() === canonical.toLowerCase())) return setError(`${canonical} is already in your skills.`)
+            onSave(canonical, level)
+          }}
+        />
+      }
+    >
+      {!skill && (
+        <label className={FIELD}>
+          Skill
+          <input className={INPUT} value={name} onChange={(e) => setName(e.target.value)} list="skill-dictionary" placeholder="e.g. PostgreSQL" autoFocus />
+          <datalist id="skill-dictionary">
+            {dictionary.map((d) => (
+              <option key={d.name} value={d.name} />
+            ))}
+          </datalist>
+          {name.trim() && normalize(name) !== name.trim() && <span className="text-xs text-faint">Saved as {normalize(name)}</span>}
+        </label>
+      )}
+      <label className={FIELD}>
+        Level
+        <select className={INPUT} value={level} onChange={(e) => setLevel(e.target.value as SkillLevel)} autoFocus={!!skill}>
+          {LEVELS.map(([value, label, hint]) => (
+            <option key={value} value={value}>
+              {label}: {hint}
+            </option>
+          ))}
+        </select>
+      </label>
+      <p className="text-xs text-faint">
+        {skill
+          ? 'The level changes the fit score: a required skill at “learning” counts as a gap, at “some” as a partial match.'
+          : 'Use the usual name of the technology. Synonyms are handled for you (Postgres = PostgreSQL).'}
+      </p>
+      {error && (
+        <p role="alert" className="text-[13px] text-bad">
+          {error}
+        </p>
+      )}
+    </Modal>
+  )
+}
+
+function FactDialog({ fact, normalize, onClose, onSave, onRemove }: { fact: Fact | null; normalize: (s: string) => string; onClose: () => void; onSave: (fact: Fact) => void; onRemove: () => void }) {
+  const [kind, setKind] = useState<FactKind>(fact?.kind ?? 'achievement')
+  const [text, setText] = useState(fact?.text ?? '')
+  const [skills, setSkills] = useState(fact?.skills.join(', ') ?? '')
+  const [error, setError] = useState('')
+  return (
+    <Modal
+      title={fact ? `Edit fact ${fact.id ? `F${fact.id}` : ''}`.trim() : 'Add a fact by hand'}
+      onClose={onClose}
+      actions={
+        <Actions
+          onClose={onClose}
+          saveLabel={fact ? 'Save fact' : 'Add fact'}
+          remove={fact ? { label: 'Delete fact', onClick: onRemove } : undefined}
+          onSave={() => {
+            if (text.trim().length < 10) return setError('Write the fact in at least a few words.')
+            const list = [...new Set(skills.split(',').map(normalize).filter(Boolean))]
+            onSave({ ...(fact?.id ? { id: fact.id } : {}), kind, text: text.trim(), skills: list })
+          }}
+        />
+      }
+    >
+      <label className={FIELD}>
+        Kind
+        <select className={INPUT} value={kind} onChange={(e) => setKind(e.target.value as FactKind)} autoFocus>
+          {FACT_KINDS.map(([value, label, hint]) => (
+            <option key={value} value={value}>
+              {label}: {hint}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={FIELD}>
+        The fact, in one or two sentences
+        <textarea className={cn(INPUT, 'min-h-[70px] resize-y')} value={text} onChange={(e) => setText(e.target.value)} placeholder="What you did and the result, ideally with a number" />
+      </label>
+      <label className={FIELD}>
+        Skills it proves, comma-separated
+        <input className={INPUT} value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="TypeScript, Leadership" />
+      </label>
+      <p className="text-xs text-faint">A fact you write yourself is used as it is. Save the profile to apply.</p>
+      {error && (
+        <p role="alert" className="text-[13px] text-bad">
+          {error}
+        </p>
+      )}
+    </Modal>
   )
 }

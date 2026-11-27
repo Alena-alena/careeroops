@@ -241,6 +241,42 @@ describe('API (e2e)', () => {
     expect(body.message).toMatch(/not a known aggregator/);
   });
 
+  it('PUT /api/profile answers 400 for one skill listed twice under two spellings', async () => {
+    const { body } = await request(app.getHttpServer())
+      .put('/api/profile')
+      .send({
+        version: 0,
+        currency: 'EUR',
+        workModes: [],
+        countries: [],
+        language: 'English',
+        facts: [],
+        skills: [
+          { name: 'React', level: 'strong' },
+          { name: 'React.js', level: 'some' },
+        ],
+        roles: [],
+      })
+      .expect(400);
+    expect(body.message).toMatch(/React is listed twice/);
+  });
+
+  it('PUT /api/profile answers 400 for a fact too short to mean anything', async () => {
+    await request(app.getHttpServer())
+      .put('/api/profile')
+      .send({
+        version: 0,
+        currency: 'EUR',
+        workModes: [],
+        countries: [],
+        language: 'English',
+        facts: [{ kind: 'role', text: 'Dev', skills: [] }],
+        skills: [],
+        roles: [],
+      })
+      .expect(400);
+  });
+
   it('GET / is not served without the api prefix', () => {
     return request(app.getHttpServer()).get('/').expect(404);
   });

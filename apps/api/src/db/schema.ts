@@ -273,6 +273,77 @@ export const aggregatorWishes = pgTable(
   ],
 );
 
+// My profile, filled in by hand (M4; the CV analysis drafts it in M7). One
+// row: `version` grows on every save, so an assessment can say which profile
+// it was made with, and a save from a stale page is refused.
+export const salaryCurrency = pgEnum('salary_currency', ['EUR', 'USD']);
+export const workMode = pgEnum('work_mode', ['remote', 'hybrid', 'office']);
+
+export const profile = pgTable('profile', {
+  // Always 1: a single-user app has one profile
+  id: integer().primaryKey().default(1),
+  version: integer().notNull().default(0),
+  // One currency for every role's salary
+  currency: salaryCurrency().notNull().default('EUR'),
+  workModes: workMode()
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  // Countries I can legally work from
+  countries: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  // Of resumes and letters
+  language: text().notNull().default('English'),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+export const factKind = pgEnum('fact_kind', [
+  'role',
+  'project',
+  'achievement',
+  'education',
+  'certification',
+  'language',
+]);
+
+// What I've done, in my words: the base of every assessment and resume. An
+// id is stable across saves ("F12"), since the AI will quote facts by it.
+export const profileFacts = pgTable('profile_facts', {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  kind: factKind().notNull(),
+  text: text().notNull(),
+  // Skills the fact proves, by their dictionary name
+  skills: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
+  position: integer().notNull(),
+  createdAt: createdAt(),
+});
+
+export const skillLevel = pgEnum('skill_level', ['strong', 'some', 'learning']);
+
+// My skills: one row per skill, named as in the dictionary (React, not
+// React.js), so matching a posting finds them (M5)
+export const profileSkills = pgTable('profile_skills', {
+  name: text().primaryKey(),
+  level: skillLevel().notNull(),
+});
+
+// The roles I'm looking for, each with its own salary: a switch into a new
+// field can start lower. Yearly, gross, in the profile's currency.
+export const targetRoles = pgTable('target_roles', {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  title: text().notNull(),
+  level: text().notNull(),
+  minSalary: integer(),
+  targetSalary: integer(),
+  note: text(),
+  position: integer().notNull(),
+});
+
 // The daily radar: one row per run over every watched source (each source's
 // own attempt is still a row in ingest_runs). The Sources page and the feed
 // show the latest; the catch-up at startup reads when the last one succeeded.

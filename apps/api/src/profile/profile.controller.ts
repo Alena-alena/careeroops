@@ -1,0 +1,119 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  Get,
+  Put,
+} from '@nestjs/common';
+import { z } from 'zod';
+import {
+  ProfileRepository,
+  StaleProfileError,
+  UnknownFactError,
+} from './profile.repository.js';
+import { normalizeSkill, SKILL_DICTIONARY } from './skills.js';
+
+const skillName = z.string().trim().min(1).max(60).transform(normalizeSkill);
+const salary = z.number().int().min(0).max(10_000_000).nullable();
+
+// The whole profile, as the page edited it, and the version it started from
+const profileBody = z.object({
+  version: z.number().int().min(0),
+  currency: z.enum(['EUR', 'USD']),
+  workModes: z.array(z.enum(['remote', 'hybrid', 'office'])).max(3),
+  countries: z.array(z.string().trim().min(1).max(60)).max(60),
+  language: z.string().trim().min(1).max(40),
+  facts: z
+    .array(
+      z.object({
+        id: z.number().int().positive().optional(),
+        kind: z.enum([
+          'role',
+          'project',
+          'achievement',
+          'education',
+          'certification',
+          'language',
+        ]),
+        text: z.string().trim().min(10).max(2_000),
+        skills: z.array(skillName).max(20),
+      }),
+    )
+    .max(200),
+  skills: z
+    .array(
+      z.object({
+        name: skillName,
+        level: z.enum(['strong', 'some', 'learning']),
+      }),
+    )
+    .max(300),
+  roles: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(120),
+        level: z.string().trim().min(1).max(40),
+        minSalary: salary,
+        targetSalary: salary,
+        note: z.string().trim().max(300).nullable(),
+      }),
+    )
+    .max(20),
+});
+
+@Controller()
+export class ProfileController {
+  constructor(private readonly profiles: ProfileRepository) {}
+
+  // My profile; version 0 and empty lists before the first save
+  @Get('profile')
+  get() {
+    return this.profiles.get();
+  }
+
+  // Saves the whole profile and answers it with its new version. 409
+  // profile_stale when another save came after the page loaded; 400 for a
+  // skill listed twice (React and React.js are one).
+  @Put('profile')
+  async save(@Body({ schema: profileBody }) body: z.infer<typeof profileBody>) {
+    const { version, ...input } = body;
+    const names = input.skills.map((s) => s.name.toLowerCase());
+    const twice = input.skills.find(
+      (s, i) => names.indexOf(s.name.toLowerCase()) !== i,
+    );
+    if (twice) {
+      throw new BadRequestException(
+        `${twice.name} is listed twice in your skills`,
+      );
+    }
+    // A fact's skills, deduplicated after normalising
+    const facts = input.facts.map((f) => ({
+      ...f,
+      skills: [...new Set(f.skills)],
+    }));
+    try {
+      return await this.profiles.save({ ...input, facts }, version);
+    } catch (err) {
+      if (err instanceof StaleProfileError) {
+        throw new ConflictException({
+          code: 'profile_stale',
+          message:
+            'Your profile was saved somewhere else since this page loaded. Reload to see it, then make your change again.',
+        });
+      }
+      if (err instanceof UnknownFactError) {
+        throw new BadRequestException(
+          'A fact you edited no longer exists: reload the page',
+        );
+      }
+      throw err;
+    }
+  }
+
+  // The skill dictionary: names and the spellings each stands for
+  @Get('skills')
+  skills() {
+    return SKILL_DICTIONARY;
+  }
+}
