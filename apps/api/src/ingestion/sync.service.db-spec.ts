@@ -110,6 +110,15 @@ describe('SyncService.syncSource (database)', () => {
       closedCount: 0,
     });
     await service.syncSource(search);
+    // Three misses, but minutes apart: not three days, so still open
+    await expect(service.syncSource(search)).resolves.toMatchObject({
+      closedCount: 0,
+    });
+    // Last listed three days ago: the next miss closes it
+    await db
+      .update(jobs)
+      .set({ lastSeenAt: new Date(Date.now() - 3 * 86_400_000) })
+      .where(eq(jobs.externalId, '2'));
     await expect(service.syncSource(search)).resolves.toMatchObject({
       closedCount: 1,
     });

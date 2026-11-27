@@ -155,13 +155,17 @@ export class JobsRepository {
         : [];
 
       // Open jobs this run didn't see: one more miss each, and closed once
-      // they reach the source's limit (one, for a company board)
+      // they reach the source's limit (one, for a company board). With a
+      // limit of 3 the job must also have been missing for 2 days: three
+      // quick syncs in a row (the radar, then Sync now twice) mean three
+      // days only when they are a day apart.
       const limit = input.closeAfterMisses ?? 1;
+      const missingLongEnough = sql`${jobs.lastSeenAt} <= ${input.seenAt}::timestamptz - make_interval(days => ${limit - 1})`;
       const missed = await tx
         .update(jobs)
         .set({
           missedSyncs: sql`${jobs.missedSyncs} + 1`,
-          closedAt: sql`case when ${jobs.missedSyncs} + 1 >= ${limit} then ${input.seenAt}::timestamptz end`,
+          closedAt: sql`case when ${jobs.missedSyncs} + 1 >= ${limit} and ${missingLongEnough} then ${input.seenAt}::timestamptz end`,
         })
         .where(
           and(
