@@ -23,12 +23,16 @@ export type JobListItem = {
   closedAt: string | null
   isNew: boolean
   application: Application | null
+  // Where it came from ("via Greenhouse"); null once the source is deleted
+  provider: Provider | null
 }
 
 export type JobDetail = JobListItem & {
   descriptionText: string | null
   lastSeenAt: string
   source: { id: number; provider: Provider; boardId: string } | null
+  // Aggregator copies of this job, hidden from the feed: "Also on Himalayas"
+  copies: { provider: Provider; applyUrl: string }[]
 }
 
 export type FeedPage = { items: JobListItem[]; nextCursor: string | null }
@@ -76,8 +80,12 @@ export const saveApplication = (id: number, body: { status: ApplicationStatus | 
 // The aggregator a job came through, which its terms ask us to name next to
 // the link: from the source (on the job page), or from the link itself (the
 // feed has no source, and a kept job may have lost it)
-export function aggregatorOf(job: { applyUrl: string; source?: JobDetail['source'] }): string | null {
-  if (job.source?.provider === 'himalayas') return 'Himalayas'
+export function aggregatorOf(job: {
+  applyUrl: string
+  provider?: Provider | null
+  source?: JobDetail['source']
+}): string | null {
+  if (job.provider === 'himalayas' || job.source?.provider === 'himalayas') return 'Himalayas'
   try {
     return new URL(job.applyUrl).hostname === 'himalayas.app' ? 'Himalayas' : null
   } catch {

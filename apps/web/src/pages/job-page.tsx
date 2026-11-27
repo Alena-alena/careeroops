@@ -119,6 +119,19 @@ export function JobPage() {
                   </a>
                 </>
               )}
+              {/* One job, one card: the aggregators that list it too, next
+                  to the original's link rather than under the long text */}
+              {j.copies.map((copy) => {
+                const url = safeUrl(copy.applyUrl)
+                return url ? (
+                  <span key={url}>
+                    {' · also on '}
+                    <a href={url} target="_blank" rel="noreferrer" className="whitespace-nowrap text-primary">
+                      {PROVIDER_NAME[copy.provider]} ↗
+                    </a>
+                  </span>
+                ) : null
+              })}
             </span>
           </div>
         </div>
@@ -157,6 +170,7 @@ export function JobPage() {
             {j.source
               ? `via ${PROVIDER_NAME[j.source.provider]} · ${boardLabel(j.source)} · `
               : 'Its source was deleted; kept because you marked it · '}
+
             last seen on the board {formatDate(j.lastSeenAt)}
           </p>
         </section>

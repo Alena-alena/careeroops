@@ -105,6 +105,13 @@ export class SyncService implements OnApplicationBootstrap {
       if (!done) {
         throw new ConflictException('The source was deleted during the sync');
       }
+      // One job, one card. The sync itself is done and recorded: a failure
+      // here is logged, and the next sync of any source links them again.
+      await this.jobs
+        .linkDuplicates()
+        .catch((err: Error) =>
+          this.logger.warn(`Linking duplicates failed: ${err.message}`),
+        );
       return done;
     } catch (err) {
       if (

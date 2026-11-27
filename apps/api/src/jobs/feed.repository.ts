@@ -52,6 +52,8 @@ export type JobListItem = {
   // The last successful sync of its source brought it in
   isNew: boolean;
   application: ApplicationView | null;
+  // Where it came from ("via Greenhouse"); null once the source is deleted
+  provider: Provider | null;
 };
 
 // The job page: the card plus the text and where it came from
@@ -60,6 +62,8 @@ export type JobDetail = JobListItem & {
   lastSeenAt: Date;
   // Null once the source is deleted (the job stays because I touched it)
   source: { id: number; provider: Provider; boardId: string } | null;
+  // Aggregator copies of this job, hidden from the feed: "Also on Himalayas"
+  copies: { provider: Provider; applyUrl: string }[];
 };
 
 export type Facets = {
@@ -109,6 +113,9 @@ export class FeedRepository {
     const status = (s: StatusFilter) =>
       s === 'none' ? isNull(applications.jobId) : eq(applications.status, s);
     return and(
+      // One job, one card: an aggregator's copy of a job we have from the
+      // company is hidden, unless I marked the copy itself
+      or(isNull(jobs.duplicateOfId), isNotNull(applications.jobId)),
       f.closed === 'hide' ? isNull(jobs.closedAt) : undefined,
       f.closed === 'only' ? isNotNull(jobs.closedAt) : undefined,
       f.q
@@ -149,6 +156,7 @@ export class FeedRepository {
       firstSeenAt: jobs.firstSeenAt,
       closedAt: jobs.closedAt,
       isNew: this.isNew(),
+      provider: sources.provider,
       // Flat, not a nested object: Drizzle turns a left-joined object into
       // null when some of its fields are null (a note without a status), so
       // withApplication() builds it from updatedAt, which is NOT NULL in a row
@@ -177,6 +185,7 @@ export class FeedRepository {
       .from(jobs)
       .innerJoin(companies, eq(companies.id, jobs.companyId))
       .leftJoin(applications, eq(applications.jobId, jobs.id))
+      .leftJoin(sources, eq(sources.id, jobs.sourceId))
       .where(
         and(
           this.where(filters),
@@ -284,7 +293,14 @@ export class FeedRepository {
       .leftJoin(applications, eq(applications.jobId, jobs.id))
       .leftJoin(sources, eq(sources.id, jobs.sourceId))
       .where(eq(jobs.id, id));
-    return row ? withApplication(row) : null;
+    if (!row) return null;
+    const copies = await this.db
+      .select({ provider: sources.provider, applyUrl: jobs.applyUrl })
+      .from(jobs)
+      .innerJoin(sources, eq(sources.id, jobs.sourceId))
+      .where(eq(jobs.duplicateOfId, id))
+      .orderBy(jobs.id);
+    return { ...withApplication(row), copies };
   }
 
   async exists(id: number): Promise<boolean> {

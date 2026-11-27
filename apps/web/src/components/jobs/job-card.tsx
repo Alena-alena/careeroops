@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { StatusButtons } from '@/components/jobs/status-buttons'
 import { daysAgo, formatDate, safeUrl, shortLocation } from '@/lib/format'
 import { aggregatorOf, type JobListItem } from '@/lib/jobs'
+import { PROVIDER_NAME } from '@/lib/sources'
 import { CARD, CARD_LOW, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
@@ -43,11 +44,16 @@ export function JobCard({ job }: { job: JobListItem }) {
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <StatusButtons job={job} />
-        {original && (
-          <a href={original} target="_blank" rel="noreferrer" className="text-[12.5px] whitespace-nowrap text-primary">
-            {via ? `On ${via} ↗` : 'Original posting ↗'}
-          </a>
-        )}
+        {/* The prototype's "via Greenhouse · Original posting ↗" */}
+        <span className="text-[12.5px] whitespace-nowrap text-faint">
+          {job.provider && `via ${PROVIDER_NAME[job.provider]}`}
+          {job.provider && original && ' · '}
+          {original && (
+            <a href={original} target="_blank" rel="noreferrer" className="text-primary">
+              {via ? `On ${via} ↗` : 'Original posting ↗'}
+            </a>
+          )}
+        </span>
       </div>
     </article>
   )
