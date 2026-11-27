@@ -50,6 +50,13 @@
       "when": 1795777400024,
       "tag": "0006_daily_radar",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795779424576,
+      "tag": "0007_radar_progress",
+      "breakpoints": true
     }
   ]
 }

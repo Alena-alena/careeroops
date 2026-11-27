@@ -13,9 +13,10 @@ export class RadarController {
     return this.radar.start('manual');
   }
 
-  // The newest run, finished or not; null before the first one
+  // The newest run, finished or not (null before the first one), and when
+  // the schedule runs next (null with INGEST_CRON=off)
   @Get('latest')
   async latest() {
-    return { run: await this.radar.latest() };
+    return { run: await this.radar.latest(), nextAt: this.radar.nextAt() };
   }
 }

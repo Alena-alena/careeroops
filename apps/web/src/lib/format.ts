@@ -35,3 +35,19 @@ export function syncedAt(iso: string): string {
   const day = daysAgo(iso)
   return `${day === 'today' || day === 'yesterday' ? day : formatDate(iso)} ${time.format(new Date(iso))}`
 }
+
+// When the schedule runs next: "today 07:00", "tomorrow 07:00", "1 Dec 07:00"
+export function nextRunAt(iso: string, now = Date.now()): string {
+  const at = new Date(iso)
+  const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
+  const days = Math.round((start(at) - start(new Date(now))) / DAY)
+  const day = days <= 0 ? 'today' : days === 1 ? 'tomorrow' : formatDate(iso, now)
+  return `${day} ${time.format(at)}`
+}
+
+// How long a run took: "under 1 s", "48 s", "2 min 9 s"
+export function duration(fromIso: string, toIso: string): string {
+  const s = Math.round((new Date(toIso).getTime() - new Date(fromIso).getTime()) / 1000)
+  if (s < 1) return 'under 1 s'
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`
+}

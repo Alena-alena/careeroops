@@ -36,6 +36,7 @@ pnpm --filter @careeroops/web lint        # oxlint
 - Requests go through `api()` in `src/lib/api.ts`: JSON in and out, and a non-2xx answer becomes an `ApiError` carrying the API's own message, which pages show as is.
 - Each feature keeps its API types and calls in one file, such as `src/lib/sources.ts`. The types mirror the API's by hand, with a comment naming the API file; keep them in step when the API changes.
 - Every query about jobs has a key under `['jobs']` (`jobsKey` in `src/lib/jobs.ts`): the feed pages, the facets and each job page. One `invalidateQueries({ queryKey: jobsKey })` after a status change or a sync refreshes them all.
+- The daily radar lives on the API: "Sync all now" and "Retry now" start a run there (`useRadar()` in `src/hooks/use-radar.ts`), which polls `GET /api/radar/latest` while it runs and refreshes the sources and the feed when it ends. `RadarBanner` shows the run's state on the feed and the Sources page, as the prototype's sync banner.
 - Writes use `useMutation`. After one, either put the returned object in the cache with `setQueryData` (the pause switch) or refetch with `invalidateQueries` (add, sync, delete).
 - The status at the bottom of the sidebar polls `/api/health`. To see it green, run `pnpm dev` from the repo root: it starts Postgres, the API and this app together.
 

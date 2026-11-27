@@ -30,6 +30,8 @@ export type Source = {
   // Deleting the source keeps markedJobs and removes the rest of totalJobs
   totalJobs: number
   markedJobs: number
+  // Days with a failed sync since the last successful one; 0 while it works
+  failingDays: number
   lastRun: Run | null
 }
 

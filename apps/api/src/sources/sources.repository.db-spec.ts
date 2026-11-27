@@ -1,5 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
+import type { ConfigService } from '@nestjs/config';
 import type { Pool } from 'pg';
+import type { Env } from '../config/env.js';
 import { connectTestDb, resetTestDb } from '../../test/test-db.js';
 import type { Db } from '../db/db.module.js';
 import {
@@ -117,6 +119,38 @@ describe('SourcesRepository (database)', () => {
       markedJobs: 0,
     });
     expect(second.lastRun).toBeNull();
+  });
+
+  it('counts the days with a failed sync since the last success, in the radar zone', async () => {
+    const run = (status: 'failed' | 'succeeded', at: string) => ({
+      sourceId,
+      status,
+      startedAt: new Date(at),
+    });
+    await db.insert(ingestRuns).values([
+      // Before the last success: not counted
+      run('failed', '2026-11-19T06:00:00Z'),
+      run('succeeded', '2026-11-20T06:00:00Z'),
+      run('failed', '2026-11-21T06:00:00Z'),
+      // Two failures on one day count once
+      run('failed', '2026-11-22T06:00:00Z'),
+      run('failed', '2026-11-22T10:00:00Z'),
+      // 00:30 on the 23rd in Warsaw, still the 22nd in UTC
+      run('failed', '2026-11-22T23:30:00Z'),
+    ]);
+    const inZone = (zone: string) =>
+      new SourcesRepository(db, {
+        get: () => zone,
+      } as unknown as ConfigService<Env, true>);
+
+    expect((await inZone('Europe/Warsaw').list())[0].failingDays).toBe(3);
+    expect((await inZone('UTC').list())[0].failingDays).toBe(2);
+
+    // A success resets it
+    await db
+      .insert(ingestRuns)
+      .values(run('succeeded', '2026-11-23T06:00:00Z'));
+    expect((await repository.list())[0].failingDays).toBe(0);
   });
 
   it('delete returns null for a source that does not exist', async () => {

@@ -26,6 +26,15 @@ export class RadarRepository {
     return run;
   }
 
+  // While it runs: how many watched sources there are and how many are done,
+  // for the "5 of 8 done" bar
+  async progress(
+    id: number,
+    counts: { sourcesTotal: number; sourcesDone: number },
+  ): Promise<void> {
+    await this.db.update(radarRuns).set(counts).where(eq(radarRuns.id, id));
+  }
+
   // finishedAt on the database's clock, like startedAt
   async finish(id: number, summary: RadarSummary): Promise<void> {
     await this.db

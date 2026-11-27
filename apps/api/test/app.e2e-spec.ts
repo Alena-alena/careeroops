@@ -208,11 +208,11 @@ describe('API (e2e)', () => {
     expect(execute).not.toHaveBeenCalled();
   });
 
-  it('GET /api/radar/latest answers { run: null } before the first run', async () => {
+  it('GET /api/radar/latest answers run: null before the first run, and no next run with the schedule off', async () => {
     await request(app.getHttpServer())
       .get('/api/radar/latest')
       .expect(200)
-      .expect({ run: null });
+      .expect({ run: null, nextAt: null });
   });
 
   it('GET / is not served without the api prefix', () => {
