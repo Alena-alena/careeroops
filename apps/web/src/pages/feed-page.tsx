@@ -86,7 +86,7 @@ export function FeedPage() {
           {feed.isPending ? (
             <div className="flex flex-col gap-3.5" aria-label="Loading jobs">
               {[0, 1, 2].map((i) => (
-                <Skeleton key={i} className="h-36 rounded-xl" />
+                <Skeleton key={i} className="h-36 rounded-lg" />
               ))}
             </div>
           ) : feed.isError && jobs.length === 0 ? (
@@ -142,7 +142,7 @@ function State({ title, tone, children }: { title: string; tone?: 'bad'; childre
   return (
     <div
       role={tone === 'bad' ? 'alert' : undefined}
-      className="flex flex-col items-center gap-2 rounded-xl border bg-card px-5 py-11 text-center text-muted-foreground [&_p]:max-w-[52ch]"
+      className="flex flex-col items-center gap-2 rounded-lg border bg-card px-5 py-11 text-center text-muted-foreground [&_p]:max-w-[52ch]"
     >
       <b className={cn('font-heading text-base', tone === 'bad' ? 'text-bad' : 'text-foreground')}>{title}</b>
       {children}

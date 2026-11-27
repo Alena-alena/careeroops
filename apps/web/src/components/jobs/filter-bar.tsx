@@ -274,7 +274,7 @@ function FilterPill({
       <PopoverContent
         align="start"
         aria-label={`${label} filter`}
-        className="flex max-h-[min(440px,62vh)] w-[300px] flex-col gap-[9px] overflow-auto rounded-xl p-3 shadow-[0_12px_32px_rgba(0,0,0,.14)]"
+        className="flex max-h-[min(440px,62vh)] w-[300px] flex-col gap-[9px] overflow-auto rounded-lg p-3 shadow-[0_12px_32px_rgba(0,0,0,.14)]"
       >
         {children}
         <div className="mt-0.5 flex items-center justify-between border-t pt-[9px]">

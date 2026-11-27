@@ -76,12 +76,12 @@ export function CvsCard() {
   const choose = () => input.current?.click()
   const error = refused || (upload.isError ? uploadError(upload.error) : '')
 
-  if (cvs.isPending) return <Skeleton className="h-32 rounded-xl" aria-label="Loading your CVs" />
+  if (cvs.isPending) return <Skeleton className="h-32 rounded-lg" aria-label="Loading your CVs" />
   if (cvs.isError) {
     return (
       <section className={CARD}>
         <h2 className="text-[17px]">Your CVs</h2>
-        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-bad-bg px-4 py-[11px] text-sm">
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-bad-bg px-4 py-[11px] text-sm">
           <span>
             <b className="text-bad">Could not load your CVs.</b> The API did not answer.
           </span>
@@ -107,7 +107,7 @@ export function CvsCard() {
       </div>
 
       {error && (
-        <div role="alert" className="rounded-xl bg-bad-bg px-4 py-[11px] text-sm">
+        <div role="alert" className="rounded-lg bg-bad-bg px-4 py-[11px] text-sm">
           <b className="text-bad">Not uploaded.</b> {error}
         </div>
       )}
@@ -116,7 +116,7 @@ export function CvsCard() {
         // The prototype's .drop
         <div
           className={cn(
-            'flex flex-col items-center gap-1.5 rounded-xl border-2 border-dashed px-[18px] py-[22px] text-center text-muted-foreground',
+            'flex flex-col items-center gap-1.5 rounded-lg border-2 border-dashed px-[18px] py-[22px] text-center text-muted-foreground',
             dragging && 'border-primary bg-accent',
           )}
           onDragOver={(e) => {
@@ -139,7 +139,7 @@ export function CvsCard() {
               <b className="text-foreground">Drop your CV here</b>
               <span>or</span>
               <Button onClick={choose}>Choose file</Button>
-              <span className="text-xs text-faint">PDF, up to 5 MB. More versions can be added later.</span>
+              <span className="text-[12.5px] text-faint">PDF, up to 5 MB. More versions can be added later.</span>
             </>
           )}
         </div>
@@ -152,7 +152,7 @@ export function CvsCard() {
             <div key={cv.id} className="flex flex-wrap items-center gap-3 rounded-[10px] border px-3 py-2.5">
               <div className="flex min-w-0 flex-[1_1_200px] flex-col">
                 <b className="truncate font-semibold">{cv.filename}</b>
-                <span className="text-xs text-faint">
+                <span className="text-[12.5px] text-faint">
                   uploaded {formatDate(cv.uploadedAt)} · {fileSize(cv.size)}
                   {cv.sentWith > 0 && ` · sent with ${cv.sentWith} ${cv.sentWith === 1 ? 'application' : 'applications'}`}
                 </span>
@@ -168,7 +168,7 @@ export function CvsCard() {
         </div>
       )}
 
-      <p className="text-xs text-faint">
+      <p className="text-[12.5px] text-faint">
         {list.length
           ? 'When you mark a job Applied, you pick the CV you sent. Turning a CV into facts with AI comes later.'
           : 'Your CV is kept as a file. When you mark a job Applied, you can say which CV you sent.'}
@@ -192,7 +192,7 @@ export function CvsCard() {
               >
                 Cancel
               </Button>
-              <Button variant="destructive" disabled={remove.isPending} onClick={() => remove.mutate(removing)}>
+              <Button disabled={remove.isPending} onClick={() => remove.mutate(removing)}>
                 {remove.isPending && <Loader2 className="animate-spin" aria-hidden />}
                 Remove CV
               </Button>

@@ -337,7 +337,7 @@ export function AddSources() {
 
       {background && (
         // The prototype's background progress card
-        <div role="status" className="flex flex-col gap-2 rounded-xl bg-muted px-5 py-4">
+        <div role="status" className="flex flex-col gap-2 rounded-lg bg-muted px-5 py-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <b className="font-semibold">
               <Loader2 className="inline size-[13px] animate-spin align-[-2px]" aria-hidden /> Checking in the
@@ -394,7 +394,7 @@ export function AddSources() {
               </Button>
             </div>
           </div>
-          <div className="overflow-hidden rounded-xl border">
+          <div className="overflow-hidden rounded-lg border">
             <Table className="min-w-[600px] table-fixed">
               <TableHeader>
                 <TableRow>
