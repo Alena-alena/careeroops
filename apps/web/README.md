@@ -62,5 +62,5 @@ Imports use the `@/` alias for `src/`. It is set in `vite.config.ts`, `tsconfig.
 - Counts on the filters come from `GET /api/jobs/facets`, fetched with the same filters.
 - Status buttons and the note save through `useSaveApplication`.
   - It is optimistic: every card and the job page change at once, and on an error the old value comes back and the API's message is shown.
-  - Buttons are disabled while a save is in flight, so two clicks can't land out of order.
+  - Each save sends only the field it changes, built from the cache when it runs, and the saves of one job run in order (mutation `scope`): a status click can't overwrite a note saved a moment before.
 - Links from job boards go into `href` only through `safeUrl()`: http(s) only, never `javascript:`.
