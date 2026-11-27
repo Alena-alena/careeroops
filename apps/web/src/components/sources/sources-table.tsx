@@ -7,6 +7,8 @@ import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
+import { PILL } from '@/lib/styles'
+import { cn } from '@/lib/utils'
 import { AGGREGATORS, boardLabel, deleteSource, PROVIDER_NAME, setPaused, sourcesKey, syncSource, type Run, type Source } from '@/lib/sources'
 
 const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
@@ -148,6 +150,14 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
       <TableRow>
         <TableCell className="truncate font-medium" title={name}>
           {name}
+          {/* The prototype's Type column, folded in: the table has no room for
+              a column, and a company board is the default, so only an
+              aggregator gets a pill */}
+          {AGGREGATORS.has(source.provider) && (
+            <div>
+              <span className={cn(PILL, 'bg-accent px-2 py-0 text-[11px] text-primary')}>Aggregator</span>
+            </div>
+          )}
         </TableCell>
         <TableCell className="truncate" title={boardLabel(source)}>
           <span className="text-muted-foreground">{PROVIDER_NAME[source.provider]}</span>

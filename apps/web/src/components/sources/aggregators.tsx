@@ -64,11 +64,21 @@ export function Aggregators({ sources }: { sources: Source[] }) {
         </div>
         <span className="text-sm text-faint">
           {searches.length
-            ? `${searches.length} ${searches.length === 1 ? 'search' : 'searches'} on the radar: ${searches.map((s) => searchLabel(s.boardId)).join('; ')}`
+            ? `${searches.length} ${searches.length === 1 ? 'search' : 'searches'} on the radar`
             : 'None on the radar yet'}{' '}
           · remote jobs, read as a saved search
         </span>
       </div>
+      {/* The prototype's "✓ Software development" chips: the feeds on the radar */}
+      {searches.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {searches.map((s) => (
+            <span key={s.id} className={cn(PILL, 'bg-ok-bg font-normal text-ok')}>
+              ✓ {searchLabel(s.boardId)}
+            </span>
+          ))}
+        </div>
+      )}
 
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-48 flex-[2_1_220px] flex-col gap-1 text-sm font-semibold">
