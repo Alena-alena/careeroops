@@ -144,6 +144,8 @@ describe('Duplicates across sources (database)', () => {
           'https://himalayas.app/companies/netlify/jobs/senior-engineer',
       },
     ]);
+    // The copy's own page points to the original
+    expect((await feed.findById(copy))?.duplicateOfId).toBe(original);
     // Running it again changes nothing
     await expect(repo.linkDuplicates()).resolves.toBe(0);
   });

@@ -88,6 +88,19 @@ export function JobPage() {
   return (
     <Page>
       {back}
+      {j.duplicateOfId && (
+        // A copy is reached only by an old link: the feed shows the original
+        <div role="status" className="flex flex-col gap-0.5 rounded-xl bg-accent px-4 py-[11px]">
+          <b className="font-semibold">The feed shows this job from the company’s own posting</b>
+          <span>
+            This is {aggregatorOf(j) ?? 'an aggregator'}’s copy. Your status and notes live on{' '}
+            <Link to={`/feed/${j.duplicateOfId}`} className="text-primary">
+              the company’s posting
+            </Link>
+            .
+          </span>
+        </div>
+      )}
       {j.closedAt && (
         // The prototype's .banner.warn
         <div role="status" className="flex flex-col gap-0.5 rounded-xl bg-warn-bg px-4 py-[11px]">

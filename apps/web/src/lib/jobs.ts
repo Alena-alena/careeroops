@@ -33,6 +33,8 @@ export type JobDetail = JobListItem & {
   source: { id: number; provider: Provider; boardId: string } | null
   // Aggregator copies of this job, hidden from the feed: "Also on Himalayas"
   copies: { provider: Provider; applyUrl: string }[]
+  // This job is itself such a copy: the job the feed shows instead
+  duplicateOfId: number | null
 }
 
 export type FeedPage = { items: JobListItem[]; nextCursor: string | null }
