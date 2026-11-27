@@ -175,6 +175,8 @@ export const radarRuns = pgTable(
     startedAt: createdAt(),
     finishedAt: timestamp({ withTimezone: true }),
     sourcesTotal: integer().notNull().default(0),
+    // Sources done so far, failed or not: the progress while it runs
+    sourcesDone: integer().notNull().default(0),
     sourcesFailed: integer().notNull().default(0),
     newCount: integer().notNull().default(0),
     closedCount: integer().notNull().default(0),

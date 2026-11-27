@@ -13,7 +13,10 @@ const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', 
 
 const errorText = (err: unknown) => (err instanceof ApiError ? err.message : 'Could not reach the API')
 
-function LastRun({ run, syncing }: { run: Run | null; syncing: boolean }) {
+// A source that keeps failing has probably moved to another job system
+const FAILING_HINT_DAYS = 3
+
+function LastRun({ run, syncing, failingDays }: { run: Run | null; syncing: boolean; failingDays: number }) {
   if (syncing || run?.status === 'running') {
     return (
       <Badge variant="secondary">
@@ -30,13 +33,27 @@ function LastRun({ run, syncing }: { run: Run | null; syncing: boolean }) {
     )
   }
   const at = when.format(new Date(run.startedAt))
+  if (run.status === 'failed' && failingDays >= FAILING_HINT_DAYS) {
+    return (
+      <>
+        {/* Short enough for the column; the tooltip has the whole story */}
+        <Badge variant="bad" title={`Failed ${failingDays} days in a row: ${run.error ?? 'no answer'}`}>
+          Failing {failingDays} days
+        </Badge>
+        <div className="truncate text-xs text-faint" title="Moved to another system? Paste its new careers link above.">
+          Moved? Add its new link.
+        </div>
+      </>
+    )
+  }
   if (run.status === 'failed') {
     return (
       <>
-        <Badge variant="bad">Failed · {at}</Badge>
-        {/* One line; the full reason is in the tooltip */}
+        {/* "Failed · 27 Nov, 12:41" did not fit the column: the time moves
+            to the second line, before the reason */}
+        <Badge variant="bad">Failed</Badge>
         <div className="truncate text-xs text-faint" title={run.error ?? undefined}>
-          {run.error}
+          {at} · {run.error}
         </div>
       </>
     )
@@ -89,12 +106,11 @@ type RowProps = {
   source: Source
   confirming: boolean
   setConfirming: (on: boolean) => void
-  // Sync all is on this source right now / running at all
-  syncingNow: boolean
+  // The radar is running: a sync by hand would only meet its 409
   syncingAll: boolean
 }
 
-function SourceRow({ source, confirming, setConfirming, syncingNow, syncingAll }: RowProps) {
+function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) {
   const queryClient = useQueryClient()
   const name = source.company.name
   const refresh = () => queryClient.invalidateQueries({ queryKey: sourcesKey })
@@ -146,7 +162,7 @@ function SourceRow({ source, confirming, setConfirming, syncingNow, syncingAll }
               </div>
             </>
           ) : (
-            <LastRun run={source.lastRun} syncing={sync.isPending || syncingNow} />
+            <LastRun run={source.lastRun} syncing={sync.isPending} failingDays={source.failingDays} />
           )}
         </TableCell>
         <TableCell>
@@ -232,9 +248,9 @@ function SourceRow({ source, confirming, setConfirming, syncingNow, syncingAll }
   )
 }
 
-type TableProps = { sources: Source[]; syncingId: number | null; syncingAll: boolean }
+type TableProps = { sources: Source[]; syncingAll: boolean }
 
-export function SourcesTable({ sources, syncingId, syncingAll }: TableProps) {
+export function SourcesTable({ sources, syncingAll }: TableProps) {
   // One delete confirmation at a time, as in the prototype: opening another
   // closes the first
   const [confirmingId, setConfirmingId] = useState<number | null>(null)
@@ -254,7 +270,7 @@ export function SourcesTable({ sources, syncingId, syncingAll }: TableProps) {
             {/* pl-6: room between the right-aligned numbers and this column */}
             <TableHead className="w-[176px] pl-6">Last sync</TableHead>
             <TableHead className="w-[104px]">
-              <HeadTip tip="Turn off to pause: the radar skips the source and its jobs stay in the feed as they were. A failing source is never paused automatically.">
+              <HeadTip tip="Turn off to pause: the radar skips the source and its jobs stay in the feed as they were. A source that fails 3 days in a row gets a hint; it is never paused automatically.">
                 Watching
               </HeadTip>
             </TableHead>
@@ -270,7 +286,6 @@ export function SourcesTable({ sources, syncingId, syncingAll }: TableProps) {
               source={source}
               confirming={confirmingId === source.id}
               setConfirming={(on) => setConfirmingId(on ? source.id : null)}
-              syncingNow={syncingId === source.id}
               syncingAll={syncingAll}
             />
           ))}

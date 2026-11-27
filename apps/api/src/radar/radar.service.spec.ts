@@ -28,6 +28,7 @@ describe('RadarService', () => {
   const runs = {
     start: vi.fn().mockResolvedValue(run),
     finish: vi.fn().mockResolvedValue(undefined),
+    progress: vi.fn().mockResolvedValue(undefined),
     latest: vi.fn(),
     lastCompletedStart: vi.fn(),
     failInterrupted: vi.fn().mockResolvedValue(0),
@@ -63,6 +64,7 @@ describe('RadarService', () => {
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     acquire.mockResolvedValue(lock as unknown as Lock);
     runs.start.mockResolvedValue(run);
+    runs.progress.mockResolvedValue(undefined);
   });
   afterEach(() => vi.restoreAllMocks());
 
@@ -84,6 +86,26 @@ describe('RadarService', () => {
       closedCount: 2,
     });
     expect(lock.release).toHaveBeenCalled();
+    // "0 of 2", then after each source, for the banner's progress bar
+    expect(runs.progress.mock.calls.map(([, c]) => c)).toEqual([
+      { sourcesTotal: 2, sourcesDone: 0 },
+      { sourcesTotal: 2, sourcesDone: 1 },
+      { sourcesTotal: 2, sourcesDone: 2 },
+    ]);
+  });
+
+  it('finishes the run even if writing progress fails', async () => {
+    list.mockResolvedValue([source(1)]);
+    syncSource.mockResolvedValue({ newCount: 1, closedCount: 0 } as never);
+    runs.progress.mockRejectedValue(new Error('db hiccup'));
+
+    await service().start('manual');
+    await finished();
+
+    expect(runs.finish).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ status: 'succeeded', newCount: 1 }),
+    );
   });
 
   it('goes on past a failing source and calls the run partial', async () => {
@@ -182,10 +204,12 @@ describe('RadarService', () => {
         new Date(Date.now() - 2 * 86_400_000),
       );
 
-      await service('0 7 * * *').onApplicationBootstrap();
+      const radar = service('0 7 * * *');
+      await radar.onApplicationBootstrap();
       await finished();
 
       expect(addCronJob).toHaveBeenCalledWith('radar', expect.anything());
+      expect(radar.nextAt()?.getTime()).toBeGreaterThan(Date.now());
       expect(runs.start).toHaveBeenCalledWith('catch_up');
       // It waits out a lock a crashed process left behind
       expect(acquire).toHaveBeenCalledWith('radar:run', { wait: '90s' });
@@ -200,7 +224,9 @@ describe('RadarService', () => {
     });
 
     it('schedules nothing with INGEST_CRON=off, but still fails interrupted runs', async () => {
-      await service('off').onApplicationBootstrap();
+      const radar = service('off');
+      await radar.onApplicationBootstrap();
+      expect(radar.nextAt()).toBeNull();
 
       expect(runs.failInterrupted).toHaveBeenCalled();
       expect(addCronJob).not.toHaveBeenCalled();

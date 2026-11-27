@@ -4,10 +4,11 @@ import { Link } from 'react-router'
 import { FilterBar } from '@/components/jobs/filter-bar'
 import { JobCard } from '@/components/jobs/job-card'
 import { PageTitle } from '@/components/page-title'
+import { RadarBanner } from '@/components/radar-banner'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFeedFilters } from '@/hooks/use-feed-filters'
-import { useSyncAll } from '@/hooks/use-sync-all'
+import { useRadar } from '@/hooks/use-radar'
 import { BLANK, toApiParams } from '@/lib/feed-filters'
 import { fetchFacets, fetchFeed, jobsKey } from '@/lib/jobs'
 import { syncedAt } from '@/lib/format'
@@ -36,20 +37,14 @@ export function FeedPage() {
     placeholderData: keepPreviousData,
   })
   const sources = useQuery({ queryKey: sourcesKey, queryFn: fetchSources })
-  const { syncAll } = useSyncAll()
+  const radar = useRadar()
   const watched = sources.data?.filter((s) => !s.paused) ?? []
 
   const jobs = feed.data?.pages.flatMap((p) => p.items) ?? []
   // No source at all: nothing can ever show up, so the page says how to start
   const noSources = sources.data?.length === 0
-  // The prototype's "Radar ran today 07:00 · newest first": the newest
-  // successful sync of any source
-  const lastSync = sources.data
-    ?.map((s) => s.lastRun)
-    .filter((run) => run?.status === 'succeeded')
-    .map((run) => run!.startedAt)
-    .sort()
-    .at(-1)
+  // The prototype's "Radar ran today 07:00 · newest first"
+  const run = radar.latest?.run
 
   return (
     // The prototype's .main gap (18px) and .head: title and button aligned at the bottom
@@ -60,19 +55,20 @@ export function FeedPage() {
           <p className="text-muted-foreground">
             {noSources
               ? 'The radar has nothing to check yet.'
-              : lastSync
-                ? `Radar ran ${syncedAt(lastSync)} · newest first`
-                : 'Newest first'}
+              : run?.status === 'running'
+                ? 'Radar is checking sources · newest first'
+                : run
+                  ? `Radar ran ${syncedAt(run.startedAt)} · newest first`
+                  : 'Newest first'}
           </p>
         </div>
-        <Button
-          disabled={watched.length === 0 || syncAll.isPending}
-          onClick={() => syncAll.mutate(watched.map((s) => s.id))}
-        >
-          {syncAll.isPending && <Loader2 className="animate-spin" aria-hidden />}
-          {syncAll.isPending ? 'Syncing…' : 'Sync now'}
+        <Button disabled={watched.length === 0 || radar.running} onClick={() => radar.start.mutate()}>
+          {radar.running && <Loader2 className="animate-spin" aria-hidden />}
+          {radar.running ? 'Syncing…' : 'Sync now'}
         </Button>
       </div>
+
+      {!noSources && <RadarBanner where="feed" />}
 
       {noSources ? (
         <State title="No jobs yet">

@@ -2,40 +2,35 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { PageTitle } from '@/components/page-title'
+import { RadarBanner } from '@/components/radar-banner'
 import { AddSources } from '@/components/sources/add-sources'
 import { SourcesTable } from '@/components/sources/sources-table'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useSyncAll } from '@/hooks/use-sync-all'
-import { syncedAt } from '@/lib/format'
+import { useRadar } from '@/hooks/use-radar'
+import { duration, nextRunAt, syncedAt } from '@/lib/format'
+import type { RadarLatest } from '@/lib/radar'
 import { fetchSources, sourcesKey } from '@/lib/sources'
 import { CARD } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 export function SourcesPage() {
+  const radar = useRadar()
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: sourcesKey,
     queryFn: fetchSources,
-    // A sync started elsewhere (another tab, later the schedule) shows as
-    // running: poll until it ends so the row turns into its result
-    refetchInterval: (query) => (query.state.data?.some((s) => s.lastRun?.status === 'running') ? 3_000 : false),
+    // While the radar or a single sync runs, poll so each row turns into its
+    // result as soon as that source is done
+    refetchInterval: (query) =>
+      radar.running || query.state.data?.some((s) => s.lastRun?.status === 'running') ? 3_000 : false,
   })
   const [addOpen, setAddOpen] = useState(false)
-  const { syncAll, syncingId } = useSyncAll()
   const watched = data?.filter((s) => !s.paused) ?? []
   // With no sources, adding is the only thing to do here, so the card opens.
   // It is set in state, not derived: the card stays open (with its results)
   // once the first source is added and the list is no longer empty.
   const empty = data?.length === 0
   if (empty && !addOpen) setAddOpen(true)
-
-  // The prototype's "Last run: today 07:00 · 6 new jobs": the newest
-  // successful sync of any source and what it brought
-  const last = data
-    ?.map((s) => s.lastRun)
-    .filter((run) => run?.status === 'succeeded')
-    .sort((a, b) => a!.startedAt.localeCompare(b!.startedAt))
-    .at(-1)
 
   return (
     // The prototype's .main gap and .head
@@ -44,9 +39,11 @@ export function SourcesPage() {
         <div className="flex min-w-0 flex-col gap-1.5">
           <PageTitle title="Sources" />
           <p className="text-muted-foreground">
-            Company job boards the radar reads, synced by hand for now.
-            {last &&
-              ` Last run: ${syncedAt(last.startedAt)} · ${last.newCount} new ${last.newCount === 1 ? 'job' : 'jobs'}`}
+            {/* No next run means the schedule is off (INGEST_CRON=off) */}
+            {radar.latest && !radar.latest.nextAt
+              ? 'Company job boards the radar checks when you press Sync all now.'
+              : 'Company job boards the radar checks every day.'}
+            {radar.latest && ` ${runLine(radar.latest)}`}
           </p>
         </div>
         {!empty && (
@@ -60,15 +57,17 @@ export function SourcesPage() {
               {addOpen ? 'Close' : '+ Add sources'}
             </Button>
             <Button
-              disabled={!data || watched.length === 0 || syncAll.isPending}
-              onClick={() => syncAll.mutate(watched.map((s) => s.id))}
+              disabled={!data || watched.length === 0 || radar.running}
+              onClick={() => radar.start.mutate()}
             >
-              {syncAll.isPending && <Loader2 className="animate-spin" aria-hidden />}
-              {syncAll.isPending ? 'Syncing…' : 'Sync all now'}
+              {radar.running && <Loader2 className="animate-spin" aria-hidden />}
+              {radar.running ? 'Syncing…' : 'Sync all now'}
             </Button>
           </div>
         )}
       </div>
+
+      {data && !empty && <RadarBanner where="sources" />}
 
       {addOpen && <AddSources />}
 
@@ -92,10 +91,24 @@ export function SourcesPage() {
           <p>Add five to ten company job boards you would really apply to.</p>
         </div>
       ) : (
-        <SourcesTable sources={data} syncingId={syncingId} syncingAll={syncAll.isPending} />
+        <SourcesTable sources={data} syncingAll={radar.running} />
       )}
     </div>
   )
+}
+
+// The prototype's "Last run: today 07:00 · 2 min 9 s · 6 new jobs · 1 source
+// failed", and when the schedule runs next
+function runLine({ run, nextAt }: RadarLatest): string {
+  const next = nextAt ? ` Next: ${nextRunAt(nextAt)}.` : ''
+  if (!run) return `The radar hasn’t run yet.${next}`
+  if (run.status === 'running') return `Running now · started ${syncedAt(run.startedAt)}`
+  const parts = [`Last run: ${syncedAt(run.startedAt)}`]
+  if (run.finishedAt) parts.push(duration(run.startedAt, run.finishedAt))
+  if (run.status === 'failed') parts.push('failed')
+  else parts.push(`${run.newCount} new ${run.newCount === 1 ? 'job' : 'jobs'}`)
+  if (run.status === 'partial') parts.push(`${run.sourcesFailed} ${run.sourcesFailed === 1 ? 'source' : 'sources'} failed`)
+  return `${parts.join(' · ')}.${next}`
 }
 
 // The prototype's .card.state

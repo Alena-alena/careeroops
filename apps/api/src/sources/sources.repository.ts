@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import { and, asc, desc, eq, notExists, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/db.module.js';
 import {
@@ -8,6 +9,7 @@ import {
   jobs,
   sources,
 } from '../db/schema.js';
+import type { Env } from '../config/env.js';
 import type { BoardLink } from './board-link.js';
 
 // What the API returns for a source: the board plus its company's name
@@ -26,6 +28,9 @@ export type SourceView = {
   // deleting the source keeps markedJobs and removes the rest
   totalJobs: number;
   markedJobs: number;
+  // Days with a failed sync since its last successful one: the Sources
+  // page suggests the company moved after 3. 0 while it works.
+  failingDays: number;
   // The newest sync attempt, null before the first one
   lastRun: {
     id: number;
@@ -50,7 +55,16 @@ export class DuplicateSourceError extends Error {}
 // with a plain mock, and queries are in one file
 @Injectable()
 export class SourcesRepository {
-  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+  // Days for failingDays are counted in the radar's zone, where 07:00 is
+  private readonly timeZone: string;
+
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Db,
+    // Optional so tests can build it with the database alone
+    @Optional() config?: ConfigService<Env, true>,
+  ) {
+    this.timeZone = config?.get('INGEST_TZ', { infer: true }) ?? 'UTC';
+  }
 
   async findIdByBoard({
     provider,
@@ -189,6 +203,17 @@ export class SourcesRepository {
           select count(*)::int from ${jobs}
           join ${applications} on ${applications.jobId} = ${jobs.id}
           where ${jobs.sourceId} = ${sources.id}
+        )`.mapWith(Number),
+        // Distinct days with a failed run after the last successful one. A
+        // source that never succeeded counts all its failed days.
+        failingDays: sql<number>`(
+          select count(distinct (f.started_at at time zone ${this.timeZone})::date)::int
+          from ${ingestRuns} f
+          where f.source_id = ${sources.id} and f.status = 'failed'
+            and f.started_at > coalesce((
+              select max(ok.started_at) from ${ingestRuns} ok
+              where ok.source_id = ${sources.id} and ok.status = 'succeeded'
+            ), '-infinity')
         )`.mapWith(Number),
         // A LEFT JOIN with no match fills every field with NULL, and Drizzle
         // turns such a nested object into null

@@ -44,6 +44,8 @@ function runStatus(
 @Injectable()
 export class RadarService implements OnApplicationBootstrap {
   private readonly logger = new Logger(RadarService.name);
+  // The daily job; null with INGEST_CRON=off
+  private job: CronJob | null = null;
 
   constructor(
     private readonly config: ConfigService<Env, true>,
@@ -73,6 +75,7 @@ export class RadarService implements OnApplicationBootstrap {
     });
     this.scheduler.addCronJob('radar', job);
     job.start();
+    this.job = job;
 
     // The API was down at a scheduled time: run now instead of waiting a day
     const missed = lastScheduledAt(cron, timeZone, new Date());
@@ -130,9 +133,21 @@ export class RadarService implements OnApplicationBootstrap {
       closedCount: 0,
     };
     let interrupted = false;
+    let done = 0;
+    // Progress is for the banner only: a failed write must not stop the run
+    const report = () =>
+      this.runs
+        .progress(run.id, {
+          sourcesTotal: summary.sourcesTotal,
+          sourcesDone: done,
+        })
+        .catch((err: Error) =>
+          this.logger.warn(`Radar run ${run.id}: progress: ${err.message}`),
+        );
     try {
       const watched = (await this.sources.list()).filter((s) => !s.paused);
       summary.sourcesTotal = watched.length;
+      await report();
       for (const source of watched) {
         // The app is shutting down, or the lock was lost (another run may
         // hold it now): stop here
@@ -141,9 +156,12 @@ export class RadarService implements OnApplicationBootstrap {
           break;
         }
         try {
-          const done = await this.sync.syncSource(source.id, { retry: true });
-          summary.newCount += done.newCount;
-          summary.closedCount += done.closedCount;
+          const synced = await this.sync.syncSource(source.id, {
+            retry: true,
+          });
+          summary.newCount += synced.newCount;
+          summary.closedCount += synced.closedCount;
+          done++;
         } catch (err) {
           // Synced by hand right now, paused or deleted meanwhile: skipped,
           // not a failure of the board
@@ -152,13 +170,16 @@ export class RadarService implements OnApplicationBootstrap {
               `Radar run ${run.id}: skipped source ${source.id}: ${err.message}`,
             );
             summary.sourcesTotal--;
+            await report();
             continue;
           }
+          done++;
           summary.sourcesFailed++;
           this.logger.warn(
             `Radar run ${run.id}: source ${source.id} failed: ${(err as Error).message}`,
           );
         }
+        await report();
       }
       summary.status = runStatus(summary, interrupted);
     } catch (err) {
@@ -180,5 +201,10 @@ export class RadarService implements OnApplicationBootstrap {
 
   latest(): Promise<RadarRunView | null> {
     return this.runs.latest();
+  }
+
+  // When the schedule runs next; null with INGEST_CRON=off
+  nextAt(): Date | null {
+    return this.job?.nextDate().toJSDate() ?? null;
   }
 }

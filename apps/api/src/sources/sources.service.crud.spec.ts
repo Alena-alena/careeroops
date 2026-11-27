@@ -38,6 +38,7 @@ describe('SourcesService: add, pause, delete', () => {
     newJobs: 0,
     totalJobs: 0,
     markedJobs: 0,
+    failingDays: 0,
     company: { id: 1, name: 'Netlify' },
     lastRun: null,
   };

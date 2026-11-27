@@ -1,0 +1,1 @@
+ALTER TABLE "radar_runs" ADD COLUMN "sources_done" integer DEFAULT 0 NOT NULL;

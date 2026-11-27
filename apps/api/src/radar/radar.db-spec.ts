@@ -65,6 +65,13 @@ describe('Radar storage (database)', () => {
       const run = await runs.start('manual');
       expect(run).toMatchObject({ trigger: 'manual', status: 'running' });
 
+      await runs.progress(run.id, { sourcesTotal: 3, sourcesDone: 1 });
+      expect(await runs.latest()).toMatchObject({
+        status: 'running',
+        sourcesTotal: 3,
+        sourcesDone: 1,
+      });
+
       await runs.finish(run.id, {
         status: 'partial',
         sourcesTotal: 3,
