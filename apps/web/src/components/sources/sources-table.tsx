@@ -53,7 +53,7 @@ function LastRun({ run, syncing, failingDays }: { run: Run | null; syncing: bool
             to the second line, before the reason */}
         <Badge variant="bad">Failed</Badge>
         <div className="truncate text-xs text-faint" title={run.error ?? undefined}>
-          {at} · {run.error}
+          {run.error ? `${at} · ${run.error}` : at}
         </div>
       </>
     )

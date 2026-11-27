@@ -18,7 +18,7 @@ const TEXT = 'flex min-w-0 flex-[1_1_300px] flex-col gap-0.5'
 type Where = 'feed' | 'sources'
 
 export function RadarBanner({ where }: { where: Where }) {
-  const { latest, start, startError } = useRadar()
+  const { latest, start, startError } = useRadar({ refreshOnEnd: true })
   // Shared with the page's own query: names the sources that failed
   const sources = useQuery({ queryKey: sourcesKey, queryFn: fetchSources })
   const run = latest?.run
@@ -59,6 +59,9 @@ export function RadarBanner({ where }: { where: Where }) {
 
   if (run.status === 'partial') {
     const failed = failedIn(run, sources.data)
+    // Every source that failed has been dealt with since (synced again,
+    // deleted): nothing left to report until the next run
+    if (sources.data && failed.length === 0) return null
     return (
       <div role="status" className={cn(BANNER, 'bg-warn-bg')}>
         <div className={TEXT}>

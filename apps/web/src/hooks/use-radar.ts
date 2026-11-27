@@ -8,12 +8,16 @@ import { sourcesKey } from '@/lib/sources'
 // The daily radar on the page: its latest run, polled while it runs, and
 // "Sync all now" / "Retry now", which start a run on the API. The run itself
 // goes on there, so it survives a reload and the schedule shows here too.
-export function useRadar() {
+// `refreshOnEnd`: refresh the sources and the feed when a run ends. One
+// caller per page sets it (RadarBanner), so it happens once.
+export function useRadar({ refreshOnEnd = false } = {}) {
   const queryClient = useQueryClient()
   const latest = useQuery({
     queryKey: radarKey,
     queryFn: fetchRadarLatest,
-    refetchInterval: (query) => (query.state.data?.run?.status === 'running' ? 2_000 : false),
+    // Fast while a run goes; slowly otherwise, so a run the schedule starts
+    // while the page is open shows up within a minute
+    refetchInterval: (query) => (query.state.data?.run?.status === 'running' ? 2_000 : 60_000),
   })
   const running = latest.data?.run?.status === 'running'
 
@@ -21,12 +25,12 @@ export function useRadar() {
   // and closed jobs. A ref, not state: it only remembers the last render.
   const wasRunning = useRef(running)
   useEffect(() => {
-    if (wasRunning.current && !running) {
+    if (refreshOnEnd && wasRunning.current && !running) {
       void queryClient.invalidateQueries({ queryKey: sourcesKey })
       void queryClient.invalidateQueries({ queryKey: jobsKey })
     }
     wasRunning.current = running
-  }, [running, queryClient])
+  }, [running, refreshOnEnd, queryClient])
 
   const start = useMutation({
     mutationFn: startRadarRun,
