@@ -151,12 +151,12 @@ describe('SyncService.syncSource (database)', () => {
     expect((await jobRows())[0].closedAt).toBeNull();
   });
 
-  it('tries a board again after a failure a later try can fix, in the same run', async () => {
+  it('with retry, tries a board again after a failure a later try can fix, in the same run', async () => {
     fetchJobs
       .mockRejectedValueOnce(new BoardUnavailableError('answered 503', true))
       .mockResolvedValueOnce([boardJob('1')]);
 
-    await expect(service.syncSource(sourceId)).resolves.toMatchObject({
+    await expect(service.syncSource(sourceId, { retry: true })).resolves.toMatchObject({
       status: 'succeeded',
       newCount: 1,
     });
@@ -164,18 +164,28 @@ describe('SyncService.syncSource (database)', () => {
     expect(await runs()).toHaveLength(1);
   });
 
-  it('gives up after three tries, and never retries a failure that would repeat', async () => {
+  it('with retry, gives up after three tries, and never retries a failure that would repeat', async () => {
     fetchJobs.mockRejectedValue(
       new BoardUnavailableError('answered 503', true),
     );
-    await expect(service.syncSource(sourceId)).rejects.toBeInstanceOf(
-      BadGatewayException,
-    );
+    await expect(
+      service.syncSource(sourceId, { retry: true }),
+    ).rejects.toBeInstanceOf(BadGatewayException);
     expect(fetchJobs).toHaveBeenCalledTimes(3);
 
     fetchJobs.mockReset();
     fetchJobs.mockRejectedValue(
       new BoardUnavailableError('wrong shape', false),
+    );
+    await expect(
+      service.syncSource(sourceId, { retry: true }),
+    ).rejects.toBeInstanceOf(BadGatewayException);
+    expect(fetchJobs).toHaveBeenCalledTimes(1);
+  });
+
+  it('tries once without retry ("Sync now"), so the answer comes after one timeout', async () => {
+    fetchJobs.mockRejectedValue(
+      new BoardUnavailableError('answered 503', true),
     );
     await expect(service.syncSource(sourceId)).rejects.toBeInstanceOf(
       BadGatewayException,

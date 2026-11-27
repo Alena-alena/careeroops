@@ -39,9 +39,9 @@ Request bodies, path params and query strings are validated with Zod: a handler 
 `src/radar/` syncs every watched (not paused) source once a day. Why it is built this way: [decision 003](../../docs/decisions/003-daily-radar.md).
 
 - **Schedule.** `INGEST_CRON` (default `0 7 * * *`) in `INGEST_TZ` (default `Europe/Warsaw`); `off` turns it off (the e2e tests do). Both are checked at startup.
-- **Catch-up.** At startup, if the last run that got through (`succeeded` or `partial`) started before the last scheduled time, the radar runs at once with `trigger: catch_up`. A run left `running` by a stopped process is marked `failed` first.
+- **Catch-up.** At startup, if the last run that got through (`succeeded` or `partial`) started before the last scheduled time (looking back 8 days), the radar runs at once with `trigger: catch_up`. It waits up to 90 s for the lock, which a crashed process holds until its 1-minute lease runs out. A run left `running` by a stopped process is marked `failed` first.
 - **One run at a time.** A run holds the `radar:run` lock (table `locks`, through `@nestjs/locks`), so a second start answers 409, even from another API process.
-- **Failures.** Each source is synced on its own: one failing board makes the run `partial`, not `failed`; `failed` means every source failed. A board call is retried up to 3 times with jittered backoff (`@nestjs/resilience`, preset `jobBoard`), but only for timeouts, network errors, 429 and 5xx.
+- **Failures.** Each source is synced on its own: one failing board makes the run `partial`, not `failed`; `failed` means every source failed. A board call is retried up to 3 times with jittered backoff (`@nestjs/resilience`, preset `jobBoard`), but only for timeouts, network errors, 429 and 5xx. "Sync now" on one source tries once, so it answers after one timeout. A source being synced by hand at that moment is skipped, not failed. A run cut short (the API stopping) is `failed`, so the next start catches it up.
 - Every run is a row in `radar_runs`.
 
 ## Errors

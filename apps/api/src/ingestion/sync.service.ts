@@ -43,8 +43,13 @@ export class SyncService implements OnApplicationBootstrap {
   }
 
   // Reads the board and makes the source's jobs match it. Every attempt is
-  // a row in ingest_runs, failed ones included.
-  async syncSource(sourceId: number): Promise<RunView> {
+  // a row in ingest_runs, failed ones included. `retry`: the radar retries a
+  // board that failed for a passing reason; "Sync now" doesn't, so the person
+  // waiting gets the answer after one timeout, not three.
+  async syncSource(
+    sourceId: number,
+    { retry = false }: { retry?: boolean } = {},
+  ): Promise<RunView> {
     const source = await this.sources.findById(sourceId);
     if (!source) throw new NotFoundException(`Source ${sourceId} not found`);
     if (source.paused) {
@@ -69,10 +74,12 @@ export class SyncService implements OnApplicationBootstrap {
 
     try {
       // Reading a board is safe to repeat; the run stays open meanwhile
-      const list = await this.boardPolicy.execute(
-        () => adapter.fetchJobs(source.boardId),
-        { source: 'SyncService.syncSource' },
-      );
+      const fetchJobs = () => adapter.fetchJobs(source.boardId);
+      const list = retry
+        ? await this.boardPolicy.execute(fetchJobs, {
+            source: 'SyncService.syncSource',
+          })
+        : await fetchJobs();
       // No board: closing every job because of it would be wrong, so the run
       // fails and the jobs stay as they are
       if (!list) {

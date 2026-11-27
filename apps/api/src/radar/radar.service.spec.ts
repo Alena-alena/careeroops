@@ -15,7 +15,13 @@ const source = (id: number, paused = false) => ({ id, paused }) as SourceView;
 const run = { id: 7, trigger: 'manual', status: 'running' } as RadarRunView;
 
 describe('RadarService', () => {
-  const lock = { signal: new AbortController().signal, release: vi.fn() };
+  let abort: AbortController;
+  const lock = {
+    get signal() {
+      return abort.signal;
+    },
+    release: vi.fn(),
+  };
   const acquire = vi.fn<Locks['acquire']>();
   const list = vi.fn<SourcesRepository['list']>();
   const syncSource = vi.fn<SyncService['syncSource']>();
@@ -51,6 +57,8 @@ describe('RadarService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    abort = new AbortController();
+    lock.release.mockResolvedValue(undefined);
     vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
     acquire.mockResolvedValue(lock as unknown as Lock);
@@ -66,6 +74,8 @@ describe('RadarService', () => {
     await finished();
 
     expect(syncSource.mock.calls.map(([id]) => id)).toEqual([1, 3]);
+    // The radar retries boards that fail for a passing reason
+    expect(syncSource).toHaveBeenCalledWith(1, { retry: true });
     expect(runs.finish).toHaveBeenCalledWith(7, {
       status: 'succeeded',
       sourcesTotal: 2,
@@ -97,6 +107,40 @@ describe('RadarService', () => {
     );
   });
 
+  it('skips a source synced by hand right now, without calling it a failure', async () => {
+    list.mockResolvedValue([source(1), source(2)]);
+    syncSource
+      .mockRejectedValueOnce(new ConflictException('already running'))
+      .mockResolvedValueOnce({ newCount: 1, closedCount: 0 } as never);
+
+    await service().start('schedule');
+    await finished();
+
+    expect(runs.finish).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ status: 'succeeded', sourcesFailed: 0 }),
+    );
+  });
+
+  it('calls a run cut short failed, so the next start catches it up', async () => {
+    list.mockResolvedValue([source(1), source(2), source(3)]);
+    // The app shuts down while the first source syncs
+    syncSource.mockImplementationOnce(() => {
+      abort.abort();
+      return Promise.resolve({ newCount: 1, closedCount: 0 } as never);
+    });
+
+    await service().start('schedule');
+    await finished();
+
+    expect(syncSource).toHaveBeenCalledTimes(1);
+    expect(runs.finish).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ status: 'failed', sourcesFailed: 0 }),
+    );
+    expect(lock.release).toHaveBeenCalled();
+  });
+
   it('calls the run failed when every source failed', async () => {
     list.mockResolvedValue([source(1)]);
     syncSource.mockRejectedValue(new BadGatewayException('down'));
@@ -109,6 +153,12 @@ describe('RadarService', () => {
       expect.objectContaining({ status: 'failed' }),
     );
     expect(lock.release).toHaveBeenCalled();
+  });
+
+  it('takes the lock without waiting for "Sync all now"', async () => {
+    list.mockResolvedValue([]);
+    await service().start('manual');
+    expect(acquire).toHaveBeenCalledWith('radar:run', { wait: undefined });
   });
 
   it('answers 409 without starting a run while another holds the lock', async () => {
@@ -133,6 +183,8 @@ describe('RadarService', () => {
 
       expect(addCronJob).toHaveBeenCalledWith('radar', expect.anything());
       expect(runs.start).toHaveBeenCalledWith('catch_up');
+      // It waits out a lock a crashed process left behind
+      expect(acquire).toHaveBeenCalledWith('radar:run', { wait: '90s' });
     });
 
     it('does not catch up when the last run is after the last scheduled time', async () => {

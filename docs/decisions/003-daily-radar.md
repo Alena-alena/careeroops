@@ -16,7 +16,7 @@ M3 makes the radar run by itself: every watched source is synced once a day. It 
 - **Schedule:** `@nestjs/schedule`. The job is registered in code through `SchedulerRegistry` from the validated `INGEST_CRON` and `INGEST_TZ`, not with a `@Cron()` decorator, so the time comes from configuration and `off` is possible.
 - **Catch-up:** at startup, compare the start of the last run that got through with the last time the cron says a run was due (`lastScheduledAt`). Earlier means a run was missed: start one with `trigger: catch_up`.
 - **One run at a time:** `@nestjs/locks` with our own store on Postgres (`DrizzleLockStore`, table `locks`). Taking the lock is one conditional upsert (free, or expired), so it is atomic across processes. The lock has a TTL and is renewed while the run goes on, so a crashed process frees it; every take gets a greater fencing token.
-- **Retries:** `@nestjs/resilience`, one named preset `jobBoard`: 3 tries, jittered backoff from 1 s. Only errors marked `retryable` are retried (timeout, network error, 429, 5xx). A 404 is an answer, and a 403 or an answer of the wrong shape would come back the same.
+- **Retries:** `@nestjs/resilience`, one named preset `jobBoard`: 3 tries, jittered backoff from 1 s. Only errors marked `retryable` are retried (timeout, network error, 429, 5xx). A 404 is an answer, and a 403 or an answer of the wrong shape would come back the same. Only the radar retries: "Sync now" on one source has a person waiting, so it tries once.
 - **Isolation:** sources are synced one after another, each in its own try; the run is `succeeded`, `partial` or `failed`, and every run is a row in `radar_runs`.
 
 ## Alternatives considered

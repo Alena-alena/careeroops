@@ -12,7 +12,8 @@ export const envSchema = z.object({
     error: 'must be a full postgres:// URL',
   }),
   // When the radar checks every watched source: cron, in INGEST_TZ.
-  // "off" turns the schedule off (tests, a second process).
+  // "off" turns the schedule off (tests, a second process). The catch-up at
+  // startup looks back 8 days, so it covers schedules up to weekly.
   INGEST_CRON: z
     .string()
     .default('0 7 * * *')
