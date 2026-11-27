@@ -12,6 +12,12 @@ import {
 } from '@/components/ui/sidebar'
 import { HealthStatus } from '@/components/health-status'
 import { ThemeMenu } from '@/components/theme-menu'
+import { ICON_STROKE, SIDE_FOOT_ROW, SIDE_ROW } from '@/lib/styles'
+import { cn } from '@/lib/utils'
+
+// .nav: rows 2px apart; on the rail they center, in the top bar they wrap in a row
+const MENU =
+  'gap-0.5 group-data-[collapsible=icon]:items-center max-[760px]:flex-row max-[760px]:flex-wrap'
 
 const NAV = [
   { to: '/feed', label: 'Feed', icon: Radar },
@@ -23,10 +29,16 @@ const NAV = [
 export function AppSidebar() {
   return (
     // collapsible="icon": collapsed, the sidebar keeps a rail of icons instead of hiding
-    <Sidebar collapsible="icon">
-      <SidebarHeader>
-        {/* Collapsed, the rail is only 2rem inside: drop the padding and center the initials */}
-        <div className="flex h-8 items-center px-2 font-heading text-xl font-bold group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+    // The prototype's .side: 22px 12px 14px around, 20px between the name, the menu
+    // and the foot; the rail keeps 8px at the sides. At 760px and below it is a
+    // bar on top: 14px 16px, 10px apart, the menu in a row and no foot
+    <Sidebar
+      collapsible="icon"
+      className="max-[760px]:static max-[760px]:h-auto max-[760px]:w-full max-[760px]:border-r-0! max-[760px]:border-b"
+    >
+      <SidebarHeader className="gap-0 px-3 pt-[22px] pb-0 group-data-[collapsible=icon]:px-2 max-[760px]:px-4 max-[760px]:pt-3.5">
+        {/* .brand: padding 0 10px; collapsed, the initials sit in the middle */}
+        <div className="flex items-center px-2.5 font-heading text-xl leading-normal font-bold group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
           {/* Two spellings: the full name open, the initials when collapsed */}
           <span className="group-data-[collapsible=icon]:hidden">
             Career<span className="text-primary">Oops</span>
@@ -36,17 +48,17 @@ export function AppSidebar() {
           </span>
         </div>
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="px-3 pt-5 group-data-[collapsible=icon]:px-2 max-[760px]:px-4 max-[760px]:pt-2.5 max-[760px]:pb-3.5">
         <nav aria-label="Main">
-          <SidebarMenu className="p-2">
+          <SidebarMenu className={MENU}>
             {NAV.map((item) => (
               <NavItem key={item.to} {...item} />
             ))}
           </SidebarMenu>
         </nav>
       </SidebarContent>
-      <SidebarFooter>
-        <SidebarMenu>
+      <SidebarFooter className="gap-0 px-3 pt-5 pb-3.5 group-data-[collapsible=icon]:px-2 max-[760px]:hidden">
+        <SidebarMenu className={MENU}>
           <HealthStatus />
           <ThemeMenu />
           <CollapseButton />
@@ -66,9 +78,13 @@ function CollapseButton() {
         onClick={toggleSidebar}
         aria-expanded={open}
         tooltip="Expand the menu"
-        className="text-muted-foreground"
+        className={SIDE_FOOT_ROW}
       >
-        {open ? <PanelLeftClose /> : <PanelLeftOpen />}
+        {open ? (
+          <PanelLeftClose strokeWidth={ICON_STROKE} />
+        ) : (
+          <PanelLeftOpen strokeWidth={ICON_STROKE} />
+        )}
         <span>Collapse</span>
       </SidebarMenuButton>
     </SidebarMenuItem>
@@ -88,10 +104,13 @@ function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: L
         asChild
         isActive={active}
         tooltip={label}
-        className="gap-2.5 rounded-lg px-2.5 py-2 text-muted-foreground hover:bg-muted hover:text-foreground data-active:font-semibold data-active:text-primary data-active:hover:bg-sidebar-accent data-active:hover:text-primary"
+        className={cn(
+          SIDE_ROW,
+          'text-muted-foreground hover:bg-muted hover:text-foreground data-active:font-semibold data-active:text-primary data-active:hover:bg-sidebar-accent data-active:hover:text-primary',
+        )}
       >
         <NavLink to={to}>
-          <Icon />
+          <Icon strokeWidth={ICON_STROKE} />
           <span>{label}</span>
         </NavLink>
       </SidebarMenuButton>

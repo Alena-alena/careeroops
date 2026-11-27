@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar'
 import { fetchHealth } from '@/lib/health'
+import { SIDE_FOOT_ROW } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 const DOT = { ok: 'bg-ok', warn: 'bg-warn', bad: 'bg-bad', pending: 'bg-faint' }
@@ -33,10 +34,10 @@ export function HealthStatus() {
         onClick={() => refetch({ cancelRefetch: false })}
         tooltip={text}
         aria-label={`${text}. Check again`}
-        className="text-muted-foreground"
+        className={SIDE_FOOT_ROW}
       >
         {/* The dot sits in the icon slot, so it stays centered in the collapsed rail */}
-        <span className="flex size-4 shrink-0 items-center justify-center">
+        <span className="flex size-[17px] shrink-0 items-center justify-center">
           <span className={cn('size-2 rounded-full', DOT[tone])} />
         </span>
         <span role="status">{text}</span>

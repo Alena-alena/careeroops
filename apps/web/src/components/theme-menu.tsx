@@ -14,6 +14,7 @@ import {
   subscribeThemePreference,
   type ThemePreference,
 } from '@/lib/theme'
+import { ICON_STROKE, SIDE_FOOT_ROW } from '@/lib/styles'
 
 const OPTIONS = {
   light: { label: 'Light', icon: Sun },
@@ -38,8 +39,8 @@ export function ThemeMenu() {
     <SidebarMenuItem>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <SidebarMenuButton tooltip={label} className="text-muted-foreground">
-            <current.icon />
+          <SidebarMenuButton tooltip={label} className={SIDE_FOOT_ROW}>
+            <current.icon strokeWidth={ICON_STROKE} />
             <span>{label}</span>
           </SidebarMenuButton>
         </DropdownMenuTrigger>
