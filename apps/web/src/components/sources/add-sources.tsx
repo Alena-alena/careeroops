@@ -155,7 +155,9 @@ export function AddSources() {
   const [shownBatch, setShownBatch] = useState<number | null>(null)
 
   const lines = toLines(text)
-  const results = checked?.key === lines.join('\n') ? checked.items : null
+  // Hidden while a list runs: a re-check of the same text would otherwise
+  // show last time's rows under the new progress
+  const results = !background && checked?.key === lines.join('\n') ? checked.items : null
 
   // A list checked in the background: its lines back in the box (after a
   // reload, or while it runs), and its results in the table once done, with
@@ -180,6 +182,12 @@ export function AddSources() {
     onSuccess: (batch, links) => {
       const running: ImportLatest = { batch, links, counts: {}, items: null }
       queryClient.setQueryData(importKey, running)
+    },
+    // A list started in another tab is running: show its progress here
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === 'import_busy') {
+        void queryClient.invalidateQueries({ queryKey: importKey })
+      }
     },
   })
 

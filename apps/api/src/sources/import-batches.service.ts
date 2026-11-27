@@ -114,7 +114,9 @@ export class ImportBatchesService implements OnApplicationBootstrap {
       await this.batches.finish(batchId);
       this.logger.log(`List ${batchId} checked: ${pending.length} lines`);
     } catch (err) {
-      // Left running: the next start resumes it from where it stopped
+      // Left running: the next start resumes it from where it stopped.
+      // Until then the page shows it stuck and a new list answers 409: a
+      // database failure is the only way here, and a restart fixes both.
       this.logger.error(`Checking list ${batchId} stopped`, err as Error);
     }
   }
