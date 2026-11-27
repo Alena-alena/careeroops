@@ -168,6 +168,15 @@ describe('isPublicAddress', () => {
     ['::1', false],
     ['fd00::1', false],
     ['::ffff:127.0.0.1', false],
+    // IPv4 hidden in IPv6, in the spellings a resolver can return
+    ['::ffff:7f00:1', false],
+    ['64:ff9b::a9fe:a9fe', false],
+    ['2002:a9fe:a9fe::1', false],
+    ['2001:0:4136:e378:8000:63bf:3fff:fdd2', false],
+    ['fe80::1', false],
+    ['198.18.0.1', false],
+    ['203.0.113.7', false],
+    ['not an address', false],
   ])('%s → %s', (address, expected) => {
     expect(isPublicAddress(address)).toBe(expected);
   });

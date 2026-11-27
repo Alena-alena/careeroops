@@ -1,6 +1,6 @@
 import { lookup as lookupCb, type LookupAddress } from 'node:dns';
 import { lookup } from 'node:dns/promises';
-import { isIP, type LookupFunction } from 'node:net';
+import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import { Agent } from 'undici';
 import { AdapterRegistry } from './adapters/adapter-registry.js';
@@ -215,28 +215,52 @@ export async function isPublicHost(host: string): Promise<boolean> {
   }
 }
 
+// IPv4 ranges that are not the public internet (RFC 6890 and friends):
+// this network, private, carrier NAT, loopback, link-local (cloud metadata),
+// IETF protocol, documentation, benchmarking, multicast and reserved
+const NON_PUBLIC_V4 = new BlockList();
+for (const [net, prefix] of [
+  ['0.0.0.0', 8],
+  ['10.0.0.0', 8],
+  ['100.64.0.0', 10],
+  ['127.0.0.0', 8],
+  ['169.254.0.0', 16],
+  ['172.16.0.0', 12],
+  ['192.0.0.0', 24],
+  ['192.0.2.0', 24],
+  ['192.88.99.0', 24],
+  ['192.168.0.0', 16],
+  ['198.18.0.0', 15],
+  ['198.51.100.0', 24],
+  ['203.0.113.0', 24],
+  ['224.0.0.0', 3],
+] as const) {
+  NON_PUBLIC_V4.addSubnet(net, prefix, 'ipv4');
+}
+
+// IPv6 is allowed, not denied: only global unicast (2000::/3), minus the
+// ranges that carry an IPv4 address or are not routed (Teredo, 6to4,
+// documentation). Everything else (loopback, unique local, link-local,
+// IPv4-mapped in any spelling, NAT64 64:ff9b::/96) falls outside 2000::/3.
+const GLOBAL_V6 = new BlockList();
+GLOBAL_V6.addSubnet('2000::', 3, 'ipv6');
+const NON_PUBLIC_V6 = new BlockList();
+NON_PUBLIC_V6.addSubnet('2001::', 32, 'ipv6');
+NON_PUBLIC_V6.addSubnet('2001:db8::', 32, 'ipv6');
+NON_PUBLIC_V6.addSubnet('2002::', 16, 'ipv6');
+
 export function isPublicAddress(address: string): boolean {
-  const ip = address.toLowerCase().replace(/^::ffff:/, '');
-  if (isIP(ip) === 4) {
-    const [a, b] = ip.split('.').map(Number);
-    return !(
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      a >= 224
-    );
+  switch (isIP(address)) {
+    case 4:
+      return !NON_PUBLIC_V4.check(address, 'ipv4');
+    case 6:
+      return (
+        GLOBAL_V6.check(address, 'ipv6') &&
+        !NON_PUBLIC_V6.check(address, 'ipv6')
+      );
+    default:
+      return false;
   }
-  // IPv6: loopback, unspecified, unique local (fc00::/7), link-local (fe80::/10)
-  return !(
-    ip === '::1' ||
-    ip === '::' ||
-    /^f[cd]/.test(ip) ||
-    /^fe[89ab]/.test(ip)
-  );
 }
 
 // Opens connections only to public addresses: every address the name

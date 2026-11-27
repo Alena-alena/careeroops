@@ -35,8 +35,18 @@ const added = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' 
 // company's name or site
 function foundHow(item: BatchItem): string {
   if (!('foundBy' in item) || !item.foundBy) return ''
-  const how = item.foundBy === 'name' ? 'Found by name' : 'Found on its page'
+  const how = item.foundBy === 'name' ? 'Found by name, check it’s them' : 'Found on its page'
   return `${how}: ${PROVIDER_NAME[item.provider]} · ${item.boardId} · `
+}
+
+// Rows ticked after a check: ready boards from links and from a site's page.
+// A board found by guessing the name may be another company ("Apple", or a
+// header line "Companies"), so it waits for a tick by hand; "Select all
+// ready" still takes it.
+function preselect(items: BatchItem[]): Record<number, boolean> {
+  return Object.fromEntries(
+    items.flatMap((item, i) => (item.status === 'found' && item.foundBy !== 'name' ? [[i, true]] : [])),
+  )
 }
 
 // Badge and explanation for one checked line. `sources` names the source a
@@ -182,7 +192,7 @@ export function AddSources() {
       setShownBatch(latest.batch.id)
       setText(latest.links.join('\n'))
       setChecked({ key: latest.links.join('\n'), items: latest.items })
-      setSelected(Object.fromEntries(latest.items.flatMap((item, i) => (item.status === 'found' ? [[i, true]] : []))))
+      setSelected(preselect(latest.items))
       setOutcomes({})
       setShow('all')
     }
@@ -207,7 +217,7 @@ export function AddSources() {
     mutationFn: checkLinks,
     onSuccess: (items, links) => {
       setChecked({ key: links.join('\n'), items })
-      setSelected(Object.fromEntries(items.flatMap((item, i) => (item.status === 'found' ? [[i, true]] : []))))
+      setSelected(preselect(items))
       setOutcomes({})
       setShow('all')
     },
