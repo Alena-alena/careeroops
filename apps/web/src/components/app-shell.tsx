@@ -35,7 +35,9 @@ export function AppShell() {
     // Controlled: the provider calls changeOpen from the Collapse button and Cmd/Ctrl+B
     <SidebarProvider open={open} onOpenChange={changeOpen}>
       <AppSidebar />
-      <SidebarInset className="p-6">
+      {/* min-w-0: a flex child is at least as wide as its content by default, so
+          a wide table would stretch the page instead of scrolling in its own box */}
+      <SidebarInset className="min-w-0 p-6">
         <Outlet />
       </SidebarInset>
     </SidebarProvider>

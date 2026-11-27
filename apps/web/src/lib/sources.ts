@@ -1,0 +1,64 @@
+import { api } from '@/lib/api'
+
+// Same shapes as the API: SourceView in apps/api/src/sources/sources.repository.ts,
+// CheckResult and BatchItem in sources.service.ts, RunView in runs.repository.ts.
+// Dates arrive as ISO strings.
+export type Provider = 'greenhouse' | 'lever' | 'ashby'
+
+export type Run = {
+  id: number
+  status: 'running' | 'succeeded' | 'failed'
+  startedAt: string
+  finishedAt: string | null
+  newCount: number
+  updatedCount: number
+  unchangedCount: number
+  closedCount: number
+  error: string | null
+}
+
+export type Source = {
+  id: number
+  provider: Provider
+  boardId: string
+  paused: boolean
+  createdAt: string
+  company: { id: number; name: string }
+  openJobs: number
+  // Open jobs first seen in the last 7 days
+  newJobs: number
+  // Deleting the source keeps markedJobs and removes the rest of totalJobs
+  totalJobs: number
+  markedJobs: number
+  lastRun: Run | null
+}
+
+export type BatchItem = { link: string } & (
+  | { status: 'found'; provider: Provider; boardId: string; companyName: string; jobCount: number }
+  | { status: 'duplicate'; provider: Provider; boardId: string; sourceId: number }
+  | { status: 'not_found'; provider: Provider; boardId: string }
+  | { status: 'unavailable'; provider: Provider; boardId: string }
+  | { status: 'unsupported'; provider: Provider | null; boardId: string | null }
+  | { status: 'repeat'; sameAs: number }
+)
+
+// The API checks this many links per request, while the page waits
+export const BATCH_MAX = 50
+
+export const PROVIDER_NAME: Record<Provider, string> = {
+  greenhouse: 'Greenhouse',
+  lever: 'Lever',
+  ashby: 'Ashby',
+}
+
+export const sourcesKey = ['sources'] as const
+
+export const fetchSources = () => api<Source[]>('/sources')
+export const checkLinks = (links: string[]) =>
+  api<BatchItem[]>('/sources/check-batch', { method: 'POST', body: { links } })
+export const addSource = (link: string) => api<Source>('/sources', { method: 'POST', body: { link } })
+export const setPaused = (id: number, paused: boolean) =>
+  api<Source>(`/sources/${id}`, { method: 'PATCH', body: { paused } })
+export const deleteSource = (id: number) =>
+  api<{ deletedJobs: number; keptJobs: number }>(`/sources/${id}`, { method: 'DELETE' })
+export const syncSource = (id: number) => api<Run>(`/sources/${id}/sync`, { method: 'POST' })

@@ -18,6 +18,14 @@ export type SourceView = {
   paused: boolean;
   createdAt: Date;
   company: { id: number; name: string };
+  // Jobs of this source still on the board (closed ones not counted)
+  openJobs: number;
+  // Open jobs first seen in the last 7 days
+  newJobs: number;
+  // All its jobs, closed included, and those I marked (status or note):
+  // deleting the source keeps markedJobs and removes the rest
+  totalJobs: number;
+  markedJobs: number;
   // The newest sync attempt, null before the first one
   lastRun: {
     id: number;
@@ -160,6 +168,28 @@ export class SourcesRepository {
         paused: sources.paused,
         createdAt: sources.createdAt,
         company: { id: companies.id, name: companies.name },
+        // Jobs still on the board. A subquery per source row; the unique
+        // (source_id, external_id) index serves the lookup by source_id.
+        openJobs: sql<number>`(
+          select count(*)::int from ${jobs}
+          where ${jobs.sourceId} = ${sources.id} and ${jobs.closedAt} is null
+        )`.mapWith(Number),
+        // Open jobs that first appeared in the last 7 days
+        newJobs: sql<number>`(
+          select count(*)::int from ${jobs}
+          where ${jobs.sourceId} = ${sources.id} and ${jobs.closedAt} is null
+            and ${jobs.firstSeenAt} >= now() - interval '7 days'
+        )`.mapWith(Number),
+        // For the delete confirmation: delete() removes every job of the
+        // source except the marked ones (those with an application row)
+        totalJobs: sql<number>`(
+          select count(*)::int from ${jobs} where ${jobs.sourceId} = ${sources.id}
+        )`.mapWith(Number),
+        markedJobs: sql<number>`(
+          select count(*)::int from ${jobs}
+          join ${applications} on ${applications.jobId} = ${jobs.id}
+          where ${jobs.sourceId} = ${sources.id}
+        )`.mapWith(Number),
         // A LEFT JOIN with no match fills every field with NULL, and Drizzle
         // turns such a nested object into null
         lastRun: {

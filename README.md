@@ -10,6 +10,7 @@ A job radar with AI fit assessment: it watches the career pages of companies I c
 | `apps/api` | NestJS backend: owns the data and the logic |
 | `infra` | docker-compose for Postgres |
 | `docs/decisions` | Why the stack and key choices are the way they are |
+| `docs/sql-queries.md` | Read-only SQL for open jobs per company, new this week and what changed |
 
 The Python AI service (`services/ai`) is added in M3.
 

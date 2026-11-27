@@ -9,6 +9,7 @@ import {
 import { parseBoardLink, type Provider } from './board-link.js';
 import { AdapterRegistry } from './adapters/adapter-registry.js';
 import { BoardUnavailableError } from './adapters/source-adapter.js';
+import { mapLimit } from './map-limit.js';
 import {
   DuplicateSourceError,
   SourcesRepository,
@@ -36,6 +37,20 @@ export type CheckResult =
       boardId: string | null;
     };
 
+type InspectResult =
+  CheckResult | { status: 'unavailable'; provider: Provider; boardId: string };
+
+// One line of a checked list: the link as sent, plus its result
+export type BatchItem = { link: string } & (
+  | InspectResult
+  // Names the same board as line `sameAs` (0-based), checked there
+  | { status: 'repeat'; sameAs: number }
+);
+
+// Requests to job boards at once during a list check: fast enough for 50
+// links (about 10 s), gentle enough not to look like a flood to the boards
+const BATCH_CONCURRENCY = 5;
+
 @Injectable()
 export class SourcesService {
   private readonly logger = new Logger(SourcesService.name);
@@ -47,6 +62,41 @@ export class SourcesService {
 
   // Checks a pasted link without saving anything
   async check(link: string): Promise<CheckResult> {
+    const result = await this.inspect(link);
+    // One link: a board that did not answer fails the request, so the form
+    // says "try again" (not the user's mistake and not an answer: 502)
+    if (result.status === 'unavailable') {
+      throw new BadGatewayException('The job board did not answer, try again');
+    }
+    return result;
+  }
+
+  // Checks a pasted list, one result per line in the same order. Each line
+  // gets exactly the single check's answer, except two cases: a board that
+  // did not answer is `unavailable` on its line (the rest of the list is not
+  // lost to one 502), and a line naming a board an earlier line already
+  // named is `repeat`, checked once.
+  async checkBatch(links: string[]): Promise<BatchItem[]> {
+    const firstLine = new Map<string, number>();
+    const sameAs = links.map((link, i) => {
+      const board = parseBoardLink(link);
+      const key = board
+        ? `${board.provider}:${board.boardId}`
+        : link.trim().toLowerCase();
+      const first = firstLine.get(key);
+      if (first === undefined) firstLine.set(key, i);
+      return first;
+    });
+
+    return mapLimit(links, BATCH_CONCURRENCY, async (link, i) => {
+      const first = sameAs[i];
+      if (first !== undefined) return { link, status: 'repeat', sameAs: first };
+      return { link, ...(await this.inspect(link)) };
+    });
+  }
+
+  // The check itself; a board that did not answer is a result, not an error
+  private async inspect(link: string): Promise<InspectResult> {
     const board = parseBoardLink(link);
     if (!board) return { status: 'unsupported', provider: null, boardId: null };
     // Lever and Ashby links are recognised, but without an adapter (M7)
@@ -68,13 +118,10 @@ export class SourcesService {
         jobCount: found.jobCount,
       };
     } catch (err) {
-      // Not the user's mistake and not an answer about the board: 502
       if (err instanceof BoardUnavailableError) {
         // The reason (timeout, status, shape) is only in the log, not the answer
         this.logger.warn(`Check of ${board.boardId} failed: ${err.message}`);
-        throw new BadGatewayException(
-          'The job board did not answer, try again',
-        );
+        return { status: 'unavailable', ...board };
       }
       throw err;
     }
