@@ -41,7 +41,8 @@ const himalayasJob = z.object({
   applicationLink: z.url(),
   description: z.string().nullish(),
   locationRestrictions: z.array(z.string()).nullish(),
-  // Unix seconds. pubDate is "when the job was last updated"
+  // Unix seconds. pubDate is "when the job was last updated", the closest
+  // to a posting date they give: an edited job reads as posted again
   pubDate: z.number().nullish(),
   expiryDate: z.number().nullish(),
 });
@@ -68,11 +69,14 @@ export class HimalayasAdapter implements SourceAdapter {
       );
     }
     const raw = [...first.jobs];
-    const pages = Math.ceil(first.totalCount / PAGE_SIZE);
-    for (let n = 2; n <= pages; n++) {
+    // Read until an empty page, not just the pages the count promised: a job
+    // published meanwhile pushes the oldest onto the next page, and missing
+    // it would close it. Short pages happen, so only an empty one ends it;
+    // a couple of pages past the count bound it.
+    const lastPage = Math.ceil(first.totalCount / PAGE_SIZE) + 2;
+    for (let n = 2; n <= lastPage && first.jobs.length > 0; n++) {
       await pause(this.pagePauseMs);
       const next = await this.page(search, n);
-      // Pages can come short; an empty one is the end
       if (next.jobs.length === 0) break;
       raw.push(...next.jobs);
     }

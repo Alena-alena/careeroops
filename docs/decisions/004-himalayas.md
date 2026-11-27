@@ -37,4 +37,6 @@ Their terms, and how we keep them:
 - Easier: one form adds a focused feed (keywords, country, seniority), and the same check-and-add flow as boards handles it.
 - Harder: an aggregator's job and the company's own posting of it are two cards until the dedup task (M3) joins them.
 - Harder: the site's own pages sit behind a bot check, so only the API's link can be pasted, not a link copied from the browser.
+- Harder: a Himalayas job's date is when it was last updated (their `pubDate`), the closest they give to a posting date: an edited job reads as posted again.
+- Harder: the employer companies stay after their search is deleted. They show nowhere (facets count jobs), and the dedup task decides what a company row is for aggregator jobs.
 - Revisit if Himalayas adds a required key or lowers its limits, or when the aggregator catalog (M3) adds a second one.

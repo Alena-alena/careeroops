@@ -148,7 +148,9 @@ export class JobsRepository {
     tx: Tx,
     names: (string | null)[],
   ): Promise<Map<string, number>> {
-    const unique = [...new Set(names.filter((n): n is string => !!n))];
+    // Sorted: two syncs then lock the rows they share in the same order and
+    // can't deadlock each other
+    const unique = [...new Set(names.filter((n): n is string => !!n))].sort();
     if (unique.length === 0) return new Map();
     const rows = await tx
       .insert(companies)

@@ -72,11 +72,13 @@ describe('HimalayasAdapter', () => {
       )
       .mockResolvedValueOnce(
         page(41, [job('p3-0', { companyName: 'Akvelon' })]),
-      );
+      )
+      .mockResolvedValueOnce(page(41, []));
 
     const jobs = await adapter.fetchJobs('q=ai');
 
-    expect(fetch).toHaveBeenCalledTimes(3);
+    // Three pages of jobs, then the empty page that ends it
+    expect(fetch).toHaveBeenCalledTimes(4);
     expect(fetch.mock.calls[2][0]).toContain('&page=3');
     expect(jobs).toHaveLength(41);
     expect(jobs?.[0]).toMatchObject({
@@ -88,6 +90,25 @@ describe('HimalayasAdapter', () => {
       postedAt: new Date((now - DAY) * 1000),
     });
     expect(jobs?.at(-1)?.companyName).toBe('Akvelon');
+  });
+
+  it('reads past the counted pages when a new job pushed the oldest along', async () => {
+    fetch
+      .mockResolvedValueOnce(
+        page(
+          20,
+          Array.from({ length: 20 }, (_, i) => job(`a${i}`)),
+        ),
+      )
+      // A job published after page 1 moved the 20th onto page 2
+      .mockResolvedValueOnce(page(21, [job('a19'), job('pushed')]))
+      .mockResolvedValueOnce(page(21, []));
+
+    const jobs = await adapter.fetchJobs('q=ai');
+    expect(jobs?.map((j) => j.externalId)).toContain(
+      'https://himalayas.app/companies/bjak/jobs/pushed',
+    );
+    expect(jobs).toHaveLength(21);
   });
 
   it('stops at an empty page even if the count promised more', async () => {
