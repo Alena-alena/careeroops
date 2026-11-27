@@ -7,7 +7,7 @@ import { ApiError } from '@/lib/api'
 import { daysAgo, nextRunAt, syncedAt } from '@/lib/format'
 import type { RadarRun } from '@/lib/radar'
 import { fetchSources, sourcesKey, type Source } from '@/lib/sources'
-import { BTN, BTN_PLAIN } from '@/lib/styles'
+import { BTN_PLAIN, BTN_SM } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The prototype's .banner: info while the radar runs, warn when some sources
@@ -27,16 +27,20 @@ export function RadarBanner({ where }: { where: Where }) {
   if (run.status === 'running') {
     const pct = run.sourcesTotal ? Math.round((run.sourcesDone / run.sourcesTotal) * 100) : 0
     return (
-      <div role="status" className={cn(BANNER, 'bg-accent')}>
+      // The live region is the headline only: the counter changes on every
+      // poll, and a screen reader would read each change out
+      <div className={cn(BANNER, 'bg-accent')}>
         <div className={TEXT}>
           <span>
             <Loader2 className="inline size-[13px] animate-spin align-[-2px]" aria-hidden />{' '}
-            <b className="font-semibold">Radar is checking sources</b>
+            <b role="status" className="font-semibold">
+              Radar is checking sources
+            </b>
             {run.sourcesTotal > 0 && ` · ${run.sourcesDone} of ${run.sourcesTotal} done`}
           </span>
           {run.sourcesTotal > 0 && (
             // The prototype's .progress
-            <div className="mt-1 h-1.5 max-w-[340px] overflow-hidden rounded-full bg-muted">
+            <div aria-hidden className="mt-1 h-1.5 max-w-[340px] overflow-hidden rounded-full bg-muted">
               <i className="block h-full rounded-full bg-primary transition-[width]" style={{ width: `${pct}%` }} />
             </div>
           )}
@@ -73,7 +77,7 @@ export function RadarBanner({ where }: { where: Where }) {
         </div>
         <div className="flex gap-2">
           {where === 'feed' && (
-            <Link to="/sources" className={cn(BTN, BTN_PLAIN, 'px-2.5 py-[5px] text-[12.5px] no-underline')}>
+            <Link to="/sources" className={cn(BTN_SM, BTN_PLAIN, 'no-underline')}>
               Open Sources
             </Link>
           )}
@@ -83,7 +87,10 @@ export function RadarBanner({ where }: { where: Where }) {
     )
   }
 
-  // failed
+  // failed. When every source failed (not a run cut short) and each has
+  // synced since, as with partial, there is nothing left to report.
+  const allFailed = run.sourcesTotal > 0 && run.sourcesDone === run.sourcesTotal
+  if (allFailed && sources.data && failedIn(run, sources.data).length === 0) return null
   const today = daysAgo(run.startedAt) === 'today'
   return (
     <div role="alert" className={cn(BANNER, 'bg-bad-bg')}>
