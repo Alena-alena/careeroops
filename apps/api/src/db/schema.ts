@@ -22,6 +22,8 @@ export const sourceProvider = pgEnum('source_provider', [
   'greenhouse',
   'lever',
   'ashby',
+  // An aggregator: a source is a saved search, jobs of many companies
+  'himalayas',
 ]);
 
 export const applicationStatus = pgEnum('application_status', [

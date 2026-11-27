@@ -51,3 +51,13 @@ export function duration(fromIso: string, toIso: string): string {
   if (s < 1) return 'under 1 s'
   return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`
 }
+
+// An aggregator lists every country a remote job allows ("Remote ·
+// Afghanistan, Albania, … 151 of them"). The first few, in A to Z order, say
+// nothing, so a long list shows as a count; the job page has all of them.
+export function shortLocation(raw: string | null): string | null {
+  if (!raw) return raw
+  const [mode, list] = raw.split(' · ')
+  const places = list?.split(', ') ?? []
+  return places.length <= 4 ? raw : `${mode} · ${places.length} countries`
+}

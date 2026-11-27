@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNull, lt, notExists, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/db.module.js';
-import { jobs } from '../db/schema.js';
+import { companies, jobs } from '../db/schema.js';
 import { alias } from 'drizzle-orm/pg-core';
 import type { NormalizedJob } from './normalize-job.js';
 
@@ -26,6 +26,8 @@ export type SyncJobsInput = {
 // 8 columns per row: 500 rows stay far below Postgres' 65,535 parameters
 const BATCH = 500;
 
+type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
 // The value the INSERT tried to write for a column, inside ON CONFLICT
 const excluded = (column: string) => sql.raw(`excluded.${column}`);
 
@@ -46,6 +48,13 @@ export class JobsRepository {
       ...new Map(input.jobs.map((job) => [job.externalId, job])).values(),
     ];
     return this.db.transaction(async (tx) => {
+      // An aggregator's jobs belong to their employers: each name gets its
+      // company row (made on first sight), the rest the source's company
+      const employers = await this.companyIds(
+        tx,
+        unique.map((j) => j.companyName),
+      );
+
       // Jobs I kept when a source of this company was deleted have no source.
       // If the board lists them again, they belong to this source once more:
       // the upsert below then updates them instead of adding duplicates.
@@ -53,6 +62,7 @@ export class JobsRepository {
         tx,
         input,
         unique.map((j) => j.externalId),
+        [input.companyId, ...employers.values()],
       );
 
       // What we had before: decides new / updated / unchanged. Postgres 17
@@ -81,14 +91,18 @@ export class JobsRepository {
       }
 
       for (let i = 0; i < unique.length; i += BATCH) {
-        const rows = unique.slice(i, i + BATCH).map((job) => ({
-          ...job,
-          sourceId: input.sourceId,
-          companyId: input.companyId,
-          firstSeenAt: input.seenAt,
-          firstSeenRunId: input.runId,
-          lastSeenAt: input.seenAt,
-        }));
+        // companyName is not a column: it became companyId
+        const rows = unique
+          .slice(i, i + BATCH)
+          .map(({ companyName, ...job }) => ({
+            ...job,
+            sourceId: input.sourceId,
+            companyId:
+              (companyName && employers.get(companyName)) || input.companyId,
+            firstSeenAt: input.seenAt,
+            firstSeenRunId: input.runId,
+            lastSeenAt: input.seenAt,
+          }));
         await tx
           .insert(jobs)
           .values(rows)
@@ -127,10 +141,34 @@ export class JobsRepository {
     });
   }
 
+  // The id of each employer name, inserting the names not seen before. One
+  // statement: DO UPDATE (a no-op) instead of DO NOTHING so RETURNING gives
+  // the existing rows too.
+  private async companyIds(
+    tx: Tx,
+    names: (string | null)[],
+  ): Promise<Map<string, number>> {
+    // Sorted: two syncs then lock the rows they share in the same order and
+    // can't deadlock each other
+    const unique = [...new Set(names.filter((n): n is string => !!n))].sort();
+    if (unique.length === 0) return new Map();
+    const rows = await tx
+      .insert(companies)
+      .values(unique.map((name) => ({ name })))
+      .onConflictDoUpdate({
+        target: companies.name,
+        set: { name: excluded('name') },
+      })
+      .returning({ id: companies.id, name: companies.name });
+    return new Map(rows.map((r) => [r.name, r.id]));
+  }
+
   private async adoptKeptJobs(
-    tx: Parameters<Parameters<Db['transaction']>[0]>[0],
+    tx: Tx,
     input: SyncJobsInput,
     externalIds: string[],
+    // The source's company and, for an aggregator, its jobs' employers
+    companyIds: number[],
   ): Promise<void> {
     if (externalIds.length === 0) return;
     const sibling = alias(jobs, 'sibling');
@@ -140,7 +178,7 @@ export class JobsRepository {
       .where(
         and(
           isNull(jobs.sourceId),
-          eq(jobs.companyId, input.companyId),
+          inArray(jobs.companyId, companyIds),
           inArray(jobs.externalId, externalIds),
           // Never two rows for one (source_id, external_id)
           notExists(

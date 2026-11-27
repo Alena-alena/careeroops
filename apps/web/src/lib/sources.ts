@@ -3,7 +3,7 @@ import { api } from '@/lib/api'
 // Same shapes as the API: SourceView in apps/api/src/sources/sources.repository.ts,
 // CheckResult and BatchItem in sources.service.ts, RunView in runs.repository.ts.
 // Dates arrive as ISO strings.
-export type Provider = 'greenhouse' | 'lever' | 'ashby'
+export type Provider = 'greenhouse' | 'lever' | 'ashby' | 'himalayas'
 
 export type Run = {
   id: number
@@ -51,7 +51,21 @@ export const PROVIDER_NAME: Record<Provider, string> = {
   greenhouse: 'Greenhouse',
   lever: 'Lever',
   ashby: 'Ashby',
+  himalayas: 'Himalayas',
 }
+
+// Aggregators: a source is a saved search, its jobs come from many companies,
+// and their terms ask to name them as the source
+export const AGGREGATORS: ReadonlySet<Provider> = new Set(['himalayas'])
+
+// The search a Himalayas source keeps, for people: "typescript · PL · Senior"
+export function searchLabel(boardId: string): string {
+  return [...new URLSearchParams(boardId).values()].map((v) => v.replaceAll(',', ', ')).join(' · ')
+}
+
+// How the Sources table names the board: the board ID, or the search
+export const boardLabel = (s: Pick<Source, 'provider' | 'boardId'>) =>
+  AGGREGATORS.has(s.provider) ? searchLabel(s.boardId) : s.boardId
 
 export const sourcesKey = ['sources'] as const
 

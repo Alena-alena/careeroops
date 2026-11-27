@@ -11,6 +11,10 @@ export type NormalizedJob = {
   locationRaw: string | null;
   postedAt: Date | null;
   contentHash: string;
+  // The employer from an aggregator; null on a company's own board, whose
+  // jobs all belong to the source's company. Not in the hash: it decides
+  // the company row, not whether the posting changed.
+  companyName: string | null;
 };
 
 // Plain text that reads like the posting: paragraphs and lists kept,
@@ -44,7 +48,11 @@ export function normalizeJob(job: AdapterJob): NormalizedJob {
     locationRaw: oneLine(job.locationRaw ?? '') || null,
     postedAt: job.postedAt,
   };
-  return { ...normalized, contentHash: contentHash(normalized) };
+  return {
+    ...normalized,
+    contentHash: contentHash(normalized),
+    companyName: oneLine(job.companyName ?? '') || null,
+  };
 }
 
 // contentHtml is plain HTML: each adapter undoes its board's own encoding
@@ -65,7 +73,9 @@ function oneLine(text: string): string {
 // What makes a job "updated" for the sync: the text a reader sees changed.
 // postedAt is left out (it is set once), and the field order is fixed by the
 // array, so the same content always gives the same hash.
-function contentHash(job: Omit<NormalizedJob, 'contentHash'>): string {
+function contentHash(
+  job: Omit<NormalizedJob, 'contentHash' | 'companyName'>,
+): string {
   const content = [
     job.title,
     job.descriptionText,

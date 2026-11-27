@@ -72,3 +72,15 @@ export const fetchFacets = (params: URLSearchParams) => api<Facets>(`/jobs/facet
 export const fetchJob = (id: number) => api<JobDetail>(`/jobs/${id}`)
 export const saveApplication = (id: number, body: { status: ApplicationStatus | null; note: string | null }) =>
   api<{ application: Application | null }>(`/jobs/${id}/application`, { method: 'PUT', body })
+
+// The aggregator a job came through, which its terms ask us to name next to
+// the link: from the source (on the job page), or from the link itself (the
+// feed has no source, and a kept job may have lost it)
+export function aggregatorOf(job: { applyUrl: string; source?: JobDetail['source'] }): string | null {
+  if (job.source?.provider === 'himalayas') return 'Himalayas'
+  try {
+    return new URL(job.applyUrl).hostname === 'himalayas.app' ? 'Himalayas' : null
+  } catch {
+    return null
+  }
+}

@@ -14,6 +14,9 @@ export type AdapterJob = {
   postedAt: Date | null;
   // Plain HTML: an adapter decodes whatever extra escaping its board adds
   contentHtml: string;
+  // The employer, from an aggregator, whose jobs come from many companies.
+  // A company's own board leaves it out: its jobs are the source's company.
+  companyName?: string;
 };
 
 // The board did not give a usable answer: timeout, network error, 5xx or an

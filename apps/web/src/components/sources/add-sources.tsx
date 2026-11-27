@@ -57,7 +57,7 @@ function describe(item: BatchItem, sources: Source[] | undefined): [label: strin
         'warn',
         item.provider
           ? `${PROVIDER_NAME[item.provider]} boards are not supported yet`
-          : 'Not a Greenhouse, Lever or Ashby link. Open any job on the company’s careers page: the job board link it leads to usually works',
+          : 'Not a Greenhouse, Lever or Ashby link. Open any job on the company’s careers page: the job board link it leads to usually works. Himalayas searches are added in Aggregators below',
       ]
   }
 }

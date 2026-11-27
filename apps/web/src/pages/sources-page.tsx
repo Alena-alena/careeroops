@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import { PageTitle } from '@/components/page-title'
 import { RadarBanner } from '@/components/radar-banner'
 import { AddSources } from '@/components/sources/add-sources'
+import { Aggregators } from '@/components/sources/aggregators'
 import { SourcesTable } from '@/components/sources/sources-table'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -93,6 +94,9 @@ export function SourcesPage() {
       ) : (
         <SourcesTable sources={data} syncingAll={radar.running} />
       )}
+
+      {/* The prototype's Aggregators card, under the table */}
+      {data && <Aggregators sources={data} />}
     </div>
   )
 }

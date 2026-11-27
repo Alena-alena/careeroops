@@ -7,9 +7,9 @@ import { Logo } from '@/components/jobs/job-card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSaveApplication } from '@/hooks/use-save-application'
 import { ApiError } from '@/lib/api'
-import { daysAgo, formatDate, safeUrl } from '@/lib/format'
-import { fetchJob, jobsKey, type JobDetail } from '@/lib/jobs'
-import { PROVIDER_NAME } from '@/lib/sources'
+import { daysAgo, formatDate, safeUrl, shortLocation } from '@/lib/format'
+import { aggregatorOf, fetchJob, jobsKey, type JobDetail } from '@/lib/jobs'
+import { boardLabel, PROVIDER_NAME } from '@/lib/sources'
 import { BTN, BTN_PLAIN, CARD, CARD_LOW, INPUT, LINK_BTN, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
@@ -84,6 +84,7 @@ export function JobPage() {
 
   const j = job.data
   const original = safeUrl(j.applyUrl)
+  const via = aggregatorOf(j)
   return (
     <Page>
       {back}
@@ -92,8 +93,8 @@ export function JobPage() {
         <div role="status" className="flex flex-col gap-0.5 rounded-xl bg-warn-bg px-4 py-[11px]">
           <b className="text-warn">This job is closed</b>
           <span>
-            It disappeared from {j.company.name}’s job board on {formatDate(j.closedAt)}. Your status and notes are
-            kept.
+            It disappeared from {via ?? `${j.company.name}’s job board`} on {formatDate(j.closedAt)}. Your status and
+            notes are kept.
           </span>
         </div>
       )}
@@ -105,7 +106,7 @@ export function JobPage() {
             <span className="text-muted-foreground">
               {[
                 j.company.name,
-                j.locationRaw,
+                shortLocation(j.locationRaw),
                 j.postedAt ? `posted ${daysAgo(j.postedAt)}` : `found ${daysAgo(j.firstSeenAt)}`,
               ]
                 .filter(Boolean)
@@ -114,7 +115,7 @@ export function JobPage() {
                 <>
                   {' · '}
                   <a href={original} target="_blank" rel="noreferrer" className="whitespace-nowrap text-primary">
-                    Open original posting ↗
+                    {via ? `Open on ${via} ↗` : 'Open original posting ↗'}
                   </a>
                 </>
               )}
@@ -144,9 +145,17 @@ export function JobPage() {
           ) : (
             <p className="text-muted-foreground">The board sent no description for this job.</p>
           )}
+          {/* A long list of allowed countries (an aggregator's remote job):
+              the header shows the count, the whole list is here */}
+          {j.locationRaw && shortLocation(j.locationRaw) !== j.locationRaw && (
+            <details className="text-sm text-muted-foreground">
+              <summary className="cursor-pointer text-foreground">{shortLocation(j.locationRaw)}: where you can work from</summary>
+              <p className="mt-1.5">{j.locationRaw.split(' · ')[1]}</p>
+            </details>
+          )}
           <p className="text-[12.5px] text-faint">
             {j.source
-              ? `via ${PROVIDER_NAME[j.source.provider]} · ${j.source.boardId} · `
+              ? `via ${PROVIDER_NAME[j.source.provider]} · ${boardLabel(j.source)} · `
               : 'Its source was deleted; kept because you marked it · '}
             last seen on the board {formatDate(j.lastSeenAt)}
           </p>

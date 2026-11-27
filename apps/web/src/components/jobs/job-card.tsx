@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { StatusButtons } from '@/components/jobs/status-buttons'
-import { daysAgo, formatDate, safeUrl } from '@/lib/format'
-import type { JobListItem } from '@/lib/jobs'
+import { daysAgo, formatDate, safeUrl, shortLocation } from '@/lib/format'
+import { aggregatorOf, type JobListItem } from '@/lib/jobs'
 import { CARD, CARD_LOW, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
@@ -9,6 +9,8 @@ import { cn } from '@/lib/utils'
 // (fit score, verdict, summary, must-haves: M6)
 export function JobCard({ job }: { job: JobListItem }) {
   const original = safeUrl(job.applyUrl)
+  // An aggregator's terms: name it as the source, next to its link
+  const via = aggregatorOf(job)
   const posted = job.postedAt ? daysAgo(job.postedAt) : `found ${daysAgo(job.firstSeenAt)}`
   const low = job.closedAt || job.application?.status === 'not_interested'
   return (
@@ -26,7 +28,7 @@ export function JobCard({ job }: { job: JobListItem }) {
             {job.title}
           </Link>
           <span className="text-muted-foreground">
-            {[job.company.name, job.locationRaw, posted].filter(Boolean).join(' · ')}
+            {[job.company.name, shortLocation(job.locationRaw), posted].filter(Boolean).join(' · ')}
           </span>
         </div>
       </div>
@@ -43,7 +45,7 @@ export function JobCard({ job }: { job: JobListItem }) {
         <StatusButtons job={job} />
         {original && (
           <a href={original} target="_blank" rel="noreferrer" className="text-[12.5px] whitespace-nowrap text-primary">
-            Original posting ↗
+            {via ? `On ${via} ↗` : 'Original posting ↗'}
           </a>
         )}
       </div>

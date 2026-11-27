@@ -1,0 +1,169 @@
+import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Loader2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { ApiError } from '@/lib/api'
+import { addSource, checkLinks, searchLabel, sourcesKey, type BatchItem, type Source } from '@/lib/sources'
+import { CARD, INPUT, PILL, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
+import { cn } from '@/lib/utils'
+
+// The API refuses wider searches (MAX_SEARCH_JOBS in himalayas.adapter.ts):
+// a job past the last page read would look gone and be closed
+const MAX_JOBS = 300
+const SENIORITY = ['Entry-level', 'Mid-level', 'Senior'] as const
+
+// The search as the API's own link: the add flow reads it like any board
+// link, and the API keeps it as the source's canonical search
+function searchLink(q: string, country: string, seniority: string[]): string {
+  const params = new URLSearchParams()
+  if (q.trim()) params.set('q', q.trim())
+  if (country.trim()) params.set('country', country.trim())
+  if (seniority.length) params.set('seniority', seniority.join(','))
+  return `https://himalayas.app/jobs/api/search?${params}`
+}
+
+// The prototype's Aggregators card: boards that collect postings from many
+// companies. Himalayas is the one supported; a source is a saved search.
+export function Aggregators({ sources }: { sources: Source[] }) {
+  const queryClient = useQueryClient()
+  const [q, setQ] = useState('')
+  const [country, setCountry] = useState('PL')
+  const [seniority, setSeniority] = useState<string[]>([])
+  // The check's answer for the link it was asked about: a changed field hides it
+  const [checked, setChecked] = useState<{ link: string; item: BatchItem } | null>(null)
+
+  const searches = sources.filter((s) => s.provider === 'himalayas')
+  const link = searchLink(q, country, seniority)
+  const result = checked?.link === link ? checked.item : null
+  const empty = !q.trim() && !country.trim()
+
+  const check = useMutation({
+    mutationFn: () => checkLinks([link]),
+    onSuccess: ([item]) => setChecked({ link, item }),
+  })
+  const add = useMutation({
+    mutationFn: () => addSource(link),
+    onSuccess: () => {
+      setChecked(null)
+      setQ('')
+      return queryClient.invalidateQueries({ queryKey: sourcesKey })
+    },
+  })
+  const error = check.error ?? add.error
+
+  return (
+    <section className={CARD}>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-[17px]">Aggregators</h2>
+        <span className="text-sm text-faint">Job boards that collect postings from many companies</span>
+      </div>
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <b className="font-semibold">Himalayas</b>
+          <span className={cn(PILL, 'bg-ok-bg text-ok')}>Supported</span>
+        </div>
+        <span className="text-sm text-faint">
+          {searches.length
+            ? `${searches.length} ${searches.length === 1 ? 'search' : 'searches'} on the radar`
+            : 'None on the radar yet'}{' '}
+          · remote jobs, read as a saved search
+        </span>
+      </div>
+      {/* The prototype's "✓ Software development" chips: the feeds on the radar */}
+      {searches.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {searches.map((s) => (
+            <span key={s.id} className={cn(PILL, 'bg-ok-bg font-normal text-ok')}>
+              ✓ {searchLabel(s.boardId)}
+            </span>
+          ))}
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-end gap-3">
+        <label className="flex min-w-48 flex-[2_1_220px] flex-col gap-1 text-sm font-semibold">
+          Keywords
+          <input className={INPUT} value={q} onChange={(e) => setQ(e.target.value)} placeholder="typescript, applied ai" />
+        </label>
+        <label className="flex w-36 flex-col gap-1 text-sm font-semibold">
+          Country
+          <input
+            className={INPUT}
+            value={country}
+            onChange={(e) => setCountry(e.target.value)}
+            placeholder="PL"
+            aria-describedby="agg-country-hint"
+          />
+        </label>
+        <div className="flex flex-col gap-1">
+          <span className="text-sm font-semibold" id="agg-seniority">
+            Seniority
+          </span>
+          {/* The prototype's .seg2, several picks allowed */}
+          <div role="group" aria-labelledby="agg-seniority" className={cn(SEG, 'h-[38px] items-center')}>
+            {SENIORITY.map((level) => {
+              const on = seniority.includes(level)
+              return (
+                <button
+                  key={level}
+                  type="button"
+                  aria-pressed={on}
+                  className={cn(SEG_ITEM, on && SEG_ON)}
+                  onClick={() => setSeniority(on ? seniority.filter((l) => l !== level) : [...seniority, level])}
+                >
+                  {level}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <Button variant="outline" disabled={empty || check.isPending || add.isPending} onClick={() => check.mutate()}>
+          {check.isPending && <Loader2 className="animate-spin" aria-hidden />}
+          Check
+        </Button>
+      </div>
+      <p id="agg-country-hint" className="text-xs text-faint">
+        Country: a code (PL) or a name. Jobs open worldwide are included too.
+      </p>
+
+      {result && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-[9px] bg-muted px-3.5 py-2.5 text-sm">
+          <span>{resultText(result)}</span>
+          {result.status === 'found' && result.jobCount <= MAX_JOBS && (
+            <Button size="sm" disabled={add.isPending} onClick={() => add.mutate()}>
+              {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
+              Add this search
+            </Button>
+          )}
+        </div>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-bad">
+          {error instanceof ApiError ? error.message : 'Could not reach the API'}
+        </p>
+      )}
+
+      <p className="text-xs text-faint">
+        Jobs from Himalayas link to their page there, and Apply goes through it, as its terms ask. Each new aggregator is a
+        small adapter in the API; LinkedIn and Indeed won’t appear: they forbid scraping.
+      </p>
+    </section>
+  )
+}
+
+function resultText(item: BatchItem): string {
+  switch (item.status) {
+    case 'found':
+      return item.jobCount > MAX_JOBS
+        ? `${item.jobCount} jobs match: too wide, the radar reads up to ${MAX_JOBS}. Add keywords or pick a seniority.`
+        : item.jobCount === 0
+          ? 'No jobs match right now. You can still add it: the radar checks it every day.'
+          : `${item.jobCount} ${item.jobCount === 1 ? 'job matches' : 'jobs match'}.`
+    case 'duplicate':
+      return 'This search is already on the radar.'
+    case 'unavailable':
+      return 'Himalayas did not answer. Check again in a minute.'
+    default:
+      return 'This search can’t be read. Add keywords or a country.'
+  }
+}
