@@ -58,7 +58,9 @@ type Dialog =
 const money = (n: number | null, currency: Profile['currency']) => {
   if (n === null) return '—'
   const sign = currency === 'USD' ? '$' : '€'
-  return n >= 1000 ? `${sign}${+(n / 1000).toFixed(1)}k` : `${sign}${n}`
+  if (n < 1000) return `${sign}${n}`
+  const thousands = +(n / 1000).toFixed(1)
+  return thousands < 1000 ? `${sign}${thousands}k` : `${sign}${+(n / 1_000_000).toFixed(2)}m`
 }
 
 export function ProfilePage() {
@@ -82,6 +84,9 @@ export function ProfilePage() {
   const [dialog, setDialog] = useState<Dialog | null>(null)
   const save = useMutation({
     mutationFn: saveProfile,
+    // A refetch started before the save would land after it with the old
+    // version, and the page would follow it
+    onMutate: () => queryClient.cancelQueries({ queryKey: profileKey }),
     onSuccess: (next) => {
       queryClient.setQueryData(profileKey, next)
       setEdit({ base: next, draft: next })
@@ -153,7 +158,7 @@ export function ProfilePage() {
             <b className="text-bad">Your profile was not saved</b>
             <span>{save.error instanceof ApiError ? save.error.message : 'Could not reach the API. Your changes are still here.'}</span>
           </div>
-          {save.error instanceof ApiError && save.error.code === 'profile_stale' && (
+          {save.error instanceof ApiError && ['profile_stale', 'unknown_fact'].includes(save.error.code) && (
             <Button size="sm" variant="outline" onClick={() => { setEdit(null); save.reset(); void profile.refetch() }}>
               Reload the saved profile
             </Button>
@@ -161,6 +166,9 @@ export function ProfilePage() {
         </div>
       )}
 
+      {/* Nothing is edited while a save is on its way: its answer replaces
+          the draft, so a change made meanwhile would be lost */}
+      <fieldset disabled={save.isPending} className="contents">
       {/* Roles I'm looking for */}
       <section className={CARD}>
         <div className="flex items-center justify-between gap-2">
@@ -379,6 +387,7 @@ export function ProfilePage() {
           </span>
         </div>
       </section>
+      </fieldset>
 
       {dialog?.type === 'role' && (
         <RoleDialog

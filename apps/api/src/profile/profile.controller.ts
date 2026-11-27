@@ -105,9 +105,11 @@ export class ProfileController {
         });
       }
       if (err instanceof UnknownFactError) {
-        throw new BadRequestException(
-          'A fact you edited no longer exists: reload the page',
-        );
+        throw new BadRequestException({
+          code: 'unknown_fact',
+          message:
+            'A fact you edited no longer exists. Reload to see the saved profile.',
+        });
       }
       throw err;
     }
