@@ -130,7 +130,11 @@ describe('ImportBatchesService (database)', () => {
     service.onApplicationBootstrap();
     const { batch: done, items } = await finished();
 
-    expect(getBoard.mock.calls.map(([id]) => id)).toEqual(['b', 'c']);
+    // Which lines were asked, not in what order: 5 are checked at once
+    expect(getBoard.mock.calls.map(([id]) => id).toSorted()).toEqual([
+      'b',
+      'c',
+    ]);
     expect(done.done).toBe(3);
     expect(items?.[0]).toMatchObject({ companyName: 'A' });
   });
