@@ -120,7 +120,7 @@ describe('HimalayasAdapter', () => {
     expect(fetch).toHaveBeenCalledTimes(2);
   });
 
-  it('leaves out expired jobs, so the sync closes them', async () => {
+  it('passes the expiry on, so the sync closes an expired job at once', async () => {
     fetch
       .mockResolvedValueOnce(
         page(2, [job('open'), job('gone', { expiryDate: now - DAY })]),
@@ -128,8 +128,11 @@ describe('HimalayasAdapter', () => {
       .mockResolvedValueOnce(page(2, []));
 
     const jobs = await adapter.fetchJobs('q=ai');
-    expect(jobs?.map((j) => j.externalId)).toEqual([
-      'https://himalayas.app/companies/bjak/jobs/open',
+    expect(
+      jobs?.map((j) => [j.externalId.split('/').at(-1), j.expiresAt]),
+    ).toEqual([
+      ['open', new Date((now + 30 * DAY) * 1000)],
+      ['gone', new Date((now - DAY) * 1000)],
     ]);
   });
 

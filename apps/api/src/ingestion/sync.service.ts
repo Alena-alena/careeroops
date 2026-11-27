@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { ResilienceService, type ResiliencePolicy } from '@nestjs/resilience';
 import { AdapterRegistry } from '../sources/adapters/adapter-registry.js';
+import { AGGREGATORS } from '../sources/board-link.js';
 import { JOB_BOARD_POLICY } from '../sources/adapters/job-board-policy.js';
 import { BoardUnavailableError } from '../sources/adapters/source-adapter.js';
 import { SourcesRepository } from '../sources/sources.repository.js';
@@ -99,6 +100,9 @@ export class SyncService implements OnApplicationBootstrap {
         runId: run.id,
         seenAt: run.startedAt,
         jobs: list.map(normalizeJob),
+        // An aggregator's search shifts from day to day: a job it skipped
+        // once is not gone yet
+        closeAfterMisses: AGGREGATORS.includes(source.provider) ? 3 : 1,
       });
       const done = await this.runs.succeed(run.id, counts);
       // The source was deleted while this sync ran: its runs went with it

@@ -106,8 +106,12 @@ export function JobPage() {
         <div role="status" className="flex flex-col gap-0.5 rounded-xl bg-warn-bg px-4 py-[11px]">
           <b className="text-warn">This job is closed</b>
           <span>
-            It disappeared from {via ?? `${j.company.name}’s job board`} on {formatDate(j.closedAt)}. Your status and
-            notes are kept.
+            {/* The prototype's wording for a company board. An aggregator's
+                job closes once it expired, or after 3 syncs in a row without it */}
+            {via
+              ? `${via} stopped listing it: it expired, or was missing from 3 syncs in a row (closed ${formatDate(j.closedAt)}).`
+              : `It disappeared from ${j.company.name}’s job board on ${formatDate(j.closedAt)}.`}{' '}
+            Your status and notes are kept.
           </span>
         </div>
       )}

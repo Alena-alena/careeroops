@@ -135,6 +135,9 @@ export const jobs = pgTable(
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     // Set when a successful sync no longer sees the job
     closedAt: timestamp({ withTimezone: true }),
+    // Successful syncs in a row that didn't list it. A company board closes a
+    // job at the first; an aggregator's list shifts, so at the third.
+    missedSyncs: integer().notNull().default(0),
     // The title as copies are matched on (matchKey)
     titleKey: text().generatedAlwaysAs(sql.raw(matchKey('title'))),
     // An aggregator's copy of a job the radar also has from the company's

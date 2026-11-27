@@ -22,6 +22,10 @@ export type SyncJobsInput = {
   seenAt: Date;
   // Every open job on the board: a job missing here is closed
   jobs: NormalizedJob[];
+  // How many successful syncs in a row a job may be missing before it is
+  // closed: 1 for a company's own board (gone is gone), 3 for an aggregator,
+  // whose search results shift from day to day. Default 1.
+  closeAfterMisses?: number;
 };
 
 // 8 columns per row: 500 rows stay far below Postgres' 65,535 parameters
@@ -45,9 +49,15 @@ export class JobsRepository {
   async syncJobs(input: SyncJobsInput): Promise<RunCounts> {
     // One row per external id: a second row for the same key in one upsert
     // would fail the whole batch ("cannot affect row a second time")
-    const unique = [
+    const all = [
       ...new Map(input.jobs.map((job) => [job.externalId, job])).values(),
     ];
+    // A job the board lists but marks as expired is closed now, not stored
+    // as open: an aggregator's terms ask for it to go at once
+    const expired = all.filter(
+      (job) => job.expiresAt && job.expiresAt <= input.seenAt,
+    );
+    const unique = all.filter((job) => !expired.includes(job));
     return this.db.transaction(async (tx) => {
       // An aggregator's jobs belong to their employers: each name gets its
       // company row (made on first sight), the rest the source's company
@@ -119,16 +129,44 @@ export class JobsRepository {
               postedAt: excluded('posted_at'),
               contentHash: excluded('content_hash'),
               lastSeenAt: excluded('last_seen_at'),
-              // Seen again, so open again
+              // Seen again, so open again, with no misses counted
               closedAt: null,
+              missedSyncs: 0,
             },
           });
       }
 
-      // Open jobs this run didn't see: they left the board
-      const closed = await tx
+      // Expired on the board: closed at once
+      const closedExpired = expired.length
+        ? await tx
+            .update(jobs)
+            .set({ closedAt: input.seenAt })
+            .where(
+              and(
+                eq(jobs.sourceId, input.sourceId),
+                isNull(jobs.closedAt),
+                inArray(
+                  jobs.externalId,
+                  expired.map((j) => j.externalId),
+                ),
+              ),
+            )
+            .returning({ id: jobs.id })
+        : [];
+
+      // Open jobs this run didn't see: one more miss each, and closed once
+      // they reach the source's limit (one, for a company board). With a
+      // limit of 3 the job must also have been missing for 2 days: three
+      // quick syncs in a row (the radar, then Sync now twice) mean three
+      // days only when they are a day apart.
+      const limit = input.closeAfterMisses ?? 1;
+      const missingLongEnough = sql`${jobs.lastSeenAt} <= ${input.seenAt}::timestamptz - make_interval(days => ${limit - 1})`;
+      const missed = await tx
         .update(jobs)
-        .set({ closedAt: input.seenAt })
+        .set({
+          missedSyncs: sql`${jobs.missedSyncs} + 1`,
+          closedAt: sql`case when ${jobs.missedSyncs} + 1 >= ${limit} and ${missingLongEnough} then ${input.seenAt}::timestamptz end`,
+        })
         .where(
           and(
             eq(jobs.sourceId, input.sourceId),
@@ -136,8 +174,9 @@ export class JobsRepository {
             lt(jobs.lastSeenAt, input.seenAt),
           ),
         )
-        .returning({ id: jobs.id });
-      counts.closed = closed.length;
+        .returning({ closedAt: jobs.closedAt });
+      counts.closed =
+        closedExpired.length + missed.filter((j) => j.closedAt).length;
       return counts;
     });
   }

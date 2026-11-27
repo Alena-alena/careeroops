@@ -51,6 +51,7 @@ The same job can come from a company's own board and from an aggregator. After e
 - Two aggregator copies are one job only with the same apply link: a company often posts one title twice (another country), and the aggregator lists both.
 - My status and note move to the original, unless it has its own; then the copy keeps them and stays in the feed.
 - A copy whose original is deleted with its source shows again. The job page of the original links its copies ("also on Himalayas").
+- **Closing.** A company board closes a job at the first successful sync that doesn't list it. An aggregator's search results shift from day to day, so its job closes only after 3 successful syncs in a row without it (`jobs.missed_syncs`) and at least 2 days after it was last listed (three quick syncs are not three days), or at once when the board marks it expired. A copy with an original shows the original's status.
 
 ## Daily radar
 
