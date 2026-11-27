@@ -29,7 +29,7 @@ All routes live under `/api`. Configuration comes from the root `.env` and is va
 | `GET /api/radar/latest` | `{ run, nextAt }`: the newest radar run, finished or not (`trigger`, `status`, `sourcesTotal`, `sourcesDone` (the progress while it runs), `sourcesFailed`, `newCount`, `closedCount`), `run: null` before the first one; `nextAt`: when the schedule runs next, null with `INGEST_CRON=off` |
 | `GET /api/jobs` | The feed, newest first: `{ items, nextCursor }`. Filters: `q` (title or company), `companyId` (repeat it for several), `status` (an application status or `none`), `notInterested` (`show` by default, `hide`; picking `status=not_interested` shows them anyway), `posted` (`1d`, `7d`, `30d`), `new=true` (brought in by the last successful sync of its source), `closed` (`hide` by default, `include`, `only`). Pages: `limit` (1-50, default 20) and `cursor` (the `nextCursor` of the previous page) |
 | `GET /api/jobs/facets` | For the same filters: jobs per company, per status, per posted window and how many are new, each counted without its own filter; plus `matching` (under every filter) and `all` (under none but `closed`) for "N of M jobs" |
-| `GET /api/jobs/:id` | One job with its text, source (null once the source is deleted) and my application; 404 if there is none |
+| `GET /api/jobs/:id` | One job with its text, source (null once the source is deleted), my application and `copies` (the aggregator copies hidden behind it: `provider`, `applyUrl`); 404 if there is none |
 | `PUT /api/jobs/:id/application` | `{ status, note }`, both required, null clears one: saves my status and note and answers `{ application }`. Both null deletes the row (`application: null`), and also the job itself if its source is already deleted (it was kept only for the mark). `appliedAt` is set the first time the status is `applied` and kept after. 404 if there is no such job |
 
 Request bodies, path params and query strings are validated with Zod: a handler declares `@Body({ schema })`, `@Param('id', { schema })` or `@Query({ schema })`, and the `StandardSchemaValidationPipe` from `setupApp()` answers 400 when the input doesn't match.
@@ -42,6 +42,15 @@ An aggregator's jobs come from many companies. Himalayas is the one supported ([
 - A search matching more than 300 jobs fails its sync instead of being read in part: a job past the last page would look gone and be closed.
 - Each job is filed under its employer, made on first sight; the source itself belongs to a company named Himalayas.
 - Their terms: the job links to its Himalayas page and Apply goes through it, the web app names Himalayas next to that link, expired jobs are left out, and the jobs go to no other job board.
+
+## One job, one card
+
+The same job can come from a company's own board and from an aggregator. After every sync, `JobsRepository.linkDuplicates()` links each aggregator copy to its original (`jobs.duplicate_of_id`), and the feed shows the original only:
+
+- The original is a job from a company's board with the same apply link, or the same company and title. Names and titles are compared by match keys that Postgres computes (`companies.name_key`, `jobs.title_key`): lower case, letters and digits, no legal form at the end, so "Netlify, Inc." is "netlify".
+- Two aggregator copies are one job only with the same apply link: a company often posts one title twice (another country), and the aggregator lists both.
+- My status and note move to the original, unless it has its own; then the copy keeps them and stays in the feed.
+- A copy whose original is deleted with its source shows again. The job page of the original links its copies ("also on Himalayas").
 
 ## Daily radar
 

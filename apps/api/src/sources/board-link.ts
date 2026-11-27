@@ -5,6 +5,10 @@ export type Provider = (typeof sourceProvider.enumValues)[number];
 
 export type BoardLink = { provider: Provider; boardId: string };
 
+// Providers whose jobs come from many companies: their copy of a job loses
+// to the company's own posting (JobsRepository.linkDuplicates)
+export const AGGREGATORS: readonly Provider[] = ['himalayas'];
+
 // Board IDs seen so far: `stripe`, `wizinc`, `sourcegraph91`, `mistral.ai`
 const BOARD_ID = /^[a-z0-9][a-z0-9._-]*$/;
 

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   index,
@@ -39,14 +40,31 @@ export const ingestRunStatus = pgEnum('ingest_run_status', [
   'failed',
 ]);
 
+// Text reduced to what matching cares about: lower case, letters and digits
+// in any script, single spaces. "Senior Engineer (Remote)" and "senior
+// engineer - remote" give the same key.
+const matchKey = (column: string) =>
+  `btrim(regexp_replace(lower(${column}), '[^[:alnum:]]+', ' ', 'g'))`;
+
 // A company can have several job boards, and its board can change
 // (docs/companies.md), so the company and its sources are separate records
-export const companies = pgTable('companies', {
-  id: integer().primaryKey().generatedAlwaysAsIdentity(),
-  name: text().notNull().unique(),
-  careersUrl: text(),
-  createdAt: createdAt(),
-});
+export const companies = pgTable(
+  'companies',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    name: text().notNull().unique(),
+    careersUrl: text(),
+    createdAt: createdAt(),
+    // The name as an aggregator's copy is matched on: the match key without
+    // a legal form at the end ("Acme, Inc." and "ACME" are one company)
+    nameKey: text().generatedAlwaysAs(
+      sql.raw(
+        `regexp_replace(${matchKey('name')}, '( (inc|llc|ltd|limited|gmbh|ag|sa|sas|bv|oy|ab|plc|corp|corporation|co|sp z o o))+$', '')`,
+      ),
+    ),
+  },
+  (t) => [index().on(t.nameKey)],
+);
 
 export const sources = pgTable(
   'sources',
@@ -117,6 +135,14 @@ export const jobs = pgTable(
     lastSeenAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     // Set when a successful sync no longer sees the job
     closedAt: timestamp({ withTimezone: true }),
+    // The title as copies are matched on (matchKey)
+    titleKey: text().generatedAlwaysAs(sql.raw(matchKey('title'))),
+    // An aggregator's copy of a job the radar also has from the company's
+    // own board: the feed shows the original only. Set after every sync
+    // (JobsRepository.linkDuplicates); null again if the original goes.
+    duplicateOfId: integer().references((): AnyPgColumn => jobs.id, {
+      onDelete: 'set null',
+    }),
   },
   (t) => [
     // The upsert key of ingestion
@@ -125,6 +151,10 @@ export const jobs = pgTable(
     // Deleting a source cascades to its runs, and each run sets this column
     // to NULL: without an index that is a full scan of jobs per run
     index().on(t.firstSeenRunId),
+    // Finding a copy's original, and an original's copies
+    index().on(t.titleKey),
+    index().on(t.applyUrl),
+    index().on(t.duplicateOfId),
     // The feed: open jobs, newest first, a page at a time. The order and the
     // keyset condition (first_seen_at, id) < (…) both use it; partial, so
     // closed jobs, which the feed hides by default, don't make it bigger.

@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, eq, inArray, isNull, lt, notExists, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/db.module.js';
-import { companies, jobs } from '../db/schema.js';
+import { applications, companies, jobs, sources } from '../db/schema.js';
+import { AGGREGATORS } from '../sources/board-link.js';
 import { alias } from 'drizzle-orm/pg-core';
 import type { NormalizedJob } from './normalize-job.js';
 
@@ -138,6 +139,85 @@ export class JobsRepository {
         .returning({ id: jobs.id });
       counts.closed = closed.length;
       return counts;
+    });
+  }
+
+  // One job, one card: links every aggregator copy to its original and moves
+  // my status and note onto it. Run after every sync, of any source, since
+  // either side can appear first. The original is, in order:
+  // - a job from a company's own board, with the same apply link, or the
+  //   same company (nameKey) and title (titleKey);
+  // - failing that, the oldest other aggregator copy with the same apply
+  //   link (two searches finding one job). Not by title: one company often
+  //   posts the same title twice (another country, another team), and an
+  //   aggregator lists both.
+  // A copy whose original is gone (deleted with its source) is shown again.
+  // Returns how many links changed.
+  async linkDuplicates(): Promise<number> {
+    const aggregators = sql.join(
+      AGGREGATORS.map((p) => sql`${p}`),
+      sql`, `,
+    );
+    return this.db.transaction(async (tx) => {
+      const linked = await tx.execute(sql`
+        with copies as (
+          select a.id, a.apply_url, a.title_key, ac.name_key
+          from ${jobs} a
+          join ${sources} s on s.id = a.source_id
+          join ${companies} ac on ac.id = a.company_id
+          where s.provider in (${aggregators})
+        ),
+        -- Two equality joins, each served by an index, rather than one join
+        -- on "link OR (company AND title)", which no index can serve
+        candidates as (
+          select cp.id as copy_id, o.id as original_id, true as same_link
+          from copies cp
+          join ${jobs} o on o.apply_url = cp.apply_url and o.id <> cp.id
+          union all
+          select cp.id, o.id, false
+          from copies cp
+          join ${jobs} o on o.title_key = cp.title_key and o.id <> cp.id
+          join ${companies} oc on oc.id = o.company_id and oc.name_key = cp.name_key
+        ),
+        best as (
+          select distinct on (c.copy_id) c.copy_id, c.original_id
+          from candidates c
+          join ${jobs} o on o.id = c.original_id
+          join ${sources} os on os.id = o.source_id
+          where os.provider not in (${aggregators})
+            or (c.same_link and o.id < c.copy_id)
+          -- A company's own board first, then an apply-link match, then the oldest
+          order by c.copy_id, (os.provider in (${aggregators})), not c.same_link, c.original_id
+        )
+        update ${jobs} j
+        set duplicate_of_id = best.original_id
+        from copies cp
+        left join best on best.copy_id = cp.id
+        where j.id = cp.id
+          and j.duplicate_of_id is distinct from best.original_id
+      `);
+
+      // The prototype's rule: my status and notes move to the original. Not
+      // if it has its own already: then the copy keeps them and stays in the
+      // feed. One copy per original moves (the latest touched), since an
+      // original can hold one application.
+      await tx.execute(sql`
+        with moving as (
+          select distinct on (j.duplicate_of_id) ap.job_id, j.duplicate_of_id
+          from ${applications} ap
+          join ${jobs} j on j.id = ap.job_id
+          where j.duplicate_of_id is not null
+            and not exists (
+              select 1 from ${applications} o where o.job_id = j.duplicate_of_id
+            )
+          order by j.duplicate_of_id, ap.updated_at desc
+        )
+        update ${applications} ap
+        set job_id = moving.duplicate_of_id
+        from moving
+        where ap.job_id = moving.job_id
+      `);
+      return linked.rowCount ?? 0;
     });
   }
 

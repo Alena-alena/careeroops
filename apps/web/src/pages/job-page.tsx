@@ -88,6 +88,19 @@ export function JobPage() {
   return (
     <Page>
       {back}
+      {j.duplicateOfId && (
+        // A copy is reached only by an old link: the feed shows the original
+        <div role="status" className="flex flex-col gap-0.5 rounded-xl bg-accent px-4 py-[11px]">
+          <b className="font-semibold">The feed shows this job from the company’s own posting</b>
+          <span>
+            This is {aggregatorOf(j) ?? 'an aggregator'}’s copy. Your status and notes live on{' '}
+            <Link to={`/feed/${j.duplicateOfId}`} className="text-primary">
+              the company’s posting
+            </Link>
+            .
+          </span>
+        </div>
+      )}
       {j.closedAt && (
         // The prototype's .banner.warn
         <div role="status" className="flex flex-col gap-0.5 rounded-xl bg-warn-bg px-4 py-[11px]">
@@ -119,6 +132,19 @@ export function JobPage() {
                   </a>
                 </>
               )}
+              {/* One job, one card: the aggregators that list it too, next
+                  to the original's link rather than under the long text */}
+              {j.copies.map((copy) => {
+                const url = safeUrl(copy.applyUrl)
+                return url ? (
+                  <span key={url}>
+                    {' · also on '}
+                    <a href={url} target="_blank" rel="noreferrer" className="whitespace-nowrap text-primary">
+                      {PROVIDER_NAME[copy.provider]} ↗
+                    </a>
+                  </span>
+                ) : null
+              })}
             </span>
           </div>
         </div>
@@ -157,6 +183,7 @@ export function JobPage() {
             {j.source
               ? `via ${PROVIDER_NAME[j.source.provider]} · ${boardLabel(j.source)} · `
               : 'Its source was deleted; kept because you marked it · '}
+
             last seen on the board {formatDate(j.lastSeenAt)}
           </p>
         </section>
