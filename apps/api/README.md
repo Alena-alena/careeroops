@@ -37,6 +37,9 @@ All routes live under `/api`. Configuration comes from the root `.env` and is va
 | `GET /api/jobs/facets` | For the same filters: jobs per company, per status, per posted window and how many are new, each counted without its own filter; plus `matching` (under every filter) and `all` (under none but `closed`) for "N of M jobs" |
 | `GET /api/jobs/:id` | One job with its text, source (null once the source is deleted), my application, `copies` (the aggregator copies hidden behind it: `provider`, `applyUrl`), `duplicateOfId` (set when this job is such a copy) and `appliedVersion`: the posting as it was when I first marked it applied (`savedAt`, `changedAt`, `title`, `locationRaw`, `descriptionText`, `applyUrl`), only when the posting has changed since; 404 if there is none |
 | `PUT /api/jobs/:id/application` | `{ status, note }`, both required, null clears one: saves my status and note and answers `{ application }`. Both null deletes the row (`application: null`) with the saved version, and also the job itself if its source is already deleted (it was kept only for the mark). `appliedAt` is set the first time the status is `applied` and kept after; that first time also saves the posting as it is (`job_snapshots`). 404 if there is no such job |
+| `GET /api/profile` | My profile: `version` (0 before the first save), `updatedAt`, `currency` (`EUR`, `USD`), `workModes`, `countries`, `language`, `facts` (`id`, `kind`, `text`, `skills`), `skills` (`name`, `level`: `strong`, `some`, `learning`, strongest first) and target `roles` (`title`, `level`, `minSalary`, `targetSalary`, `note`) |
+| `PUT /api/profile` | The whole profile as the page edited it, with the `version` it started from: 200 with the saved profile and its new version. 409 `profile_stale` if another save came in between (nothing is written); 400 for a skill listed twice (React and React.js are one) or a fact id the profile doesn't have |
+| `GET /api/skills` | The skill dictionary: `{ name, aliases }` per skill. Skill names are saved in their dictionary spelling |
 
 Request bodies, path params and query strings are validated with Zod: a handler declares `@Body({ schema })`, `@Param('id', { schema })` or `@Query({ schema })`, and the `StandardSchemaValidationPipe` from `setupApp()` answers 400 when the input doesn't match.
 
@@ -62,6 +65,15 @@ The same job can come from a company's own board and from an aggregator. After e
 - My status and note move to the original, unless it has its own; then the copy keeps them and stays in the feed.
 - A copy whose original is deleted with its source shows again. The job page of the original links its copies ("also on Himalayas").
 - **Closing.** A company board closes a job at the first successful sync that doesn't list it. An aggregator's search results shift from day to day, so its job closes only after 3 successful syncs in a row without it (`jobs.missed_syncs`) and at least 2 days after it was last listed (three quick syncs are not three days), or at once when the board marks it expired. A copy with an original shows the original's status.
+
+## Profile
+
+`src/profile/` keeps what assessments will compare jobs with: target roles with salary, where and how I work, skills with a level, and facts about me. There is one profile (row `id = 1`), saved whole:
+
+- **One save, one version.** `PUT /api/profile` writes everything in one transaction, so a failure halfway leaves the saved profile as it was. Each save bumps `profile.version`; an assessment will record the version it used, so it can tell it is out of date.
+- **No silent overwrite.** The page sends the version it started from, and the update only matches that version (optimistic locking). Another tab's save in between makes it 409 `profile_stale` instead of losing that save.
+- **Facts keep their ids.** A fact sent with an `id` is updated in place, one without is new, one left out is deleted. Assessments will cite facts by id (F12), so an edit must not renumber them. Skills and roles have no ids anyone refers to: they are replaced.
+- **One spelling per skill.** `src/profile/skills.ts` maps aliases to one name (Postgres → PostgreSQL, React.js → React), compared without case, spaces, dots or hyphens; a skill not in the dictionary is kept as typed. The dictionary is for typing and duplicates only: a posting's skills will be matched to mine by the assessment model in M5, so it works for any profession ([decision 006](../../docs/decisions/006-skill-matching.md)).
 
 ## Daily radar
 

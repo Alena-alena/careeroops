@@ -8,6 +8,7 @@ import { DbModule } from './db/db.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IngestionModule } from './ingestion/ingestion.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
+import { ProfileModule } from './profile/profile.module.js';
 import { RadarModule } from './radar/radar.module.js';
 import {
   JOB_BOARD_POLICY,
@@ -38,6 +39,7 @@ import { SourcesModule } from './sources/sources.module.js';
     IngestionModule,
     JobsModule,
     RadarModule,
+    ProfileModule,
   ],
 })
 export class AppModule {}
