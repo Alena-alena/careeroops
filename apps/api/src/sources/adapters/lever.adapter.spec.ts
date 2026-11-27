@@ -88,6 +88,20 @@ describe('LeverAdapter', () => {
       });
     });
 
+    it('adds the work mode to the place, and escapes section headings', async () => {
+      fetch.mockResolvedValue(
+        json([
+          posting({
+            workplaceType: 'hybrid',
+            lists: [{ text: 'R&D <tools>', content: '<li>Go</li>' }],
+          }),
+        ]),
+      );
+      const [job] = (await adapter.fetchJobs('x')) ?? [];
+      expect(job.locationRaw).toBe('Atlanta, Georgia (Hybrid)');
+      expect(job.contentHtml).toContain('<h3>R&amp;D &lt;tools&gt;</h3>');
+    });
+
     it('lists every location of a posting', async () => {
       fetch.mockResolvedValue(
         json([

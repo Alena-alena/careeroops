@@ -16,6 +16,8 @@ const job = (overrides: Record<string, unknown> = {}) => ({
   publishedAt: '2021-04-27T20:13:45.158+00:00',
   isListed: true,
   descriptionHtml: '<p>At Linear, we build</p>',
+  workplaceType: 'Remote',
+  isRemote: true,
   ...overrides,
 });
 
@@ -51,7 +53,7 @@ describe('AshbyAdapter', () => {
         title: 'Senior / Staff Fullstack Engineer',
         applyUrl:
           'https://jobs.ashbyhq.com/linear/d3bc1ced-3ce4-4086-a050-555055dbb1ff',
-        locationRaw: 'Europe / North America',
+        locationRaw: 'Europe / North America (Remote)',
         postedAt: new Date('2021-04-27T20:13:45.158+00:00'),
         contentHtml: '<p>At Linear, we build</p>',
       },

@@ -46,3 +46,22 @@ export function toDate(value: string | number | null | undefined): Date | null {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? null : date;
 }
+
+// Lever and Ashby send the work mode apart from the place ("Europe" +
+// Remote). The location text is what later rules read, so the mode joins it
+// unless the text already says so: "Europe (Remote)". On-site adds nothing.
+export function withWorkMode(
+  location: string | null,
+  mode: string | null | undefined,
+): string | null {
+  const label = /^remote$/i.test(mode ?? '')
+    ? 'Remote'
+    : /^hybrid$/i.test(mode ?? '')
+      ? 'Hybrid'
+      : null;
+  if (!label) return location;
+  if (!location) return label;
+  return new RegExp(label, 'i').test(location)
+    ? location
+    : `${location} (${label})`;
+}

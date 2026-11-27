@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
-import { collectJobs, toDate } from './collect-jobs.js';
+import { collectJobs, toDate, withWorkMode } from './collect-jobs.js';
 import { boardIdAsName } from './company-name.js';
 import { getJson, pageTitle } from './http.js';
 import type { AdapterJob, BoardInfo, SourceAdapter } from './source-adapter.js';
@@ -26,6 +26,9 @@ const ashbyJob = z.object({
   // Unlisted jobs are reachable by link only: not part of the board
   isListed: z.boolean().nullish(),
   descriptionHtml: z.string().nullish(),
+  // Remote, Hybrid or OnSite; the location field holds only the place
+  workplaceType: z.string().nullish(),
+  isRemote: z.boolean().nullish(),
 });
 
 @Injectable()
@@ -76,7 +79,10 @@ function toAdapterJob(job: z.infer<typeof ashbyJob>): AdapterJob | null {
     externalId: job.id,
     title: job.title,
     applyUrl: job.jobUrl,
-    locationRaw: locations.join(' / ') || null,
+    locationRaw: withWorkMode(
+      locations.join(' / ') || null,
+      job.workplaceType ?? (job.isRemote ? 'Remote' : null),
+    ),
     postedAt: toDate(job.publishedAt),
     contentHtml: job.descriptionHtml ?? '',
   };

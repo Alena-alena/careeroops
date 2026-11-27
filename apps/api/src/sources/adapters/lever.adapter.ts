@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
-import { collectJobs, toDate } from './collect-jobs.js';
+import { escapeUTF8 } from 'entities';
+import { collectJobs, toDate, withWorkMode } from './collect-jobs.js';
 import { boardIdAsName } from './company-name.js';
 import { getJson, pageTitle } from './http.js';
 import type { AdapterJob, BoardInfo, SourceAdapter } from './source-adapter.js';
@@ -32,6 +33,8 @@ const leverJob = z.object({
   // The posting's sections: a heading and its <li> items
   lists: z.array(z.object({ text: z.string(), content: z.string() })).nullish(),
   additional: z.string().nullish(),
+  // remote, hybrid, onsite or unspecified; categories hold only the place
+  workplaceType: z.string().nullish(),
 });
 
 @Injectable()
@@ -74,14 +77,15 @@ function toAdapterJob(job: z.infer<typeof leverJob>): AdapterJob {
     title: job.text,
     // The posting page, like Greenhouse's absolute_url; /apply is one click on
     applyUrl: job.hostedUrl,
-    locationRaw: locations.join(' / ') || null,
+    locationRaw: withWorkMode(locations.join(' / ') || null, job.workplaceType),
     postedAt: toDate(job.createdAt),
     // Lever splits a posting into an intro, sections and a closing part:
     // put them back together in reading order
     contentHtml: [
       job.description ?? '',
       ...(job.lists ?? []).map(
-        (list) => `<h3>${list.text}</h3><ul>${list.content}</ul>`,
+        // The heading is plain text: escaped, so "R&D" or "<must>" stay text
+        (list) => `<h3>${escapeUTF8(list.text)}</h3><ul>${list.content}</ul>`,
       ),
       job.additional ?? '',
     ].join('\n'),
