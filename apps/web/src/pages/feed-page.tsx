@@ -10,7 +10,9 @@ import { useFeedFilters } from '@/hooks/use-feed-filters'
 import { useSyncAll } from '@/hooks/use-sync-all'
 import { BLANK, toApiParams } from '@/lib/feed-filters'
 import { fetchFacets, fetchFeed, jobsKey } from '@/lib/jobs'
+import { daysAgo, formatDate } from '@/lib/format'
 import { fetchSources, sourcesKey } from '@/lib/sources'
+import { cn } from '@/lib/utils'
 
 export function FeedPage() {
   const [filters, setFilters] = useFeedFilters()
@@ -39,13 +41,28 @@ export function FeedPage() {
   const jobs = feed.data?.pages.flatMap((p) => p.items) ?? []
   // No source at all: nothing can ever show up, so the page says how to start
   const noSources = sources.data?.length === 0
+  // The prototype's "Radar ran today 07:00 · newest first": the newest
+  // successful sync of any source
+  const lastSync = sources.data
+    ?.map((s) => s.lastRun)
+    .filter((run) => run?.status === 'succeeded')
+    .map((run) => run!.startedAt)
+    .sort()
+    .at(-1)
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
+    // The prototype's .main gap (18px) and .head: title and button aligned at the bottom
+    <div className="flex flex-col gap-[18px]">
+      <div className="flex flex-wrap items-end justify-between gap-3.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <PageTitle title="Feed" />
-          <p className="text-muted-foreground">{noSources ? 'The radar has nothing to check yet.' : 'Newest first'}</p>
+          <p className="text-muted-foreground">
+            {noSources
+              ? 'The radar has nothing to check yet.'
+              : lastSync
+                ? `Radar ran ${syncedAt(lastSync)} · newest first`
+                : 'Newest first'}
+          </p>
         </div>
         <Button
           disabled={watched.length === 0 || syncAll.isPending}
@@ -62,15 +79,18 @@ export function FeedPage() {
             The radar hasn’t found anything because no sources are on it. Add a few company job boards, and the first
             jobs appear after a sync.
           </p>
-          <Button asChild>
-            <Link to="/sources">Add sources</Link>
-          </Button>
+          <Link
+            to="/sources"
+            className="rounded-[9px] bg-primary px-3.5 py-[7px] text-[13.5px] text-primary-foreground no-underline"
+          >
+            Add sources
+          </Link>
         </State>
       ) : (
         <>
           <FilterBar filters={filters} onChange={setFilters} facets={facets.data} />
           {feed.isPending ? (
-            <div className="space-y-3" aria-label="Loading jobs">
+            <div className="flex flex-col gap-3.5" aria-label="Loading jobs">
               {[0, 1, 2].map((i) => (
                 <Skeleton key={i} className="h-36 rounded-xl" />
               ))}
@@ -97,7 +117,8 @@ export function FeedPage() {
             </State>
           ) : (
             // Dimmed while new filters load, so stale cards aren't mistaken for the answer
-            <div className={feed.isPlaceholderData ? 'space-y-3 opacity-60' : 'space-y-3'}>
+            // The prototype's .stack: 14px between cards
+            <div className={cn('flex flex-col gap-3.5', feed.isPlaceholderData && 'opacity-60')}>
               {jobs.map((job) => (
                 <JobCard key={job.id} job={job} />
               ))}
@@ -122,11 +143,23 @@ export function FeedPage() {
   )
 }
 
+// The prototype's .card.state: a roomy centred message, the title in the heading font
 function State({ title, tone, children }: { title: string; tone?: 'bad'; children: React.ReactNode }) {
   return (
-    <div role={tone === 'bad' ? 'alert' : undefined} className="space-y-2 rounded-xl border bg-card p-6 text-center">
-      <b className={tone === 'bad' ? 'text-bad' : undefined}>{title}</b>
-      <div className="flex flex-col items-center gap-3 text-muted-foreground">{children}</div>
+    <div
+      role={tone === 'bad' ? 'alert' : undefined}
+      className="flex flex-col items-center gap-2 rounded-xl border bg-card px-5 py-11 text-center text-muted-foreground [&_p]:max-w-[52ch]"
+    >
+      <b className={cn('font-heading text-base', tone === 'bad' ? 'text-bad' : 'text-foreground')}>{title}</b>
+      {children}
     </div>
   )
+}
+
+const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
+
+// "today 07:00", "yesterday 07:00", "24 Nov 07:00"
+function syncedAt(iso: string): string {
+  const day = daysAgo(iso)
+  return `${day === 'today' || day === 'yesterday' ? day : formatDate(iso)} ${time.format(new Date(iso))}`
 }

@@ -1,9 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Check, ChevronDown } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
+import { ChevronDown } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { Switch } from '@/components/ui/switch'
 import { activeCount, BLANK, type FeedFilters } from '@/lib/feed-filters'
 import { POSTED, STATUSES, type Facets } from '@/lib/jobs'
 import { cn } from '@/lib/utils'
@@ -15,9 +12,9 @@ type Props = {
   facets: Facets | undefined
 }
 
-// The prototype's sticky filter panel: search, quick filters, a row of
-// filter buttons with popovers, and "N of M jobs". Quick filters set the same
-// state the popovers do, so the two always agree.
+// The prototype's sticky filter panel (.fsticky): search and quick filters,
+// then a row of filter pills with popovers and "N of M jobs". Quick filters
+// set the same state the popovers do, so the two always agree.
 export function FilterBar({ filters, onChange, facets }: Props) {
   const set = (patch: Partial<FeedFilters>) => onChange({ ...filters, ...patch })
   // A status with no jobs has no row in the facet: that is 0, not unknown
@@ -26,19 +23,27 @@ export function FilterBar({ filters, onChange, facets }: Props) {
   const n = activeCount(filters)
 
   return (
-    <div className="sticky top-0 z-10 -mx-6 space-y-3 border-b bg-background/95 px-6 py-3 backdrop-blur">
-      <div className="flex flex-wrap items-center gap-2">
+    <div className="sticky top-0 z-10 -mx-6 flex flex-col gap-2.5 border-b bg-background px-6 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
         <SearchBox value={filters.q} onChange={(q) => set({ q })} />
-        <Quick on={filters.fresh} count={facets?.new} onClick={() => set({ fresh: !filters.fresh })}>
-          New in the last sync
-        </Quick>
-        <Quick
-          on={filters.status === 'applied'}
-          count={statusCount('applied')}
-          onClick={() => set({ status: filters.status === 'applied' ? null : 'applied' })}
-        >
-          Applied
-        </Quick>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick filters">
+          <Quick
+            on={filters.fresh}
+            count={facets?.new}
+            tip="Jobs the last sync of their source found"
+            onClick={() => set({ fresh: !filters.fresh })}
+          >
+            New in the last sync
+          </Quick>
+          <Quick
+            on={filters.status === 'applied'}
+            count={statusCount('applied')}
+            tip="Jobs you marked as Applied"
+            onClick={() => set({ status: filters.status === 'applied' ? null : 'applied' })}
+          >
+            Applied
+          </Quick>
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Filters">
@@ -47,17 +52,19 @@ export function FilterBar({ filters, onChange, facets }: Props) {
           value={POSTED.find(([v]) => v === filters.posted)?.[1]}
           onClear={() => set({ posted: null })}
         >
-          {[[null, 'Any time'] as const, ...POSTED].map(([value, label]) => (
-            <Option
-              key={label}
-              radio
-              on={filters.posted === value}
-              count={value ? facets?.posted[value] : undefined}
-              onClick={() => set({ posted: value })}
-            >
-              {label}
-            </Option>
-          ))}
+          <Options label="Posted">
+            {[[null, 'Any time'] as const, ...POSTED].map(([value, label]) => (
+              <Option
+                key={label}
+                radio
+                on={filters.posted === value}
+                count={value ? facets?.posted[value] : undefined}
+                onClick={() => set({ posted: value })}
+              >
+                {label}
+              </Option>
+            ))}
+          </Options>
         </FilterPill>
 
         <FilterPill
@@ -70,22 +77,25 @@ export function FilterBar({ filters, onChange, facets }: Props) {
           }
           onClear={() => set({ status: null, hideSkipped: true })}
         >
-          {[[null, 'Any status'] as const, ...STATUSES, ['none', 'Not marked'] as const].map(([value, label]) => (
-            <Option
-              key={label}
-              radio
-              on={filters.status === value}
-              count={value ? statusCount(value) : undefined}
-              onClick={() => set({ status: value })}
-            >
-              {label}
-            </Option>
-          ))}
-          <label className="flex items-center justify-between gap-3 px-2 pt-2 text-sm">
-            Hide “Not interested” jobs
-            <Switch checked={filters.hideSkipped} onCheckedChange={(hideSkipped) => set({ hideSkipped })} />
-          </label>
-          <p className="px-2 text-xs text-faint">
+          <Options label="My status">
+            {[[null, 'Any status'] as const, ...STATUSES, ['none', 'Not marked'] as const].map(([value, label]) => (
+              <Option
+                key={label}
+                radio
+                on={filters.status === value}
+                count={value ? statusCount(value) : undefined}
+                onClick={() => set({ status: value })}
+              >
+                {label}
+              </Option>
+            ))}
+          </Options>
+          <Toggle
+            label="Hide “Not interested” jobs"
+            on={filters.hideSkipped}
+            onChange={(hideSkipped) => set({ hideSkipped })}
+          />
+          <p className="text-[12.5px] text-faint">
             On by default, so jobs you rejected don’t come back. Picking “Not interested” above shows them anyway.
           </p>
         </FilterPill>
@@ -110,25 +120,24 @@ export function FilterBar({ filters, onChange, facets }: Props) {
           separator=" · "
           onClear={() => set({ closed: false })}
         >
-          <label className="flex items-center justify-between gap-3 px-2 py-1 text-sm">
-            Show closed jobs
-            <Switch checked={filters.closed} onCheckedChange={(closed) => set({ closed })} />
-          </label>
-          <p className="px-2 text-xs text-faint">Jobs that left their board. Your status and notes on them are kept.</p>
+          <span className="text-xs text-faint">Closed jobs</span>
+          <Toggle label="Show closed jobs" on={filters.closed} onChange={(closed) => set({ closed })} />
+          <p className="text-[12.5px] text-faint">
+            Jobs that left their board. Your status and notes on them are kept.
+          </p>
         </FilterPill>
 
-        <span className="ml-auto text-sm text-muted-foreground" aria-live="polite">
+        {/* The prototype's .fcount */}
+        <span className="ml-auto text-[13px] whitespace-nowrap text-muted-foreground" aria-live="polite">
           {facets && (
-            <>
-              <b className="text-foreground">{facets.matching}</b> of {facets.all} jobs
-            </>
+            <span className="tabular-nums">
+              {facets.matching} of {facets.all} jobs
+            </span>
           )}
           {n > 0 && (
             <>
               {' · '}
-              <Button variant="link" size="xs" className="h-auto p-0" onClick={() => onChange(BLANK)}>
-                Reset all
-              </Button>
+              <LinkButton onClick={() => onChange(BLANK)}>Reset all</LinkButton>
             </>
           )}
         </span>
@@ -166,43 +175,56 @@ function SearchBox({ value, onChange }: { value: string; onChange: (q: string) =
     return () => clearTimeout(timer)
   }, [text])
   return (
-    <Input
+    // The prototype's .search: flex 1 1 220px, at most 320px
+    <input
       type="search"
       value={text}
       onChange={(e) => setText(e.target.value)}
       placeholder="Search title or company"
       aria-label="Search jobs"
-      className="w-64"
+      className="max-w-80 min-w-0 flex-[1_1_220px] rounded-[9px] border bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-faint focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
     />
   )
 }
 
+// The prototype's .qf: dashed while off, filled with the accent while on
 function Quick({
   on,
   count,
+  tip,
   onClick,
   children,
 }: {
   on: boolean
   count: number | undefined
+  tip: string
   onClick: () => void
   children: ReactNode
 }) {
   return (
-    <Button
-      size="sm"
-      variant={on ? 'secondary' : 'outline'}
+    <button
+      type="button"
       aria-pressed={on}
+      title={tip}
       onClick={onClick}
-      className="rounded-full"
+      className={cn(
+        'rounded-lg border px-2.5 py-[5px] text-[13px] whitespace-nowrap',
+        on
+          ? 'border-primary bg-primary font-semibold text-primary-foreground'
+          : 'border-dashed border-faint bg-transparent text-muted-foreground hover:border-solid hover:text-foreground',
+      )}
     >
-      {on && <Check aria-hidden />}
+      {on && '✓ '}
       {children}
-      {count !== undefined && <span className="text-faint tabular-nums">{count}</span>}
-    </Button>
+      {count !== undefined && (
+        <span className={cn('ml-1 tabular-nums', on ? 'opacity-80' : 'text-faint')}>{count}</span>
+      )}
+    </button>
   )
 }
 
+// The prototype's .fpill and its .pop: a rounded pill showing what is picked,
+// accent-tinted while a value is set; the popover ends with Clear and Done
 function FilterPill({
   label,
   value,
@@ -211,44 +233,75 @@ function FilterPill({
   children,
 }: {
   label: string
-  // What is picked, shown on the button; undefined when the filter is off
+  // What is picked, shown on the pill; undefined when the filter is off
   value: string | undefined
   separator?: string
   onClear: () => void
   children: ReactNode
 }) {
+  const [open, setOpen] = useState(false)
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <Button size="sm" variant={value ? 'secondary' : 'outline'} className="rounded-full">
-          {/* One element: the button puts a gap between its children, and
-              "Company : Netlify" would get a space before the colon */}
-          <span className="max-w-56 truncate">
+        <button
+          type="button"
+          className={cn(
+            'group inline-flex max-w-[280px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13.5px] whitespace-nowrap',
+            value
+              ? 'border-primary bg-accent text-primary'
+              : 'border-border bg-card text-foreground hover:border-faint',
+          )}
+        >
+          <span className="truncate">
             {label}
             {value && (
-              <span className="font-normal">
+              <span className={cn('font-medium', value ? 'text-primary' : 'text-muted-foreground')}>
                 {separator}
                 {value}
               </span>
             )}
           </span>
-          <ChevronDown aria-hidden className="opacity-60" />
-        </Button>
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              'size-3 shrink-0 transition-transform group-aria-expanded:rotate-180',
+              value ? 'text-primary' : 'text-faint',
+            )}
+          />
+        </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-72 space-y-1 p-2" aria-label={`${label} filter`}>
+      <PopoverContent
+        align="start"
+        aria-label={`${label} filter`}
+        className="flex max-h-[min(440px,62vh)] w-[300px] flex-col gap-[9px] overflow-auto rounded-xl p-3 shadow-[0_12px_32px_rgba(0,0,0,.14)]"
+      >
         {children}
-        {value && (
-          <div className="flex justify-end border-t pt-2">
-            <Button size="xs" variant="link" onClick={onClear}>
-              Clear
-            </Button>
-          </div>
-        )}
+        <div className="mt-0.5 flex items-center justify-between border-t pt-[9px]">
+          {value ? <LinkButton onClick={onClear}>Clear</LinkButton> : <span />}
+          <button
+            type="button"
+            onClick={() => setOpen(false)}
+            className="rounded-[9px] border border-primary bg-primary px-2.5 py-[5px] text-[12.5px] text-primary-foreground"
+          >
+            Done
+          </button>
+        </div>
       </PopoverContent>
     </Popover>
   )
 }
 
+function Options({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-px" role="group" aria-label={label}>
+      {children}
+    </div>
+  )
+}
+
+// The prototype's .opt: a box (or a radio ring), the label, the count on the
+// right. An option with nothing to show under the other filters is disabled,
+// unless it is the one picked, so it can still be turned off.
 function Option({
   on,
   radio,
@@ -268,25 +321,56 @@ function Option({
       role={radio ? 'radio' : 'checkbox'}
       aria-checked={on}
       onClick={onClick}
-      // Nothing to show under the other filters: dimmed, still clickable to
-      // turn an already picked option off
-      className={cn(
-        'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted',
-        count === 0 && !on && 'text-faint',
-      )}
+      disabled={count === 0 && !on}
+      className="grid w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-[9px] rounded-[7px] px-1.5 py-[5px] text-left text-[13.5px] text-foreground enabled:hover:bg-muted disabled:opacity-45"
     >
       <span
         aria-hidden
         className={cn(
-          'flex size-4 shrink-0 items-center justify-center border',
-          radio ? 'rounded-full' : 'rounded',
-          on && 'border-primary bg-primary text-primary-foreground',
+          'grid size-4 place-items-center border-[1.5px] text-[11px] leading-none',
+          radio ? 'rounded-full' : 'rounded-[4px]',
+          !on && 'border-faint',
+          on && !radio && 'border-primary bg-primary text-primary-foreground',
+          on && radio && 'border-[5px] border-primary bg-card',
         )}
       >
-        {on && <Check className="size-3" />}
+        {on && !radio && '✓'}
       </span>
-      <span className="flex-1 truncate">{children}</span>
-      {count !== undefined && <small className="text-faint tabular-nums">{count}</small>}
+      <span className="truncate">{children}</span>
+      <small className="text-faint tabular-nums">{count}</small>
+    </button>
+  )
+}
+
+// The prototype's .sw: label on the left, a small switch on the right
+function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-2.5 text-[13.5px] text-foreground">
+      {label}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        onClick={() => onChange(!on)}
+        className={cn('relative h-[19px] w-8 shrink-0 rounded-full transition-colors', on ? 'bg-primary' : 'bg-border')}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            'absolute top-0.5 left-0.5 size-[15px] rounded-full bg-card shadow-[0_1px_2px_rgba(0,0,0,.25)] transition-transform',
+            on && 'translate-x-[13px]',
+          )}
+        />
+      </button>
+    </label>
+  )
+}
+
+// The prototype's .linkbtn
+function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="text-[12.5px] font-medium text-primary hover:underline">
+      {children}
     </button>
   )
 }
@@ -312,17 +396,17 @@ function CompanyOptions({
     onChange(filters.company.includes(id) ? filters.company.filter((x) => x !== id) : [...filters.company, id])
   return (
     <>
-      <Input
+      <input
         type="search"
         value={q}
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search companies"
         aria-label="Search companies"
-        className="mb-1"
+        className="w-full rounded-[9px] border bg-card px-3 py-2 text-sm outline-none placeholder:text-faint focus-visible:border-ring"
       />
-      <div className="max-h-64 overflow-y-auto" role="group" aria-label="Companies">
+      <Options label="Companies">
         {rows.length === 0 ? (
-          <p className="px-2 py-1.5 text-sm text-faint">
+          <p className="px-1.5 py-1.5 text-[12.5px] text-faint">
             {facets ? `No company matches “${q}”.` : 'Loading companies…'}
           </p>
         ) : (
@@ -332,7 +416,7 @@ function CompanyOptions({
             </Option>
           ))
         )}
-      </div>
+      </Options>
     </>
   )
 }
