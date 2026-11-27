@@ -44,6 +44,8 @@ export type BatchItem = { link: string } & (
   | ({ status: 'duplicate'; provider: Provider; boardId: string; sourceId: number } & FoundBy)
   | { status: 'not_found'; provider: Provider; boardId: string }
   | { status: 'unavailable'; provider: Provider; boardId: string }
+  // A known aggregator with no adapter yet: the check put it on my wishlist
+  | { status: 'aggregator'; name: string }
   | { status: 'unsupported'; provider: Provider | null; boardId: string | null }
   | { status: 'repeat'; sameAs: number }
 )
@@ -113,3 +115,18 @@ export const startImport = (links: string[]) =>
   api<ImportBatch>('/sources/import-batches', { method: 'POST', body: { links } })
 export const fetchImport = () => api<ImportLatest>('/sources/import-batches/latest')
 export const closeImport = (id: number) => api<void>(`/sources/import-batches/${id}`, { method: 'DELETE' })
+
+// The aggregator catalog (apps/api/src/sources/aggregators.controller.ts)
+export type AggregatorCatalog = {
+  supported: string[]
+  known: { name: string; host: string; note: string; wished: boolean }[]
+  requests: { name: string; why: string | null; createdAt: string }[]
+}
+
+export const catalogKey = ['aggregators'] as const
+
+export const fetchCatalog = () => api<AggregatorCatalog>('/aggregators')
+export const wishAggregator = (name: string) =>
+  api<void>('/aggregators/wishes', { method: 'POST', body: { name } })
+export const requestAggregator = (name: string, why: string) =>
+  api<void>('/aggregators/requests', { method: 'POST', body: why ? { name, why } : { name } })

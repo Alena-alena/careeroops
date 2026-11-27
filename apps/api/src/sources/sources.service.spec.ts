@@ -5,6 +5,7 @@ import {
   type SourceAdapter,
 } from './adapters/source-adapter.js';
 import type { SourcesRepository } from './sources.repository.js';
+import type { AggregatorWishesRepository } from './aggregator-wishes.repository.js';
 import type { BoardFinder } from './board-finder.js';
 import { SourcesService } from './sources.service.js';
 
@@ -18,6 +19,7 @@ describe('SourcesService.check', () => {
     ]),
     // Names and sites find no board here: no requests leave the test
     { find: vi.fn().mockResolvedValue(null) } as unknown as BoardFinder,
+    { add: vi.fn() } as unknown as AggregatorWishesRepository,
   );
   const link = 'https://job-boards.greenhouse.io/netlify';
   const board = { provider: 'greenhouse', boardId: 'netlify' } as const;
@@ -166,6 +168,7 @@ describe('SourcesService.check by a company name', () => {
     } as unknown as SourcesRepository,
     new AdapterRegistry([{ provider: 'ashby', getBoard, fetchJobs: vi.fn() }]),
     { find } as unknown as BoardFinder,
+    { add: vi.fn() } as unknown as AggregatorWishesRepository,
   );
 
   it('checks the board found for the name and says how it was found', async () => {
@@ -195,5 +198,24 @@ describe('SourcesService.check by a company name', () => {
       provider: null,
       boardId: null,
     });
+  });
+});
+
+describe('SourcesService.check of a known aggregator', () => {
+  const add = vi.fn();
+  const find = vi.fn();
+  const service = new SourcesService(
+    { findIdByBoard: vi.fn() } as unknown as SourcesRepository,
+    new AdapterRegistry([]),
+    { find } as unknown as BoardFinder,
+    { add } as unknown as AggregatorWishesRepository,
+  );
+
+  it('puts it on the wishlist and looks for no board', async () => {
+    await expect(
+      service.check('https://remoteok.com/remote-dev-jobs'),
+    ).resolves.toEqual({ status: 'aggregator', name: 'Remote OK' });
+    expect(add).toHaveBeenCalledWith('known', 'Remote OK');
+    expect(find).not.toHaveBeenCalled();
   });
 });

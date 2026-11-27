@@ -220,6 +220,27 @@ describe('API (e2e)', () => {
       .expect({ run: null, nextAt: null });
   });
 
+  it('POST /api/aggregators/wishes and /requests answer 400 for a missing name', async () => {
+    for (const path of [
+      '/api/aggregators/wishes',
+      '/api/aggregators/requests',
+    ]) {
+      const { body } = await request(app.getHttpServer())
+        .post(path)
+        .send({ name: '  ' })
+        .expect(400);
+      expect(body).toMatchObject({ code: 'validation_failed' });
+    }
+  });
+
+  it('POST /api/aggregators/wishes answers 400 for an aggregator the catalog lacks', async () => {
+    const { body } = await request(app.getHttpServer())
+      .post('/api/aggregators/wishes')
+      .send({ name: 'Nowhere Jobs' })
+      .expect(400);
+    expect(body.message).toMatch(/not a known aggregator/);
+  });
+
   it('GET / is not served without the api prefix', () => {
     return request(app.getHttpServer()).get('/').expect(404);
   });
