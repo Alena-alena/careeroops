@@ -7,7 +7,9 @@ import {
   OnApplicationBootstrap,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { ResilienceService, type ResiliencePolicy } from '@nestjs/resilience';
 import { AdapterRegistry } from '../sources/adapters/adapter-registry.js';
+import { JOB_BOARD_POLICY } from '../sources/adapters/job-board-policy.js';
 import { BoardUnavailableError } from '../sources/adapters/source-adapter.js';
 import { SourcesRepository } from '../sources/sources.repository.js';
 import { JobsRepository } from './jobs.repository.js';
@@ -21,13 +23,18 @@ import {
 @Injectable()
 export class SyncService implements OnApplicationBootstrap {
   private readonly logger = new Logger(SyncService.name);
+  // Retries a board that failed for a reason a later try can fix
+  private readonly boardPolicy: ResiliencePolicy;
 
   constructor(
     private readonly sources: SourcesRepository,
     private readonly adapters: AdapterRegistry,
     private readonly jobs: JobsRepository,
     private readonly runs: RunsRepository,
-  ) {}
+    resilience: ResilienceService,
+  ) {
+    this.boardPolicy = resilience.preset(JOB_BOARD_POLICY);
+  }
 
   // A run still marked running at startup belongs to a process that died
   async onApplicationBootstrap(): Promise<void> {
@@ -61,7 +68,11 @@ export class SyncService implements OnApplicationBootstrap {
     }
 
     try {
-      const list = await adapter.fetchJobs(source.boardId);
+      // Reading a board is safe to repeat; the run stays open meanwhile
+      const list = await this.boardPolicy.execute(
+        () => adapter.fetchJobs(source.boardId),
+        { source: 'SyncService.syncSource' },
+      );
       // No board: closing every job because of it would be wrong, so the run
       // fails and the jobs stay as they are
       if (!list) {

@@ -12,6 +12,23 @@ describe('validateEnv', () => {
     });
   });
 
+  it('runs the radar at 07:00 in Warsaw unless told otherwise', () => {
+    expect(validateEnv(valid)).toMatchObject({
+      INGEST_CRON: '0 7 * * *',
+      INGEST_TZ: 'Europe/Warsaw',
+    });
+    expect(validateEnv({ ...valid, INGEST_CRON: 'off' }).INGEST_CRON).toBe(
+      'off',
+    );
+  });
+
+  it.each([
+    ['a cron that is not one', { INGEST_CRON: 'every morning' }, /INGEST_CRON/],
+    ['an unknown time zone', { INGEST_TZ: 'Mars/Olympus' }, /INGEST_TZ/],
+  ])('rejects %s', (_, extra, message) => {
+    expect(() => validateEnv({ ...valid, ...extra })).toThrow(message);
+  });
+
   it('turns PORT from a string into a number', () => {
     expect(validateEnv({ ...valid, PORT: '4000' }).PORT).toBe(4000);
   });

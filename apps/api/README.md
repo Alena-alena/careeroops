@@ -25,12 +25,24 @@ All routes live under `/api`. Configuration comes from the root `.env` and is va
 | `PATCH /api/sources/:id` | `{ "paused": true \| false }`: pauses or resumes a source; 404 if there is none |
 | `POST /api/sources/:id/sync` | Reads the board and makes the source's jobs match it; 200 with the run (`new`, `updated`, `unchanged`, `closed` counts). 409 if the source is paused or already syncing, 422 if the board is gone, 502 if it did not answer: the run is recorded as failed and no job is closed |
 | `DELETE /api/sources/:id` | 200 with `{ deletedJobs, keptJobs }`: its runs and the jobs I never touched are deleted; jobs with an application row (a status or a note) stay, closed and with no source. 404 if there is none |
+| `POST /api/radar/runs` | "Sync all now": 202 with the new run (`status: running`), which syncs every watched source in the background. 409 `radar_busy` while another run is going |
+| `GET /api/radar/latest` | `{ run }`: the newest radar run, finished or not (`trigger`, `status`, `sourcesTotal`, `sourcesFailed`, `newCount`, `closedCount`); `run: null` before the first one |
 | `GET /api/jobs` | The feed, newest first: `{ items, nextCursor }`. Filters: `q` (title or company), `companyId` (repeat it for several), `status` (an application status or `none`), `notInterested` (`show` by default, `hide`; picking `status=not_interested` shows them anyway), `posted` (`1d`, `7d`, `30d`), `new=true` (brought in by the last successful sync of its source), `closed` (`hide` by default, `include`, `only`). Pages: `limit` (1-50, default 20) and `cursor` (the `nextCursor` of the previous page) |
 | `GET /api/jobs/facets` | For the same filters: jobs per company, per status, per posted window and how many are new, each counted without its own filter; plus `matching` (under every filter) and `all` (under none but `closed`) for "N of M jobs" |
 | `GET /api/jobs/:id` | One job with its text, source (null once the source is deleted) and my application; 404 if there is none |
 | `PUT /api/jobs/:id/application` | `{ status, note }`, both required, null clears one: saves my status and note and answers `{ application }`. Both null deletes the row (`application: null`), and also the job itself if its source is already deleted (it was kept only for the mark). `appliedAt` is set the first time the status is `applied` and kept after. 404 if there is no such job |
 
 Request bodies, path params and query strings are validated with Zod: a handler declares `@Body({ schema })`, `@Param('id', { schema })` or `@Query({ schema })`, and the `StandardSchemaValidationPipe` from `setupApp()` answers 400 when the input doesn't match.
+
+## Daily radar
+
+`src/radar/` syncs every watched (not paused) source once a day. Why it is built this way: [decision 003](../../docs/decisions/003-daily-radar.md).
+
+- **Schedule.** `INGEST_CRON` (default `0 7 * * *`) in `INGEST_TZ` (default `Europe/Warsaw`); `off` turns it off (the e2e tests do). Both are checked at startup.
+- **Catch-up.** At startup, if the last run that got through (`succeeded` or `partial`) started before the last scheduled time, the radar runs at once with `trigger: catch_up`. A run left `running` by a stopped process is marked `failed` first.
+- **One run at a time.** A run holds the `radar:run` lock (table `locks`, through `@nestjs/locks`), so a second start answers 409, even from another API process.
+- **Failures.** Each source is synced on its own: one failing board makes the run `partial`, not `failed`; `failed` means every source failed. A board call is retried up to 3 times with jittered backoff (`@nestjs/resilience`, preset `jobBoard`), but only for timeouts, network errors, 429 and 5xx.
+- Every run is a row in `radar_runs`.
 
 ## Errors
 

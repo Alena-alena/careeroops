@@ -18,7 +18,16 @@ export type AdapterJob = {
 
 // The board did not give a usable answer: timeout, network error, 5xx or an
 // unexpected body. Different from "no such board", which is a normal answer.
-export class BoardUnavailableError extends Error {}
+// `retryable`: a later try may well work (a timeout, 429, a 5xx); an answer
+// of the wrong shape or a 403 will come back the same, so it is not retried.
+export class BoardUnavailableError extends Error {
+  constructor(
+    message: string,
+    readonly retryable = false,
+  ) {
+    super(message);
+  }
+}
 
 // Everything the rest of the app knows about a job board. Ingestion, the
 // check and the feed work with these types only: Greenhouse, Lever and Ashby

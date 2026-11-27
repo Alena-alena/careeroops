@@ -5,6 +5,11 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import {
+  RetryPolicy,
+  type ResilienceService,
+  type RetryOptions,
+} from '@nestjs/resilience';
 import { asc, eq } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import { connectTestDb, resetTestDb } from '../../test/test-db.js';
@@ -17,6 +22,7 @@ import {
   sources,
 } from '../db/schema.js';
 import { AdapterRegistry } from '../sources/adapters/adapter-registry.js';
+import { jobBoardPreset } from '../sources/adapters/job-board-policy.js';
 import {
   BoardUnavailableError,
   type AdapterJob,
@@ -51,11 +57,17 @@ describe('SyncService.syncSource (database)', () => {
     const adapters = new AdapterRegistry([
       { provider: 'greenhouse', getBoard: vi.fn(), fetchJobs },
     ]);
+    // The real retry policy of job boards, without the waits between tries
+    const policy = new RetryPolicy({
+      ...(jobBoardPreset.retry as RetryOptions),
+      backoff: { delay: 0 },
+    });
     service = new SyncService(
       sourcesRepo,
       adapters,
       new JobsRepository(db),
       new RunsRepository(db),
+      { preset: () => policy } as unknown as ResilienceService,
     );
   });
   afterAll(() => pool.end());
@@ -137,6 +149,38 @@ describe('SyncService.syncSource (database)', () => {
       runId: failed.id,
     });
     expect((await jobRows())[0].closedAt).toBeNull();
+  });
+
+  it('tries a board again after a failure a later try can fix, in the same run', async () => {
+    fetchJobs
+      .mockRejectedValueOnce(new BoardUnavailableError('answered 503', true))
+      .mockResolvedValueOnce([boardJob('1')]);
+
+    await expect(service.syncSource(sourceId)).resolves.toMatchObject({
+      status: 'succeeded',
+      newCount: 1,
+    });
+    expect(fetchJobs).toHaveBeenCalledTimes(2);
+    expect(await runs()).toHaveLength(1);
+  });
+
+  it('gives up after three tries, and never retries a failure that would repeat', async () => {
+    fetchJobs.mockRejectedValue(
+      new BoardUnavailableError('answered 503', true),
+    );
+    await expect(service.syncSource(sourceId)).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
+    expect(fetchJobs).toHaveBeenCalledTimes(3);
+
+    fetchJobs.mockReset();
+    fetchJobs.mockRejectedValue(
+      new BoardUnavailableError('wrong shape', false),
+    );
+    await expect(service.syncSource(sourceId)).rejects.toBeInstanceOf(
+      BadGatewayException,
+    );
+    expect(fetchJobs).toHaveBeenCalledTimes(1);
   });
 
   it('answers 422 and closes nothing when the board is gone', async () => {

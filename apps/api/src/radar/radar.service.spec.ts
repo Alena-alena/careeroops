@@ -1,0 +1,154 @@
+import { BadGatewayException, ConflictException, Logger } from '@nestjs/common';
+import type { ConfigService } from '@nestjs/config';
+import type { Lock, Locks } from '@nestjs/locks';
+import type { SchedulerRegistry } from '@nestjs/schedule';
+import type { Env } from '../config/env.js';
+import type { SyncService } from '../ingestion/sync.service.js';
+import type {
+  SourcesRepository,
+  SourceView,
+} from '../sources/sources.repository.js';
+import type { RadarRepository, RadarRunView } from './radar.repository.js';
+import { RadarService } from './radar.service.js';
+
+const source = (id: number, paused = false) => ({ id, paused }) as SourceView;
+const run = { id: 7, trigger: 'manual', status: 'running' } as RadarRunView;
+
+describe('RadarService', () => {
+  const lock = { signal: new AbortController().signal, release: vi.fn() };
+  const acquire = vi.fn<Locks['acquire']>();
+  const list = vi.fn<SourcesRepository['list']>();
+  const syncSource = vi.fn<SyncService['syncSource']>();
+  const runs = {
+    start: vi.fn().mockResolvedValue(run),
+    finish: vi.fn().mockResolvedValue(undefined),
+    latest: vi.fn(),
+    lastCompletedStart: vi.fn(),
+    failInterrupted: vi.fn().mockResolvedValue(0),
+  };
+  const addCronJob = vi.fn();
+  const config = (cron: string) =>
+    ({
+      get: (key: keyof Env) =>
+        ({ INGEST_CRON: cron, INGEST_TZ: 'Europe/Warsaw' })[
+          key as 'INGEST_CRON'
+        ],
+    }) as unknown as ConfigService<Env, true>;
+
+  const service = (cron = 'off') =>
+    new RadarService(
+      config(cron),
+      { addCronJob } as unknown as SchedulerRegistry,
+      { acquire } as unknown as Locks,
+      { list } as unknown as SourcesRepository,
+      { syncSource } as unknown as SyncService,
+      runs as unknown as RadarRepository,
+    );
+
+  // start() returns at once; the run finishes in the background
+  const finished = () =>
+    vi.waitFor(() => expect(runs.finish).toHaveBeenCalled());
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    vi.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    acquire.mockResolvedValue(lock as unknown as Lock);
+    runs.start.mockResolvedValue(run);
+  });
+  afterEach(() => vi.restoreAllMocks());
+
+  it('syncs every watched source, skips paused ones, and records the totals', async () => {
+    list.mockResolvedValue([source(1), source(2, true), source(3)]);
+    syncSource.mockResolvedValue({ newCount: 2, closedCount: 1 } as never);
+
+    await expect(service().start('manual')).resolves.toBe(run);
+    await finished();
+
+    expect(syncSource.mock.calls.map(([id]) => id)).toEqual([1, 3]);
+    expect(runs.finish).toHaveBeenCalledWith(7, {
+      status: 'succeeded',
+      sourcesTotal: 2,
+      sourcesFailed: 0,
+      newCount: 4,
+      closedCount: 2,
+    });
+    expect(lock.release).toHaveBeenCalled();
+  });
+
+  it('goes on past a failing source and calls the run partial', async () => {
+    list.mockResolvedValue([source(1), source(2), source(3)]);
+    syncSource
+      .mockResolvedValueOnce({ newCount: 1, closedCount: 0 } as never)
+      .mockRejectedValueOnce(new BadGatewayException('board down'))
+      .mockResolvedValueOnce({ newCount: 1, closedCount: 0 } as never);
+
+    await service().start('schedule');
+    await finished();
+
+    expect(syncSource).toHaveBeenCalledTimes(3);
+    expect(runs.finish).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({
+        status: 'partial',
+        sourcesFailed: 1,
+        newCount: 2,
+      }),
+    );
+  });
+
+  it('calls the run failed when every source failed', async () => {
+    list.mockResolvedValue([source(1)]);
+    syncSource.mockRejectedValue(new BadGatewayException('down'));
+
+    await service().start('schedule');
+    await finished();
+
+    expect(runs.finish).toHaveBeenCalledWith(
+      7,
+      expect.objectContaining({ status: 'failed' }),
+    );
+    expect(lock.release).toHaveBeenCalled();
+  });
+
+  it('answers 409 without starting a run while another holds the lock', async () => {
+    acquire.mockResolvedValue(null);
+
+    await expect(service().start('manual')).rejects.toBeInstanceOf(
+      ConflictException,
+    );
+    expect(runs.start).not.toHaveBeenCalled();
+  });
+
+  describe('at startup', () => {
+    it('registers the daily job and catches up a run it missed', async () => {
+      list.mockResolvedValue([]);
+      // The last run that got through was two days ago
+      runs.lastCompletedStart.mockResolvedValue(
+        new Date(Date.now() - 2 * 86_400_000),
+      );
+
+      await service('0 7 * * *').onApplicationBootstrap();
+      await finished();
+
+      expect(addCronJob).toHaveBeenCalledWith('radar', expect.anything());
+      expect(runs.start).toHaveBeenCalledWith('catch_up');
+    });
+
+    it('does not catch up when the last run is after the last scheduled time', async () => {
+      runs.lastCompletedStart.mockResolvedValue(new Date());
+
+      await service('0 7 * * *').onApplicationBootstrap();
+
+      expect(runs.start).not.toHaveBeenCalled();
+    });
+
+    it('schedules nothing with INGEST_CRON=off, but still fails interrupted runs', async () => {
+      await service('off').onApplicationBootstrap();
+
+      expect(runs.failInterrupted).toHaveBeenCalled();
+      expect(addCronJob).not.toHaveBeenCalled();
+      expect(runs.start).not.toHaveBeenCalled();
+    });
+  });
+});

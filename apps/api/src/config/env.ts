@@ -1,3 +1,4 @@
+import { validateCronExpression } from 'cron';
 import { z } from 'zod';
 
 export const envSchema = z.object({
@@ -9,6 +10,17 @@ export const envSchema = z.object({
     protocol: /^postgres(ql)?$/,
     hostname: z.regexes.hostname,
     error: 'must be a full postgres:// URL',
+  }),
+  // When the radar checks every watched source: cron, in INGEST_TZ.
+  // "off" turns the schedule off (tests, a second process).
+  INGEST_CRON: z
+    .string()
+    .default('0 7 * * *')
+    .refine((v) => v === 'off' || validateCronExpression(v).valid, {
+      error: 'must be a cron expression such as "0 7 * * *", or "off"',
+    }),
+  INGEST_TZ: z.string().default('Europe/Warsaw').refine(isTimeZone, {
+    error: 'must be an IANA time zone such as Europe/Warsaw',
   }),
 });
 
@@ -23,4 +35,13 @@ export function validateEnv(config: Record<string, unknown>): Env {
     throw new Error(`Invalid environment variables:\n${problems}`);
   }
   return result.data;
+}
+
+function isTimeZone(zone: string): boolean {
+  try {
+    new Intl.DateTimeFormat('en', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
 }

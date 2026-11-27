@@ -43,6 +43,13 @@
       "when": 1795770433176,
       "tag": "0005_feed_index",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795777400024,
+      "tag": "0006_daily_radar",
+      "breakpoints": true
     }
   ]
 }

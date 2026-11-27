@@ -11,5 +11,7 @@ import { SyncService } from './sync.service.js';
   imports: [SourcesModule],
   controllers: [SyncController],
   providers: [SyncService, JobsRepository, RunsRepository],
+  // The radar (RadarModule) syncs every watched source through it
+  exports: [SyncService],
 })
 export class IngestionModule {}
