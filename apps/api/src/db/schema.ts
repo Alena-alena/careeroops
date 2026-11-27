@@ -5,9 +5,11 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgSequence,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -201,6 +203,49 @@ export const jobSnapshots = pgTable('job_snapshots', {
   contentHash: text().notNull(),
   savedAt: createdAt(),
 });
+
+// A long list of links checked in the background (51 to 1000; shorter ones
+// are checked while the page waits). Only the latest is kept: starting a
+// new list deletes the old one. Its lines are import_batch_items.
+export const importBatchStatus = pgEnum('import_batch_status', [
+  'running',
+  'done',
+]);
+
+export const importBatches = pgTable(
+  'import_batches',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    status: importBatchStatus().notNull().default('running'),
+    total: integer().notNull(),
+    // Lines with a result so far: the progress bar
+    done: integer().notNull().default(0),
+    createdAt: createdAt(),
+    finishedAt: timestamp({ withTimezone: true }),
+  },
+  // One list checked at a time, kept by the database: a second start while
+  // one runs is a unique violation, answered 409
+  (t) => [
+    uniqueIndex('import_batches_one_running')
+      .on(t.status)
+      .where(sql`${t.status} = 'running'`),
+  ],
+);
+
+export const importBatchItems = pgTable(
+  'import_batch_items',
+  {
+    batchId: integer()
+      .notNull()
+      .references(() => importBatches.id, { onDelete: 'cascade' }),
+    // The line's place in the list, 0-based: results keep the list's order
+    idx: integer().notNull(),
+    link: text().notNull(),
+    // The line's check result (BatchItem without the link); null until checked
+    result: jsonb(),
+  },
+  (t) => [primaryKey({ columns: [t.batchId, t.idx] })],
+);
 
 // The daily radar: one row per run over every watched source (each source's
 // own attempt is still a row in ingest_runs). The Sources page and the feed

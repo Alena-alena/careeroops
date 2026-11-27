@@ -11,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useRadar } from '@/hooks/use-radar'
 import { duration, nextRunAt, syncedAt } from '@/lib/format'
 import type { RadarLatest } from '@/lib/radar'
-import { fetchSources, sourcesKey } from '@/lib/sources'
+import { fetchImport, fetchSources, importKey, sourcesKey } from '@/lib/sources'
 import { CARD } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
@@ -32,6 +32,14 @@ export function SourcesPage() {
   // once the first source is added and the list is no longer empty.
   const empty = data?.length === 0
   if (empty && !addOpen) setAddOpen(true)
+  // A long list checked in the background, running or with results waiting:
+  // the card opens to show it, once, the way the prototype brings you back
+  const imports = useQuery({ queryKey: importKey, queryFn: fetchImport })
+  const [importShown, setImportShown] = useState(false)
+  if (imports.data?.batch && !importShown) {
+    setImportShown(true)
+    setAddOpen(true)
+  }
 
   return (
     // The prototype's .main gap and .head

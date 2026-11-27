@@ -12,12 +12,18 @@ import { CARD, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 import {
   addSource,
+  BACKGROUND_MAX,
   BATCH_MAX,
   checkLinks,
+  closeImport,
+  fetchImport,
   fetchSources,
+  importKey,
   PROVIDER_NAME,
   sourcesKey,
+  startImport,
   type BatchItem,
+  type ImportLatest,
   type Source,
 } from '@/lib/sources'
 
@@ -71,9 +77,16 @@ const SUMMARY: [BatchItem['status'], string][] = [
   ['unavailable', 'no answer'],
 ]
 
-// The prototype's tip, for what this version does: 50 links, checked while you wait
+// The prototype's tip
 const TIMING_TIP =
-  'Each link is a request to the company’s job board. CareerOops checks 5 at a time, about a second each, so as not to overload those sites. Up to 50 links: about 10 s, checked while you wait. Longer lists, checked in the background, come later.'
+  'Each link is a request to the company’s job board. CareerOops checks 5 at a time, about a second each, so as not to overload those sites. Up to 50 links: about 10 s, checked while you wait. 51 to 1000: checked in the background, about 1 minute per 300 links; you can close the page and the results wait here.'
+
+// About 300 links a minute: 5 at a time, a second or so each, with pauses
+const PER_MINUTE = 300
+const timeFor = (n: number) => {
+  const sec = Math.max(2, Math.ceil(n / 5))
+  return sec < 60 ? `about ${sec} s` : `about ${Math.ceil(n / PER_MINUTE)} min`
+}
 
 // What the check does, per link: the prototype's steps up to the ones that
 // need settings and the AI (later milestones)
@@ -92,12 +105,27 @@ const toLines = (text: string) =>
     .map((line) => line.trim())
     .filter(Boolean)
 
-// The API checks 5 links at a time, about a second each
+// The prototype's estimate as you paste: right here up to 50, in the
+// background up to 1000
 function estimate(n: number): string {
   if (n === 0) return 'Paste at least one link.'
-  if (n > BATCH_MAX) return `${n} links: the limit is ${BATCH_MAX} at a time. Split the list and check the rest after.`
-  return `${n} ${n === 1 ? 'link' : 'links'} · about ${Math.max(2, Math.ceil(n / 5))} s to check`
+  if (n > BACKGROUND_MAX)
+    return `${n} links: the limit is ${BACKGROUND_MAX} at a time. Split the list and check the rest after.`
+  if (n <= BATCH_MAX) return `${n} ${n === 1 ? 'link' : 'links'} · ${timeFor(n)} to check, right here`
+  return `${n} links · ${timeFor(n)} to check, in the background: you can leave this page and come back`
 }
+
+// "about 1 min left", from the lines still to check
+function timeLeft(n: number): string {
+  const sec = Math.ceil(n / 5)
+  return sec < 60 ? 'less than a minute left' : `about ${Math.ceil(n / PER_MINUTE)} min left`
+}
+
+// The prototype's "So far: 96 ready to add, 21 already on the radar…"
+const soFar = (counts: Extract<ImportLatest, { links: string[] }>['counts']) =>
+  SUMMARY.filter(([status]) => counts[status])
+    .map(([status, words]) => `${counts[status]} ${words}`)
+    .join(', ')
 
 // What happened to a ticked row when Add ran: added, or the API's reason
 type Outcome = { ok: true } | { ok: false; message: string }
@@ -114,9 +142,54 @@ export function AddSources() {
   const [show, setShow] = useState<Show>('all')
   // Same cache as the table below: names the source of a duplicate line
   const { data: sources } = useQuery({ queryKey: sourcesKey, queryFn: fetchSources })
+  // The background check of a long list: polled while it runs. Its result
+  // stays on the server, so leaving the page loses nothing.
+  const imports = useQuery({
+    queryKey: importKey,
+    queryFn: fetchImport,
+    refetchInterval: (query) => (query.state.data?.batch?.status === 'running' ? 2_000 : false),
+  })
+  const latest = imports.data?.batch ? imports.data : null
+  const background = latest?.batch.status === 'running' ? latest : null
+  // The finished list already put into the form, so it is put in once
+  const [shownBatch, setShownBatch] = useState<number | null>(null)
 
   const lines = toLines(text)
-  const results = checked?.key === lines.join('\n') ? checked.items : null
+  // Hidden while a list runs: a re-check of the same text would otherwise
+  // show last time's rows under the new progress
+  const results = !background && checked?.key === lines.join('\n') ? checked.items : null
+
+  // A list checked in the background: its lines back in the box (after a
+  // reload, or while it runs), and its results in the table once done, with
+  // the ready rows ticked, as after a check here. Set during render, like
+  // the Sources page's open card: state follows the data, no effect needed.
+  if (latest && latest.batch.id !== shownBatch) {
+    if (latest.batch.status === 'running') {
+      if (!text) setText(latest.links.join('\n'))
+    } else if (latest.items) {
+      setShownBatch(latest.batch.id)
+      setText(latest.links.join('\n'))
+      setChecked({ key: latest.links.join('\n'), items: latest.items })
+      setSelected(Object.fromEntries(latest.items.flatMap((item, i) => (item.status === 'found' ? [[i, true]] : []))))
+      setOutcomes({})
+      setShow('all')
+    }
+  }
+
+  // Starting a long list: the answer is the running list, shown at once
+  const startBackground = useMutation({
+    mutationFn: startImport,
+    onSuccess: (batch, links) => {
+      const running: ImportLatest = { batch, links, counts: {}, items: null }
+      queryClient.setQueryData(importKey, running)
+    },
+    // A list started in another tab is running: show its progress here
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === 'import_busy') {
+        void queryClient.invalidateQueries({ queryKey: importKey })
+      }
+    },
+  })
 
   const check = useMutation({
     mutationFn: checkLinks,
@@ -148,7 +221,20 @@ export function AddSources() {
     onSettled: () => queryClient.invalidateQueries({ queryKey: sourcesKey }),
   })
 
-  const busy = check.isPending || add.isPending
+  const busy = check.isPending || add.isPending || startBackground.isPending || !!background
+
+  // Up to 50 links here; more go to the server. A short check replaces a
+  // finished long list, so the old one does not come back after a reload.
+  const runCheck = () => {
+    if (lines.length > BATCH_MAX) return startBackground.mutate(lines)
+    if (latest && !background) {
+      void closeImport(latest.batch.id)
+        .catch(() => undefined)
+        .then(() => queryClient.setQueryData<ImportLatest>(importKey, { batch: null }))
+    }
+    check.mutate(lines)
+  }
+  const checkError = check.error ?? startBackground.error
   const addedCount = Object.values(outcomes).filter((o) => o.ok).length
   const count = (status: BatchItem['status']) => results?.filter((r) => r.status === status).length ?? 0
   const ready = count('found')
@@ -189,26 +275,49 @@ export function AddSources() {
         <span
           id="links-estimate"
           aria-live="polite"
-          className={lines.length > BATCH_MAX ? 'text-sm text-bad' : 'text-sm text-muted-foreground'}
+          className={lines.length > BACKGROUND_MAX ? 'text-sm text-bad' : 'text-sm text-muted-foreground'}
         >
           {estimate(lines.length)}
         </span>
         <Button
           variant={results ? 'outline' : 'default'}
-          disabled={busy || lines.length === 0 || lines.length > BATCH_MAX}
-          onClick={() => check.mutate(lines)}
+          disabled={busy || lines.length === 0 || lines.length > BACKGROUND_MAX}
+          onClick={runCheck}
         >
-          {check.isPending && <Loader2 className="animate-spin" aria-hidden />}
-          {check.isPending ? 'Checking…' : results ? 'Check again' : 'Check'}
+          {(check.isPending || background) && <Loader2 className="animate-spin" aria-hidden />}
+          {check.isPending || background ? 'Checking…' : results ? 'Check again' : 'Check'}
         </Button>
       </div>
       <p className="text-[12.5px] text-faint">
         Greenhouse, Lever and Ashby links can be mixed. Nothing is saved until you tick rows and press Add.
       </p>
-      {check.isError && (
+      {checkError && (
         <p role="alert" className="text-sm text-bad">
-          {check.error instanceof ApiError ? check.error.message : 'Could not reach the API'}
+          {checkError instanceof ApiError ? checkError.message : 'Could not reach the API'}
         </p>
+      )}
+
+      {background && (
+        // The prototype's background progress card
+        <div role="status" className="flex flex-col gap-2 rounded-xl bg-muted px-5 py-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <b className="font-semibold">
+              <Loader2 className="inline size-[13px] animate-spin align-[-2px]" aria-hidden /> Checking in the
+              background · {background.batch.done} of {background.batch.total}
+            </b>
+            <span className="text-sm text-muted-foreground">{timeLeft(background.batch.total - background.batch.done)}</span>
+          </div>
+          <div aria-hidden className="h-2 overflow-hidden rounded-full bg-border">
+            <div
+              className="h-full rounded-full bg-primary transition-[width]"
+              style={{ width: `${Math.round((background.batch.done / background.batch.total) * 100)}%` }}
+            />
+          </div>
+          <span className="text-sm text-faint">
+            {soFar(background.counts) ? `So far: ${soFar(background.counts)}. ` : ''}You can leave this page; the
+            results wait here.
+          </span>
+        </div>
       )}
 
       {results && (

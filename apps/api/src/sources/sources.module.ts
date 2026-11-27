@@ -8,6 +8,8 @@ import { GreenhouseAdapter } from './adapters/greenhouse.adapter.js';
 import { HimalayasAdapter } from './adapters/himalayas.adapter.js';
 import { LeverAdapter } from './adapters/lever.adapter.js';
 import type { SourceAdapter } from './adapters/source-adapter.js';
+import { ImportBatchesRepository } from './import-batches.repository.js';
+import { ImportBatchesService } from './import-batches.service.js';
 import { SourcesController } from './sources.controller.js';
 import { SourcesRepository } from './sources.repository.js';
 import { SourcesService } from './sources.service.js';
@@ -17,6 +19,8 @@ import { SourcesService } from './sources.service.js';
   providers: [
     SourcesService,
     SourcesRepository,
+    ImportBatchesService,
+    ImportBatchesRepository,
     GreenhouseAdapter,
     LeverAdapter,
     AshbyAdapter,

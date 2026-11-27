@@ -37,7 +37,7 @@ export type CheckResult =
       boardId: string | null;
     };
 
-type InspectResult =
+export type InspectResult =
   CheckResult | { status: 'unavailable'; provider: Provider; boardId: string };
 
 // One line of a checked list: the link as sent, plus its result
@@ -49,7 +49,22 @@ export type BatchItem = { link: string } & (
 
 // Requests to job boards at once during a list check: fast enough for 50
 // links (about 10 s), gentle enough not to look like a flood to the boards
-const BATCH_CONCURRENCY = 5;
+export const BATCH_CONCURRENCY = 5;
+
+// For each line, the earlier line that names the same board (checked there
+// once), or undefined. A line that is no board link repeats an identical one.
+export function findRepeats(links: string[]): (number | undefined)[] {
+  const firstLine = new Map<string, number>();
+  return links.map((link, i) => {
+    const board = parseBoardLink(link);
+    const key = board
+      ? `${board.provider}:${board.boardId}`
+      : link.trim().toLowerCase();
+    const first = firstLine.get(key);
+    if (first === undefined) firstLine.set(key, i);
+    return first;
+  });
+}
 
 @Injectable()
 export class SourcesService {
@@ -77,17 +92,7 @@ export class SourcesService {
   // lost to one 502), and a line naming a board an earlier line already
   // named is `repeat`, checked once.
   async checkBatch(links: string[]): Promise<BatchItem[]> {
-    const firstLine = new Map<string, number>();
-    const sameAs = links.map((link, i) => {
-      const board = parseBoardLink(link);
-      const key = board
-        ? `${board.provider}:${board.boardId}`
-        : link.trim().toLowerCase();
-      const first = firstLine.get(key);
-      if (first === undefined) firstLine.set(key, i);
-      return first;
-    });
-
+    const sameAs = findRepeats(links);
     return mapLimit(links, BATCH_CONCURRENCY, async (link, i) => {
       const first = sameAs[i];
       if (first !== undefined) return { link, status: 'repeat', sameAs: first };
@@ -95,8 +100,9 @@ export class SourcesService {
     });
   }
 
-  // The check itself; a board that did not answer is a result, not an error
-  private async inspect(link: string): Promise<InspectResult> {
+  // The check itself; a board that did not answer is a result, not an error.
+  // Public for the background list check (ImportBatchesService).
+  async inspect(link: string): Promise<InspectResult> {
     const board = parseBoardLink(link);
     if (!board) return { status: 'unsupported', provider: null, boardId: null };
     // A recognised link of a system with no adapter yet is unsupported
