@@ -9,12 +9,17 @@ export function lastScheduledAt(
   now: Date,
 ): Date | null {
   const time = new CronTime(cron, timeZone);
-  let next = time.getNextDateFrom(new Date(now.getTime() - 8 * 86_400_000));
+  // getNextDateFrom ignores the zone given to CronTime unless it is passed
+  // here too: without it the machine's zone is used
+  let next = time.getNextDateFrom(
+    new Date(now.getTime() - 8 * 86_400_000),
+    timeZone,
+  );
   let last: Date | null = null;
   // Walk the occurrences forward; a cron firing every minute stops at the cap
   for (let i = 0; i < 20_000 && next.toMillis() <= now.getTime(); i++) {
     last = next.toJSDate();
-    next = time.getNextDateFrom(next);
+    next = time.getNextDateFrom(next, timeZone);
   }
   return last;
 }
