@@ -34,12 +34,16 @@ describe('Aggregators (database)', () => {
     expect(catalog.known.find((a) => a.name === 'Remotive')?.wished).toBe(
       false,
     );
+    // A link is kept as its bare host
     expect(catalog.requests).toEqual([
       expect.objectContaining({
-        name: 'https://startup.jobs',
+        name: 'startup.jobs',
         why: 'EU startups',
       }),
     ]);
+    // The same site asked for again, spelled another way: still one request
+    await controller.request({ name: 'www.startup.jobs/' });
+    expect((await controller.catalog()).requests).toHaveLength(1);
   });
 
   it('keeps one wish per name, in any case, and the first reason', async () => {

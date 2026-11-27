@@ -69,6 +69,18 @@ export class AggregatorsController {
         body.name.toLowerCase().includes(a.host),
     );
     if (known) return this.wishes.add('known', known.name);
-    await this.wishes.add('request', body.name, body.why ?? null);
+    await this.wishes.add('request', requestName(body.name), body.why ?? null);
+  }
+}
+
+// A link is kept as its bare host, so 'https://www.startup.jobs/' and
+// 'startup.jobs' are one request; a plain name stays as typed
+function requestName(text: string): string {
+  if (/\s/.test(text) || !text.includes('.')) return text;
+  try {
+    const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+    return url.hostname.toLowerCase().replace(/^www\./, '');
+  } catch {
+    return text;
   }
 }
