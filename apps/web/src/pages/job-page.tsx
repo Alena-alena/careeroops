@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Link, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { StatusButtons } from '@/components/jobs/status-buttons'
 import { PageTitle } from '@/components/page-title'
 import { Badge } from '@/components/ui/badge'
@@ -14,6 +14,8 @@ import { fetchJob, jobsKey, type JobDetail } from '@/lib/jobs'
 import { PROVIDER_NAME } from '@/lib/sources'
 
 export function JobPage() {
+  const location = useLocation()
+  const navigate = useNavigate()
   const id = Number(useParams().id)
   const valid = Number.isInteger(id) && id > 0
   const job = useQuery({
@@ -25,7 +27,18 @@ export function JobPage() {
   })
 
   const back = (
-    <Link to="/feed" className="text-sm text-muted-foreground hover:underline">
+    <Link
+      to="/feed"
+      className="text-sm text-muted-foreground hover:underline"
+      // Came here from the feed: one step back returns to it as it was, with
+      // every Show more page still in the cache. A direct link (no history
+      // in the app: key "default") opens the feed fresh.
+      onClick={(e) => {
+        if (location.key === 'default') return
+        e.preventDefault()
+        navigate(-1)
+      }}
+    >
       ← Back to feed
     </Link>
   )
