@@ -3,6 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { activeCount, BLANK, type FeedFilters } from '@/lib/feed-filters'
 import { POSTED, STATUSES, type Facets } from '@/lib/jobs'
+import { BTN_ON, BTN_SM, INPUT, LINK_BTN } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -182,7 +183,7 @@ function SearchBox({ value, onChange }: { value: string; onChange: (q: string) =
       onChange={(e) => setText(e.target.value)}
       placeholder="Search title or company"
       aria-label="Search jobs"
-      className="max-w-80 min-w-0 flex-[1_1_220px] rounded-[9px] border bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-faint focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+      className={cn(INPUT, 'max-w-80 min-w-0 flex-[1_1_220px]')}
     />
   )
 }
@@ -278,11 +279,7 @@ function FilterPill({
         {children}
         <div className="mt-0.5 flex items-center justify-between border-t pt-[9px]">
           {value ? <LinkButton onClick={onClear}>Clear</LinkButton> : <span />}
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="rounded-[9px] border border-primary bg-primary px-2.5 py-[5px] text-[12.5px] text-primary-foreground"
-          >
+          <button type="button" onClick={() => setOpen(false)} className={cn(BTN_SM, BTN_ON)}>
             Done
           </button>
         </div>
@@ -369,7 +366,7 @@ function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange:
 // The prototype's .linkbtn
 function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="text-[12.5px] font-medium text-primary hover:underline">
+    <button type="button" onClick={onClick} className={LINK_BTN}>
       {children}
     </button>
   )
@@ -402,7 +399,7 @@ function CompanyOptions({
         onChange={(e) => setQ(e.target.value)}
         placeholder="Search companies"
         aria-label="Search companies"
-        className="w-full rounded-[9px] border bg-card px-3 py-2 text-sm outline-none placeholder:text-faint focus-visible:border-ring"
+        className={cn(INPUT, 'w-full')}
       />
       <Options label="Companies">
         {rows.length === 0 ? (

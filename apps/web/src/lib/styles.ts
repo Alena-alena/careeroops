@@ -8,25 +8,23 @@ export const CARD = 'flex flex-col gap-3 rounded-xl border bg-card px-5 py-[18px
 // .card.fit-low: closed jobs and the ones I skipped recede
 export const CARD_LOW = 'border-mute-line bg-mute-bg'
 
-// .pill and its tones
+// .pill
 export const PILL =
   'inline-flex items-center gap-1 rounded-full px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap'
-export const PILL_TONE = {
-  plain: 'bg-muted text-muted-foreground',
-  ok: 'bg-ok-bg text-ok',
-  warn: 'bg-warn-bg text-warn',
-  bad: 'bg-bad-bg text-bad',
-  acc: 'bg-accent text-primary',
-} as const
-export type Tone = keyof typeof PILL_TONE
 
-// .btn, .btn.sm, .btn.primary (also .btn.on: a toggle that is on)
+// .btn and .btn.sm for hand-built buttons (toggles, popover footers). The
+// shadcn Button is restyled to the same look; use it for ordinary buttons.
 const BTN_BASE =
   'inline-flex items-center justify-center gap-1.5 rounded-[9px] border whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 export const BTN = `${BTN_BASE} px-3.5 py-[7px] text-[13.5px]`
 export const BTN_SM = `${BTN_BASE} px-2.5 py-[5px] text-[12.5px]`
+// .btn plain, and .btn.primary / .btn.on (a toggle that is on)
 export const BTN_PLAIN = 'border-border bg-card text-foreground enabled:hover:border-faint'
-export const BTN_PRIMARY = 'border-primary bg-primary text-primary-foreground'
+export const BTN_ON = 'border-primary bg-primary text-primary-foreground'
+
+// .search, .field input and textarea
+export const INPUT =
+  'rounded-[9px] border bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-faint focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
 
 // .linkbtn
 export const LINK_BTN = 'text-[12.5px] font-medium text-primary hover:underline disabled:opacity-50'

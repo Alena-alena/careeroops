@@ -1,14 +1,8 @@
 import { useSaveApplication } from '@/hooks/use-save-application'
 import { ApiError } from '@/lib/api'
 import { STATUSES, type JobListItem } from '@/lib/jobs'
+import { BTN, BTN_ON, BTN_PLAIN, BTN_SM } from '@/lib/styles'
 import { cn } from '@/lib/utils'
-
-// The prototype's .btn (and .btn.sm on cards): a bordered surface button,
-// filled with the accent when it is the current status
-const BUTTON = {
-  sm: 'rounded-[9px] px-2.5 py-[5px] text-[12.5px]',
-  md: 'rounded-[9px] px-3.5 py-[7px] text-[13.5px]',
-}
 
 // The four statuses as toggle buttons: pressing the current one clears it
 export function StatusButtons({ job, size = 'sm' }: { job: JobListItem; size?: 'sm' | 'md' }) {
@@ -27,13 +21,8 @@ export function StatusButtons({ job, size = 'sm' }: { job: JobListItem; size?: '
             // useSaveApplication); disabling just shows one is on its way
             disabled={save.isPending}
             onClick={() => save.mutate({ status: on ? null : value })}
-            className={cn(
-              BUTTON[size],
-              'border whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50',
-              on
-                ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-border bg-card text-foreground hover:border-faint',
-            )}
+            // The prototype's .btn (.btn.sm on cards), filled when current
+            className={cn(size === 'sm' ? BTN_SM : BTN, on ? BTN_ON : BTN_PLAIN)}
           >
             {label}
           </button>

@@ -39,6 +39,13 @@ pnpm --filter @careeroops/web lint        # oxlint
 - Writes use `useMutation`. After one, either put the returned object in the cache with `setQueryData` (the pause switch) or refetch with `invalidateQueries` (add, sync, delete).
 - The status at the bottom of the sidebar polls `/api/health`. To see it green, run `pnpm dev` from the repo root: it starts Postgres, the API and this app together.
 
+## Look
+
+- The design is the prototype (`careeroops-proto.html`): match it unless there is a reason not to, and say the reason in the pull request.
+- Its building blocks are class strings in `src/lib/styles.ts`: `CARD`, `CARD_LOW`, `PILL`, `BTN`/`BTN_SM` with `BTN_PLAIN`/`BTN_ON`, `INPUT`, `LINK_BTN` and `SEG`. Use them instead of writing the same classes again.
+- `Button` and `Badge` in `src/components/ui` are restyled to the prototype's `.btn` and `.pill`, so ordinary buttons need no extra classes. Their `ghost` variant and icon sizes stay shadcn's, for the sidebar.
+- Tables (`src/components/ui/table.tsx`) have the prototype's small uppercase headers.
+
 ## Components
 
 shadcn/ui copies component source into `src/components/ui`, so the code is ours to edit. Add one from `apps/web`:

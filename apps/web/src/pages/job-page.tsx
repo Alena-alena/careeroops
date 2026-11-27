@@ -10,7 +10,7 @@ import { ApiError } from '@/lib/api'
 import { daysAgo, formatDate, safeUrl } from '@/lib/format'
 import { fetchJob, jobsKey, type JobDetail } from '@/lib/jobs'
 import { PROVIDER_NAME } from '@/lib/sources'
-import { CARD, CARD_LOW, PILL } from '@/lib/styles'
+import { BTN, BTN_PLAIN, CARD, CARD_LOW, INPUT, LINK_BTN, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 export function JobPage() {
@@ -74,11 +74,7 @@ export function JobPage() {
         <div role="alert" className={cn(CARD, 'items-center px-5 py-11 text-center text-muted-foreground')}>
           <b className="font-heading text-base text-bad">Could not load this job</b>
           <p>The API did not answer.</p>
-          <button
-            type="button"
-            onClick={() => job.refetch()}
-            className="rounded-[9px] border bg-card px-3.5 py-[7px] text-[13.5px] text-foreground hover:border-faint"
-          >
+          <button type="button" onClick={() => job.refetch()} className={cn(BTN, BTN_PLAIN)}>
             Try again
           </button>
         </div>
@@ -206,7 +202,7 @@ function NoteCard({ job }: { job: JobDetail }) {
       <textarea
         id="note"
         rows={4}
-        className="min-h-[70px] w-full resize-y rounded-[9px] border bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-faint focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+        className={cn(INPUT, 'min-h-[70px] w-full resize-y')}
         maxLength={5000}
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -219,7 +215,7 @@ function NoteCard({ job }: { job: JobDetail }) {
       {save.isError && (
         <p role="alert" className="text-xs text-bad">
           Not saved: {save.error instanceof ApiError ? save.error.message : 'the API did not answer'}.{' '}
-          <button type="button" className="font-medium text-primary hover:underline" onClick={flush}>
+          <button type="button" className={LINK_BTN} onClick={flush}>
             Try again
           </button>
         </p>

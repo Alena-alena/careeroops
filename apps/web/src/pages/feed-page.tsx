@@ -12,6 +12,7 @@ import { BLANK, toApiParams } from '@/lib/feed-filters'
 import { fetchFacets, fetchFeed, jobsKey } from '@/lib/jobs'
 import { syncedAt } from '@/lib/format'
 import { fetchSources, sourcesKey } from '@/lib/sources'
+import { BTN, BTN_ON } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 export function FeedPage() {
@@ -79,10 +80,7 @@ export function FeedPage() {
             The radar hasn’t found anything because no sources are on it. Add a few company job boards, and the first
             jobs appear after a sync.
           </p>
-          <Link
-            to="/sources"
-            className="rounded-[9px] bg-primary px-3.5 py-[7px] text-[13.5px] text-primary-foreground no-underline"
-          >
+          <Link to="/sources" className={cn(BTN, BTN_ON, 'no-underline')}>
             Add sources
           </Link>
         </State>

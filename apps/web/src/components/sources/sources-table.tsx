@@ -213,7 +213,7 @@ function SourceRow({ source, confirming, setConfirming, syncingNow, syncingAll }
                 </Button>
                 <Button
                   size="sm"
-                  className="bg-bad text-background hover:bg-bad/85"
+                  className="border-bad bg-bad text-background hover:bg-bad/85"
                   onClick={() => {
                     setLast('remove')
                     remove.mutate()
