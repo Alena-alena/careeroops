@@ -44,6 +44,6 @@ export const MAIN_BLEED_X = '-mx-[max(16px,min(36px,4vw))]'
 export const SIDE_ROW =
   'h-auto gap-2.5 rounded-[8px] px-2.5 py-2 leading-normal [&_svg]:size-[17px] group-data-[collapsible=icon]:size-[35px]! group-data-[collapsible=icon]:p-[9px]!'
 // .navtoggle: the quieter rows at the foot of the sidebar (status, theme, Collapse)
-export const SIDE_FOOT_ROW = `${SIDE_ROW} text-[13px] text-faint hover:bg-muted hover:text-foreground`
+export const SIDE_FOOT_ROW = `${SIDE_ROW} text-[13px] text-faint hover:bg-muted hover:text-foreground data-open:hover:bg-muted data-open:hover:text-foreground`
 // The prototype draws its icons with a 1.8 stroke
 export const ICON_STROKE = 1.8
