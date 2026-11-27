@@ -5,6 +5,8 @@
 // count, and level words are left out of both: the role's level is the
 // profile's own field. A bag of words would be looser and wrong: "Product
 // Security Engineer" is not a Product Engineer.
+// Only words that say the level and nothing else. Lead, head, staff and
+// principal stay: "Tech Lead" and "Head of Product" mean little without them.
 const LEVEL_WORDS = new Set([
   'junior',
   'jr',
@@ -12,11 +14,6 @@ const LEVEL_WORDS = new Set([
   'middle',
   'senior',
   'sr',
-  'staff',
-  'principal',
-  'lead',
-  'head',
-  'chief',
   'i',
   'ii',
   'iii',

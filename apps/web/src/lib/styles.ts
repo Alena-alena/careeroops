@@ -28,7 +28,7 @@ export const BTN_ON = 'border-primary bg-primary text-primary-foreground'
 
 // .search, .field input and textarea
 export const INPUT =
-  'rounded-[9px] border bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-faint focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
+  'rounded-[9px] border bg-card px-3 py-2 text-sm text-foreground placeholder:text-faint'
 
 // .field select: INPUT with the prototype's chevron (select-field in
 // index.css)

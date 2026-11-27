@@ -18,6 +18,8 @@ const COUNTRIES: Record<string, string[]> = {
     'Poznan',
     'Lodz',
     'Katowice',
+    'Szczecin',
+    'Lublin',
   ],
   Germany: [
     'Deutschland',
@@ -260,9 +262,15 @@ const CASE_SENSITIVE = new Set([
   'AMERS',
 ]);
 
-// Accents off and lower case, so "Kraków", "KRAKOW" and "krakow" are one
+// Accents off and lower case, so "Kraków", "KRAKOW" and "krakow" are one.
+// Letters with no decomposition are mapped by hand: "Łódź" is "lodz".
+const LETTERS: Record<string, string> = { ł: 'l', ø: 'o', ß: 'ss', đ: 'd' };
 const fold = (s: string) =>
-  s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[łøßđ]/g, (c) => LETTERS[c]);
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 

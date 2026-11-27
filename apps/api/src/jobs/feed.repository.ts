@@ -123,6 +123,9 @@ const daysAgo = (days: number) => sql`now() - make_interval(days => ${days})`;
 // "Best fit first" in one number, highest first: jobs no rule set aside
 // (101–201) above those a rule did (0–100), each by score; -1 for a job not
 // counted yet. One key keeps keyset pagination a single row comparison.
+// Unlike first_seen_at the key can change between pages (a profile save
+// recounts it), so a job may shift across a page boundary; the web app
+// refetches every page after a save, which is enough for one user.
 const fitKey = sql<number>`coalesce(case when ${jobMatches.filteredBy} is null then 101 else 0 end + ${jobMatches.score}, -1)`;
 
 @Injectable()

@@ -46,7 +46,7 @@ export function LocationPill({ match }: { match: Match }) {
 export function RuleNote({ job, match }: { job: JobListItem; match: Match }) {
   if (!match.filteredBy) return null
   return (
-    <div className="flex flex-col gap-1 rounded-[10px] border bg-muted/60 px-[13px] py-2.5">
+    <div className="flex flex-col gap-1 rounded-[10px] border bg-muted px-[13px] py-2.5">
       <span className="inline-flex items-center gap-[5px] text-[11px] font-bold tracking-[.05em] whitespace-nowrap text-muted-foreground uppercase">
         <Funnel /> Filtered by a rule
       </span>

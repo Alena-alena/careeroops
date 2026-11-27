@@ -7,6 +7,8 @@ describe('locationFit', () => {
     ['my country by name', 'Remote · Poland, Germany'],
     ['a city in my country', 'Hybrid · Warsaw'],
     ['the local name with accents', 'Kraków, Polska'],
+    ['a city with letters that have no accent to strip', 'Hybrid · Łódź'],
+    ['Wrocław', 'Wrocław'],
     ['a region that covers my country', 'Remote (Europe)'],
     ['the EU in capitals', 'Remote · EU'],
     ['EMEA', 'Remote · EMEA'],

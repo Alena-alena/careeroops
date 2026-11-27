@@ -33,6 +33,14 @@ describe('matchRole', () => {
     ).toBeNull();
   });
 
+  it('keeps lead and head: they are the role', () => {
+    expect(matchRole('Tech Support Specialist', ['Tech Lead'])).toBeNull();
+    expect(matchRole('Product Manager', ['Head of Product'])).toBeNull();
+    expect(matchRole('Head of Product, EMEA', ['Head of Product'])).toBe(
+      'Head of Product',
+    );
+  });
+
   it('ignores a remark in brackets', () => {
     expect(
       matchRole('Product Manager (ex-product engineer)', ['Product Engineer']),

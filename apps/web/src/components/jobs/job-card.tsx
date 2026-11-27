@@ -43,10 +43,11 @@ export function JobCard({ job }: { job: JobListItem }) {
         )}
       </div>
       {/* Exceptions only, as in the prototype: a pill appears when something is off */}
-      {(job.closedAt || (match && match.location !== 'fits' && match.location !== null && !match.filteredBy)) && (
+      {/* The location rule's note already says the location is off */}
+      {(job.closedAt || (match?.location === 'unclear' || (match?.location === 'no' && match.filteredBy !== 'location'))) && (
         <div className="flex flex-wrap gap-2">
           {job.closedAt && <span className={cn(PILL, 'bg-bad-bg text-bad')}>Closed {formatDate(job.closedAt)}</span>}
-          {match && !match.filteredBy && <LocationPill match={match} />}
+          {match && match.filteredBy !== 'location' && <LocationPill match={match} />}
         </div>
       )}
       {match && <RuleNote job={job} match={match} />}
