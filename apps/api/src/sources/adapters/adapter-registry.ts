@@ -5,7 +5,7 @@ import type { SourceAdapter } from './source-adapter.js';
 export const SOURCE_ADAPTERS = Symbol('SOURCE_ADAPTERS');
 
 // Picks the adapter for a provider. A provider with no adapter here is
-// "unsupported": adding Lever in M7 is one line in SourcesModule.
+// "unsupported": a new one is a class added to SourcesModule.
 @Injectable()
 export class AdapterRegistry {
   private readonly byProvider: Map<Provider, SourceAdapter>;

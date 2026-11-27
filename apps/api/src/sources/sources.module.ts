@@ -3,7 +3,10 @@ import {
   AdapterRegistry,
   SOURCE_ADAPTERS,
 } from './adapters/adapter-registry.js';
+import { AshbyAdapter } from './adapters/ashby.adapter.js';
 import { GreenhouseAdapter } from './adapters/greenhouse.adapter.js';
+import { LeverAdapter } from './adapters/lever.adapter.js';
+import type { SourceAdapter } from './adapters/source-adapter.js';
 import { SourcesController } from './sources.controller.js';
 import { SourcesRepository } from './sources.repository.js';
 import { SourcesService } from './sources.service.js';
@@ -14,11 +17,13 @@ import { SourcesService } from './sources.service.js';
     SourcesService,
     SourcesRepository,
     GreenhouseAdapter,
-    // Every adapter the app can use; Lever and Ashby join this list in M7
+    LeverAdapter,
+    AshbyAdapter,
+    // Every adapter the app can use: a new board system is a class here
     {
       provide: SOURCE_ADAPTERS,
-      inject: [GreenhouseAdapter],
-      useFactory: (greenhouse: GreenhouseAdapter) => [greenhouse],
+      inject: [GreenhouseAdapter, LeverAdapter, AshbyAdapter],
+      useFactory: (...adapters: SourceAdapter[]) => adapters,
     },
     AdapterRegistry,
   ],

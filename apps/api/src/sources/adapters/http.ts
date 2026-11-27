@@ -1,3 +1,4 @@
+import { decodeHTML } from 'entities';
 import type { z } from 'zod';
 import { BoardUnavailableError } from './source-adapter.js';
 
@@ -37,4 +38,22 @@ export async function getJson<T>(
     throw new BoardUnavailableError(`Unexpected answer from ${url}`);
   }
   return parsed.data;
+}
+
+// The <title> of a public page, or null if it doesn't answer in time or has
+// none. Used for a company's name where a board's API has no field for it
+// (Lever, Ashby); never fails a check, since the name is only a nicety.
+export async function pageTitle(
+  url: string,
+  timeoutMs: number,
+): Promise<string | null> {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) return null;
+    const html = await res.text();
+    const title = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1];
+    return title ? decodeHTML(title).trim() || null : null;
+  } catch {
+    return null;
+  }
 }

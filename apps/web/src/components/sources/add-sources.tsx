@@ -57,7 +57,7 @@ function describe(item: BatchItem, sources: Source[] | undefined): [label: strin
         'warn',
         item.provider
           ? `${PROVIDER_NAME[item.provider]} boards are not supported yet`
-          : 'Not a Greenhouse board link. Open any job on the company’s careers page: the job board link it leads to usually works',
+          : 'Not a Greenhouse, Lever or Ashby link. Open any job on the company’s careers page: the job board link it leads to usually works',
       ]
   }
 }
@@ -78,7 +78,7 @@ const TIMING_TIP =
 // What the check does, per link: the prototype's steps up to the ones that
 // need settings and the AI (later milestones)
 const STEPS: [title: string, detail: string][] = [
-  ['Recognise the link', 'Work out the system (Greenhouse for now) and the board ID from the URL'],
+  ['Recognise the link', 'Work out the system (Greenhouse, Lever or Ashby) and the board ID from the URL'],
   ['Fetch the public feed', 'Call the board’s public job feed once, without saving anything'],
   ['Read the jobs', 'Make sure the answer is a list of jobs we can read: title, location, link'],
   ['Check it isn’t on the radar already', 'Compare with the sources already added, so nothing is doubled'],
@@ -203,7 +203,7 @@ export function AddSources() {
         </Button>
       </div>
       <p className="text-[12.5px] text-faint">
-        Greenhouse links for now; Lever and Ashby come later. Nothing is saved until you tick rows and press Add.
+        Greenhouse, Lever and Ashby links can be mixed. Nothing is saved until you tick rows and press Add.
       </p>
       {check.isError && (
         <p role="alert" className="text-sm text-bad">
