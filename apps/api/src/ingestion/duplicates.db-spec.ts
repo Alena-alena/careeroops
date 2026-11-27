@@ -144,6 +144,13 @@ describe('Duplicates across sources (database)', () => {
           'https://himalayas.app/companies/netlify/jobs/senior-engineer',
       },
     ]);
+    // A closed copy is no longer offered as "also on"
+    await db
+      .update(jobs)
+      .set({ closedAt: new Date() })
+      .where(eq(jobs.id, copy));
+    expect((await feed.findById(original))?.copies).toEqual([]);
+    await db.update(jobs).set({ closedAt: null }).where(eq(jobs.id, copy));
     // The copy's own page points to the original
     expect((await feed.findById(copy))?.duplicateOfId).toBe(original);
     // Running it again changes nothing

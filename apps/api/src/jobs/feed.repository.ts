@@ -301,7 +301,8 @@ export class FeedRepository {
       .select({ provider: sources.provider, applyUrl: jobs.applyUrl })
       .from(jobs)
       .innerJoin(sources, eq(sources.id, jobs.sourceId))
-      .where(eq(jobs.duplicateOfId, id))
+      // Only copies still listed: a closed one would link to a gone page
+      .where(and(eq(jobs.duplicateOfId, id), isNull(jobs.closedAt)))
       .orderBy(jobs.id);
     return { ...withApplication(row), copies };
   }
