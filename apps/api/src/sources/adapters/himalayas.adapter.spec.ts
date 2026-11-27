@@ -121,9 +121,11 @@ describe('HimalayasAdapter', () => {
   });
 
   it('leaves out expired jobs, so the sync closes them', async () => {
-    fetch.mockResolvedValue(
-      page(2, [job('open'), job('gone', { expiryDate: now - DAY })]),
-    );
+    fetch
+      .mockResolvedValueOnce(
+        page(2, [job('open'), job('gone', { expiryDate: now - DAY })]),
+      )
+      .mockResolvedValueOnce(page(2, []));
 
     const jobs = await adapter.fetchJobs('q=ai');
     expect(jobs?.map((j) => j.externalId)).toEqual([
