@@ -1,8 +1,9 @@
 // The skill dictionary: one name per skill, and the ways people write it.
-// A profile stores the dictionary name (React, not React.js), so the fit
-// score (M5) finds a skill in a posting however either side spells it.
-// A skill not in the dictionary is kept as typed: the list grows when a
-// posting or a profile needs a new one.
+// It is for typing: suggestions, and one entry for React and React.js so
+// the profile has no duplicates. A skill not in it is kept as typed. A
+// posting's skills are matched to mine by the assessment model, not by
+// this list (docs/decisions/006-skill-matching.md), so it needn't be
+// complete.
 const DICTIONARY: [name: string, ...aliases: string[]][] = [
   // Languages
   ['TypeScript', 'TS'],

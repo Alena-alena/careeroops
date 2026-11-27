@@ -73,7 +73,7 @@ The same job can come from a company's own board and from an aggregator. After e
 - **One save, one version.** `PUT /api/profile` writes everything in one transaction, so a failure halfway leaves the saved profile as it was. Each save bumps `profile.version`; an assessment will record the version it used, so it can tell it is out of date.
 - **No silent overwrite.** The page sends the version it started from, and the update only matches that version (optimistic locking). Another tab's save in between makes it 409 `profile_stale` instead of losing that save.
 - **Facts keep their ids.** A fact sent with an `id` is updated in place, one without is new, one left out is deleted. Assessments will cite facts by id (F12), so an edit must not renumber them. Skills and roles have no ids anyone refers to: they are replaced.
-- **One spelling per skill.** `src/profile/skills.ts` maps aliases to one name (Postgres → PostgreSQL, React.js → React), compared without case, spaces, dots or hyphens; a skill not in the dictionary is kept as typed.
+- **One spelling per skill.** `src/profile/skills.ts` maps aliases to one name (Postgres → PostgreSQL, React.js → React), compared without case, spaces, dots or hyphens; a skill not in the dictionary is kept as typed. The dictionary is for typing and duplicates only: a posting's skills will be matched to mine by the assessment model in M5, so it works for any profession ([decision 006](../../docs/decisions/006-skill-matching.md)).
 
 ## Daily radar
 
