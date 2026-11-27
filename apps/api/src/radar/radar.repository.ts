@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { desc, eq, inArray } from 'drizzle-orm';
+import { desc, eq, inArray, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/db.module.js';
 import { radarRuns } from '../db/schema.js';
 
@@ -26,10 +26,11 @@ export class RadarRepository {
     return run;
   }
 
+  // finishedAt on the database's clock, like startedAt
   async finish(id: number, summary: RadarSummary): Promise<void> {
     await this.db
       .update(radarRuns)
-      .set({ ...summary, finishedAt: new Date() })
+      .set({ ...summary, finishedAt: sql`now()` })
       .where(eq(radarRuns.id, id));
   }
 
@@ -59,7 +60,7 @@ export class RadarRepository {
   async failInterrupted(): Promise<number> {
     const rows = await this.db
       .update(radarRuns)
-      .set({ status: 'failed', finishedAt: new Date() })
+      .set({ status: 'failed', finishedAt: sql`now()` })
       .where(eq(radarRuns.status, 'running'))
       .returning({ id: radarRuns.id });
     return rows.length;

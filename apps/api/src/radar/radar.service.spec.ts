@@ -118,7 +118,11 @@ describe('RadarService', () => {
 
     expect(runs.finish).toHaveBeenCalledWith(
       7,
-      expect.objectContaining({ status: 'succeeded', sourcesFailed: 0 }),
+      expect.objectContaining({
+        status: 'succeeded',
+        sourcesTotal: 1,
+        sourcesFailed: 0,
+      }),
     );
   });
 

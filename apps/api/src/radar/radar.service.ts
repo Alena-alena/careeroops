@@ -151,6 +151,7 @@ export class RadarService implements OnApplicationBootstrap {
             this.logger.log(
               `Radar run ${run.id}: skipped source ${source.id}: ${err.message}`,
             );
+            summary.sourcesTotal--;
             continue;
           }
           summary.sourcesFailed++;
