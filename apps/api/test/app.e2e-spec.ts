@@ -12,11 +12,9 @@ describe('API (e2e)', () => {
   // Stands in for the Drizzle client, so no database is needed
   const execute = vi.fn();
 
+  // DATABASE_URL comes from vitest.config.e2e.ts: it must be set before
+  // AppModule is imported
   beforeAll(async () => {
-    // Real env vars win over .env, so the test doesn't depend on a local .env file.
-    // The pool is lazy and DRIZZLE is replaced, so nothing connects to this URL.
-    vi.stubEnv('DATABASE_URL', 'postgres://test:test@localhost:5432/test');
-
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
     })
@@ -39,8 +37,7 @@ describe('API (e2e)', () => {
   });
 
   afterAll(async () => {
-    await app.close();
-    vi.unstubAllEnvs();
+    await app?.close();
   });
 
   it('GET /api/health returns 200 when the DB answers', async () => {

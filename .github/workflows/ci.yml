@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# A newer push to the same branch cancels the run still going for the old one
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    # A throwaway Postgres for the database tests, same major version as
+    # infra/docker-compose.yml. Its name ends in _test, which the tests require.
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: careeroops
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: careeroops_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U careeroops -d careeroops_test"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgres://careeroops:ci@localhost:5432/careeroops_test
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm in the version pinned by packageManager in package.json
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Format (API)
+        run: pnpm --filter @careeroops/api exec prettier --check src test
+
+      - name: Types, tests included
+        run: pnpm --filter @careeroops/api exec tsc --noEmit -p tsconfig.json
+
+      - name: Build
+        run: pnpm --filter @careeroops/api build && pnpm --filter @careeroops/web build
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: HTTP tests
+        run: pnpm --filter @careeroops/api test:e2e
+
+      - name: Database tests
+        run: pnpm test:db
