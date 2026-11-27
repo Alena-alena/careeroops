@@ -99,7 +99,7 @@ export class SourcesService {
   private async inspect(link: string): Promise<InspectResult> {
     const board = parseBoardLink(link);
     if (!board) return { status: 'unsupported', provider: null, boardId: null };
-    // Lever and Ashby links are recognised, but without an adapter (M7)
+    // A recognised link of a system with no adapter yet is unsupported
     // they are unsupported
     const adapter = this.adapters.get(board.provider);
     if (!adapter) return { status: 'unsupported', ...board };

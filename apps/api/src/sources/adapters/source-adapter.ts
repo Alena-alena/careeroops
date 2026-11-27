@@ -21,8 +21,8 @@ export type AdapterJob = {
 export class BoardUnavailableError extends Error {}
 
 // Everything the rest of the app knows about a job board. Ingestion, the
-// check and the feed work with these types only; Lever and Ashby in M7 are
-// new classes that implement this interface, with no changes elsewhere.
+// check and the feed work with these types only: Greenhouse, Lever and Ashby
+// are classes that implement this interface, and nothing else knows them.
 export interface SourceAdapter {
   readonly provider: Provider;
   // null when the board does not exist

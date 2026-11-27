@@ -8,7 +8,7 @@ pnpm --filter @careeroops/api test         # unit tests (Vitest)
 pnpm --filter @careeroops/api test:e2e     # HTTP tests against the app
 pnpm --filter @careeroops/api test:db      # repository tests on real Postgres (careeroops_test); needs pnpm db:up
 pnpm --filter @careeroops/api lint         # oxlint
-LIVE_API=1 pnpm --filter @careeroops/api test greenhouse.adapter.live   # adapter against the real Greenhouse API
+LIVE_API=1 pnpm --filter @careeroops/api test adapter.live   # adapters against the real Greenhouse, Lever and Ashby APIs
 ```
 
 All routes live under `/api`. Configuration comes from the root `.env` and is validated at startup (`src/config/env.ts`): the app refuses to start if a variable is missing or malformed.
