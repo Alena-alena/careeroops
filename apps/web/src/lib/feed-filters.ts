@@ -1,4 +1,4 @@
-import type { ApplicationStatus, Posted } from '@/lib/jobs'
+import type { ApplicationStatus, LocationFit, Posted, Sort } from '@/lib/jobs'
 
 // What the feed shows. Kept in the page URL (shareable, survives reload, the
 // Back button undoes a filter) and remembered in localStorage (opening the
@@ -14,6 +14,10 @@ export type FeedFilters = {
   closed: boolean
   // Jobs I marked Not interested stay hidden unless I turn this off
   hideSkipped: boolean
+  // The location label against my countries
+  location: LocationFit | null
+  // Not a filter: Reset all keeps it
+  sort: Sort
 }
 
 export const BLANK: FeedFilters = {
@@ -24,10 +28,13 @@ export const BLANK: FeedFilters = {
   fresh: false,
   closed: false,
   hideSkipped: true,
+  location: null,
+  sort: 'new',
 }
 
 const STATUS_VALUES = ['interested', 'not_interested', 'applied', 'interview', 'none'] as const
 const POSTED_VALUES = ['1d', '7d', '30d'] as const
+const LOCATION_VALUES = ['fits', 'unclear', 'no'] as const
 
 // The page URL: short names, only what differs from BLANK
 export function toSearch(f: FeedFilters): URLSearchParams {
@@ -39,6 +46,8 @@ export function toSearch(f: FeedFilters): URLSearchParams {
   if (f.fresh) p.set('new', '1')
   if (f.closed) p.set('closed', '1')
   if (!f.hideSkipped) p.set('skipped', 'show')
+  if (f.location) p.set('location', f.location)
+  if (f.sort === 'fit') p.set('sort', 'fit')
   return p
 }
 
@@ -56,6 +65,8 @@ export function fromSearch(p: URLSearchParams): FeedFilters {
     fresh: p.get('new') === '1',
     closed: p.get('closed') === '1',
     hideSkipped: p.get('skipped') !== 'show',
+    location: pick(LOCATION_VALUES, p.get('location')),
+    sort: p.get('sort') === 'fit' ? 'fit' : 'new',
   }
 }
 
@@ -69,6 +80,9 @@ export function toApiParams(f: FeedFilters): URLSearchParams {
   if (f.fresh) p.set('new', 'true')
   if (f.closed) p.set('closed', 'include')
   if (f.hideSkipped) p.set('notInterested', 'hide')
+  if (f.location) p.set('location', f.location)
+  // The facets ignore it
+  if (f.sort === 'fit') p.set('sort', 'fit')
   return p
 }
 
@@ -81,7 +95,8 @@ export function activeCount(f: FeedFilters): number {
     (f.posted ? 1 : 0) +
     (f.fresh ? 1 : 0) +
     (f.closed ? 1 : 0) +
-    (f.hideSkipped ? 0 : 1)
+    (f.hideSkipped ? 0 : 1) +
+    (f.location ? 1 : 0)
   )
 }
 

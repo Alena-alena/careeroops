@@ -7,6 +7,7 @@ import {
   Put,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { MatchingService } from '../matching/matching.service.js';
 import {
   ProfileRepository,
   StaleProfileError,
@@ -64,7 +65,10 @@ const profileBody = z.object({
 
 @Controller()
 export class ProfileController {
-  constructor(private readonly profiles: ProfileRepository) {}
+  constructor(
+    private readonly profiles: ProfileRepository,
+    private readonly matching: MatchingService,
+  ) {}
 
   // My profile; version 0 and empty lists before the first save
   @Get('profile')
@@ -95,7 +99,12 @@ export class ProfileController {
       skills: [...new Set(f.skills)],
     }));
     try {
-      return await this.profiles.save({ ...input, facts }, version);
+      const saved = await this.profiles.save({ ...input, facts }, version);
+      // Every job's fit counted again before answering, so the feed the
+      // page goes to next shows scores for this version. Code only, free;
+      // a failure is logged and the next refresh catches up.
+      await this.matching.refresh();
+      return saved;
     } catch (err) {
       if (err instanceof StaleProfileError) {
         throw new ConflictException({

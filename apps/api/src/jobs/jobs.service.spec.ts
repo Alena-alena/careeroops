@@ -3,8 +3,11 @@ import { decodeCursor } from './feed.js';
 import type { JobListItem, FeedRepository } from './feed.repository.js';
 import { JobsService } from './jobs.service.js';
 
-const job = (id: number): JobListItem & { cursorAt: string } => ({
+const job = (
+  id: number,
+): JobListItem & { cursorAt: string; fitKey: number } => ({
   cursorAt: `2026-11-${10 + id}T00:00:00.000001Z`,
+  fitKey: 150 + id,
   id,
   title: `Job ${id}`,
   company: { id: 1, name: 'Acme' },
@@ -16,6 +19,7 @@ const job = (id: number): JobListItem & { cursorAt: string } => ({
   closedAt: null,
   isNew: false,
   application: null,
+  match: null,
 });
 
 describe('JobsService', () => {
@@ -32,6 +36,7 @@ describe('JobsService', () => {
     new: false,
     closed: 'hide' as const,
     notInterested: 'show' as const,
+    sort: 'new' as const,
     limit: 2,
   };
 
@@ -42,14 +47,29 @@ describe('JobsService', () => {
 
     const page = await service.feed(query);
 
-    expect(feed).toHaveBeenCalledWith(expect.anything(), undefined, 3);
+    expect(feed).toHaveBeenCalledWith(expect.anything(), undefined, 3, 'new');
     expect(page.items.map((j) => j.id)).toEqual([3, 2]);
     expect(decodeCursor(page.nextCursor!)).toEqual({
       at: '2026-11-12T00:00:00.000001Z',
       id: 2,
     });
-    // The cursor helper field is not part of the answer
+    // The cursor helper fields are not part of the answer
     expect(page.items[0]).not.toHaveProperty('cursorAt');
+    expect(page.items[0]).not.toHaveProperty('fitKey');
+  });
+
+  it('puts the fit key in the cursor when sorted by fit', async () => {
+    feed.mockResolvedValue([job(3), job(2), job(1)]);
+
+    const page = await service.feed({ ...query, sort: 'fit' });
+
+    expect(decodeCursor(page.nextCursor!, 'fit')).toEqual({
+      at: '2026-11-12T00:00:00.000001Z',
+      id: 2,
+      fit: 152,
+    });
+    // A cursor of one order is no place in the other
+    expect(() => decodeCursor(page.nextCursor!, 'new')).toThrow();
   });
 
   it('gives no cursor on the last page', async () => {

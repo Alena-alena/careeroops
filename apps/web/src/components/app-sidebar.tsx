@@ -106,7 +106,7 @@ function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: L
         tooltip={label}
         className={cn(
           SIDE_ROW,
-          'text-muted-foreground hover:bg-muted hover:text-foreground data-active:font-semibold data-active:text-primary data-active:hover:bg-sidebar-accent data-active:hover:text-primary',
+          'text-muted-foreground no-underline hover:bg-muted hover:text-foreground data-active:font-semibold data-active:text-primary data-active:hover:bg-sidebar-accent data-active:hover:text-primary',
         )}
       >
         <NavLink to={to}>

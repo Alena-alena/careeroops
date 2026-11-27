@@ -412,3 +412,35 @@ export const cvFiles = pgTable('cv_files', {
   sha256: text().notNull().unique(),
   uploadedAt: createdAt(),
 });
+
+export const locationFit = pgEnum('location_fit', ['fits', 'no', 'unclear']);
+export const matchFilter = pgEnum('match_filter', ['location', 'role']);
+
+// How each job fits my profile, counted by code without AI (M5): a score,
+// the location label and the rule that set it aside, if any. Free to
+// recount, so MatchingService.refresh() redoes every row whose profile
+// version or job content changed. Separate from jobs, which ingestion
+// overwrites.
+export const jobMatches = pgTable('job_matches', {
+  jobId: integer()
+    .primaryKey()
+    .references(() => jobs.id, { onDelete: 'cascade' }),
+  // What it was counted from: a row with another profile version, another
+  // job hash or older counting rules (MATCHER_VERSION) is counted again
+  profileVersion: integer().notNull(),
+  contentHash: text().notNull(),
+  matcherVersion: integer().notNull(),
+  score: integer().notNull(),
+  // Null while my profile names no countries
+  location: locationFit(),
+  // As the posting states it; null when it doesn't
+  workMode: workMode(),
+  // The skills the posting names, with my level of each (null: I don't have it)
+  skills: jsonb()
+    .$type<{ name: string; level: 'strong' | 'some' | 'learning' | null }[]>()
+    .notNull(),
+  // The target role the title matches
+  role: text(),
+  filteredBy: matchFilter(),
+  computedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});

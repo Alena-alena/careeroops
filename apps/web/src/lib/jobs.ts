@@ -14,6 +14,25 @@ export type Application = {
   updatedAt: string
 }
 
+export type SkillLevel = 'strong' | 'some' | 'learning'
+export type LocationFit = 'fits' | 'unclear' | 'no'
+
+// How a job fits my profile, counted by code without AI
+// (apps/api/src/matching/score.ts)
+export type Match = {
+  // 0–100: skills 70, location 15, work format 15
+  score: number
+  // Null while my profile names no countries
+  location: LocationFit | null
+  workMode: 'remote' | 'hybrid' | 'office' | null
+  // The skills the posting names, in its order, with my level (null: I lack it)
+  skills: { name: string; level: SkillLevel | null }[]
+  // The target role the title matches
+  role: string | null
+  // The rule that set the job aside, if one did
+  filteredBy: 'location' | 'role' | null
+}
+
 export type JobListItem = {
   id: number
   title: string
@@ -27,6 +46,8 @@ export type JobListItem = {
   application: Application | null
   // Where it came from ("via Greenhouse"); null once the source is deleted
   provider: Provider | null
+  // Null until the profile is first saved
+  match: Match | null
 }
 
 export type JobDetail = JobListItem & {
@@ -56,6 +77,8 @@ export type Facets = {
   companies: { id: number; name: string; count: number }[]
   statuses: { value: ApplicationStatus | 'none'; count: number }[]
   posted: Record<Posted, number>
+  // All 0 while my profile names no countries
+  locations: Record<LocationFit, number>
   new: number
   matching: number
   all: number
@@ -68,6 +91,14 @@ export const STATUSES: [ApplicationStatus, string][] = [
   ['applied', 'Applied'],
   ['interview', 'Interview'],
 ]
+
+export const LOCATIONS: [LocationFit, string][] = [
+  ['fits', 'Fits my countries'],
+  ['unclear', 'Unclear'],
+  ['no', 'Doesn’t fit'],
+]
+
+export type Sort = 'new' | 'fit'
 
 export const POSTED: [Posted, string][] = [
   ['1d', 'Last 24 hours'],

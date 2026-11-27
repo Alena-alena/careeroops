@@ -1,0 +1,45 @@
+import { matchRole } from './roles.js';
+
+describe('matchRole', () => {
+  const roles = ['Frontend Engineer', 'Forward Deployed Engineer'];
+
+  it.each([
+    ['the same title', 'Frontend Engineer'],
+    ['with a level', 'Senior Frontend Engineer'],
+    ['with the qualifier as its own part', 'Software Engineer, Front-end'],
+    [
+      'with the qualifier after a dash',
+      'Software Engineer - Frontend (Remote)',
+    ],
+    ['developer for engineer', 'Front End Developer'],
+  ])('matches %s', (_, title) => {
+    expect(matchRole(title, roles)).toBe('Frontend Engineer');
+  });
+
+  it('answers the first role that matches', () => {
+    expect(matchRole('Staff Forward Deployed Engineer, EMEA', roles)).toBe(
+      'Forward Deployed Engineer',
+    );
+  });
+
+  it('is null for a title that is none of my roles', () => {
+    expect(matchRole('Backend Engineer', roles)).toBeNull();
+    expect(matchRole('Account Executive', roles)).toBeNull();
+  });
+
+  it('needs the role words together, not scattered over the title', () => {
+    expect(
+      matchRole('Product Security Engineer', ['Product Engineer']),
+    ).toBeNull();
+  });
+
+  it('ignores a remark in brackets', () => {
+    expect(
+      matchRole('Product Manager (ex-product engineer)', ['Product Engineer']),
+    ).toBeNull();
+  });
+
+  it('is undefined while I have no target roles: no title is off target', () => {
+    expect(matchRole('Account Executive', [])).toBeUndefined();
+  });
+});

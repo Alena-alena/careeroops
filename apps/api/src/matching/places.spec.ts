@@ -1,0 +1,64 @@
+import { locationFit, workModeOf } from './places.js';
+
+describe('locationFit', () => {
+  const mine = ['Poland', 'Germany'];
+
+  it.each([
+    ['my country by name', 'Remote · Poland, Germany'],
+    ['a city in my country', 'Hybrid · Warsaw'],
+    ['the local name with accents', 'Kraków, Polska'],
+    ['a region that covers my country', 'Remote (Europe)'],
+    ['the EU in capitals', 'Remote · EU'],
+    ['EMEA', 'Remote · EMEA'],
+    ['a time zone of my region', 'Remote, CET ±2h'],
+    ['anywhere', 'Anywhere in the world'],
+    ['one of several places', 'New York; Berlin'],
+  ])('fits for %s', (_, raw) => {
+    expect(locationFit(raw, mine)).toBe('fits');
+  });
+
+  it.each([
+    ['another country only', 'Remote · US only'],
+    ['a city elsewhere', 'London, UK'],
+    ['a region without my countries', 'Remote - LATAM'],
+    ['North America', 'Remote (North America)'],
+  ])("doesn't fit for %s", (_, raw) => {
+    expect(locationFit(raw, mine)).toBe('no');
+  });
+
+  it.each([
+    ['plain Remote', 'Remote'],
+    ['an empty line', ''],
+    ['no line', null],
+    ['a city the list does not know', 'Springfield'],
+  ])('is unclear for %s', (_, raw) => {
+    expect(locationFit(raw, mine)).toBe('unclear');
+  });
+
+  it('does not read ordinary words as places', () => {
+    // "us" and "eu" in lower case, "Austin" inside no word, "Georgia" unknown
+    expect(locationFit('Join us, remote', mine)).toBe('unclear');
+    expect(locationFit('Austinville', mine)).toBe('unclear');
+  });
+
+  it('prefers the longer name: Latin America is not the United States', () => {
+    expect(locationFit('Latin America', ['United States'])).toBe('no');
+  });
+
+  it('is null while I have named no countries', () => {
+    expect(locationFit('Remote · Poland', [])).toBeNull();
+  });
+});
+
+describe('workModeOf', () => {
+  it.each([
+    ['remote', ['Engineer', 'Remote · EU']],
+    ['hybrid', ['Engineer', 'Hybrid · Warsaw']],
+    ['hybrid', ['Engineer (Remote or Hybrid)', null]],
+    ['office', ['Engineer', 'On-site, Berlin']],
+    ['office', ['Engineer', 'Berlin (in office)']],
+    [null, ['Engineer', 'Berlin']],
+  ] as const)('reads %s', (mode, texts) => {
+    expect(workModeOf(...texts)).toBe(mode);
+  });
+});

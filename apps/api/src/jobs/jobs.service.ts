@@ -29,26 +29,28 @@ export class JobsService {
   async feed({
     cursor,
     limit,
+    sort,
     ...filters
   }: FeedQuery): Promise<{ items: JobListItem[]; nextCursor: string | null }> {
     // One row more than asked: if it comes back, there is a next page
     const rows = await this.jobs.feed(
       filters,
-      cursor ? decodeCursor(cursor) : undefined,
+      cursor ? decodeCursor(cursor, sort) : undefined,
       limit + 1,
+      sort,
     );
     const page = rows.slice(0, limit);
     const last = page.at(-1);
     return {
-      // cursorAt only feeds the cursor; it is not part of a card
-      items: page.map((row) => {
-        const item: JobListItem & { cursorAt?: string } = { ...row };
-        delete item.cursorAt;
-        return item;
-      }),
+      // cursorAt and fitKey only feed the cursor; they are not part of a card
+      items: page.map(({ cursorAt: _at, fitKey: _fit, ...item }) => item),
       nextCursor:
         rows.length > limit && last
-          ? encodeCursor({ at: last.cursorAt, id: last.id })
+          ? encodeCursor({
+              at: last.cursorAt,
+              id: last.id,
+              ...(sort === 'fit' && { fit: last.fitKey }),
+            })
           : null,
     };
   }

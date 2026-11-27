@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
-import { applicationStatus } from '../db/schema.js';
+import { applicationStatus, locationFit } from '../db/schema.js';
 
 const INT_MAX = 2_147_483_647;
 
@@ -45,10 +45,15 @@ export const feedFilters = z.object({
     .transform((v) => v === 'true'),
   // Closed jobs are hidden unless asked for
   closed: z.enum(['hide', 'include', 'only']).default('hide'),
+  // The location label code gave the job against my countries
+  location: z.enum(locationFit.enumValues).optional(),
 });
 export type FeedFilters = z.infer<typeof feedFilters>;
 
 export const feedQuery = feedFilters.extend({
+  // Newest first, or best fit first: by score, jobs a rule set aside after
+  // the rest, newest first within a score
+  sort: z.enum(['new', 'fit']).default('new'),
   cursor: z.string().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
 });
@@ -57,20 +62,39 @@ export type FeedQuery = z.infer<typeof feedQuery>;
 // Where the previous page ended: the feed is ordered by (first_seen_at, id)
 // descending, so the next page starts strictly below this pair. `at` is the
 // time as Postgres wrote it, to the microsecond: a JS Date keeps only
-// milliseconds, and a cut time would skip rows that share it.
-export type Cursor = { at: string; id: number };
+// milliseconds, and a cut time would skip rows that share it. Sorted by fit,
+// the order is (fit key, first_seen_at, id) and the cursor carries the key.
+export type Cursor = { at: string; id: number; fit?: number };
 
-// Opaque to the client: base64url of [ISO time, id]. Opaque so the client
-// never builds or edits one, and the order can change without breaking it.
-export function encodeCursor({ at, id }: Cursor): string {
-  return Buffer.from(JSON.stringify([at, id])).toString('base64url');
+// Opaque to the client: base64url of [ISO time, id] or [ISO time, id, fit
+// key]. Opaque so the client never builds or edits one, and the order can
+// change without breaking it.
+export function encodeCursor({ at, id, fit }: Cursor): string {
+  const parts = fit === undefined ? [at, id] : [at, id, fit];
+  return Buffer.from(JSON.stringify(parts)).toString('base64url');
 }
 
-export function decodeCursor(cursor: string): Cursor {
+// A cursor from the other sort is refused too: it marks a place in another
+// order
+export function decodeCursor(
+  cursor: string,
+  sort: 'new' | 'fit' = 'new',
+): Cursor {
   try {
-    const [at, id] = z
-      .tuple([z.iso.datetime(), z.number().int().positive().max(INT_MAX)])
-      .parse(JSON.parse(Buffer.from(cursor, 'base64url').toString()));
+    const head = [
+      z.iso.datetime(),
+      z.number().int().positive().max(INT_MAX),
+    ] as const;
+    const parts = JSON.parse(
+      Buffer.from(cursor, 'base64url').toString(),
+    ) as unknown;
+    if (sort === 'fit') {
+      const [at, id, fit] = z
+        .tuple([...head, z.number().int().min(-1).max(1000)])
+        .parse(parts);
+      return { at, id, fit };
+    }
+    const [at, id] = z.tuple([...head]).parse(parts);
     return { at, id };
   } catch {
     throw new BadRequestException({

@@ -19,11 +19,11 @@ export const PILL =
 // .btn and .btn.sm for hand-built buttons (toggles, popover footers). The
 // shadcn Button is restyled to the same look; use it for ordinary buttons.
 const BTN_BASE =
-  'inline-flex items-center justify-center gap-1.5 rounded-[9px] border whitespace-nowrap transition-colors disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex items-center justify-center gap-1.5 rounded-[9px] border whitespace-nowrap no-underline transition-colors disabled:cursor-not-allowed disabled:opacity-50'
 export const BTN = `${BTN_BASE} px-3.5 py-[7px] text-[13.5px]`
 export const BTN_SM = `${BTN_BASE} px-2.5 py-[5px] text-[12.5px]`
 // .btn plain, and .btn.primary / .btn.on (a toggle that is on)
-export const BTN_PLAIN = 'border-border bg-card text-foreground enabled:hover:border-faint'
+export const BTN_PLAIN = 'border-border bg-card text-foreground hover:border-faint'
 export const BTN_ON = 'border-primary bg-primary text-primary-foreground'
 
 // .search, .field input and textarea
@@ -35,7 +35,7 @@ export const INPUT =
 export const SELECT = `${INPUT} select-field pr-9`
 
 // .linkbtn
-export const LINK_BTN = 'text-[12.5px] font-medium text-primary hover:underline disabled:opacity-50'
+export const LINK_BTN = 'text-[12.5px] font-medium text-primary disabled:opacity-50'
 
 // .seg2: a segmented switch; the picked segment is raised on the surface
 export const SEG = 'inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-muted p-[3px]'

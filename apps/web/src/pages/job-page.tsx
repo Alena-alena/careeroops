@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { SentWith, StatusButtons } from '@/components/jobs/status-buttons'
 import { PageTitle } from '@/components/page-title'
+import { FitScore, LocationPill, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { Logo } from '@/components/jobs/job-card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSaveApplication } from '@/hooks/use-save-application'
@@ -36,7 +37,7 @@ export function JobPage() {
     // The prototype's back link: accent, no underline
     <Link
       to="/feed"
-      className="self-start text-primary no-underline hover:underline"
+      className="self-start text-primary no-underline"
       // Came here from the feed: one step back returns to it as it was, with
       // every Show more page still in the cache. A direct link (no history
       // in the app: key "default") opens the feed fresh.
@@ -202,6 +203,24 @@ export function JobPage() {
               <span className={cn(PILL, 'bg-ok-bg text-ok')}>Applied {formatDate(j.application.appliedAt)}</span>
             )}
           </div>
+        )}
+        {/* The prototype's score row: the score, then the location and the
+            target role. Here a fitting location is said too, not only a
+            problem. */}
+        {j.match && (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              <FitScore match={j.match} />
+              {j.match.location === 'fits' ? (
+                <span className={cn(PILL, 'bg-ok-bg text-ok')}>Location fits</span>
+              ) : (
+                <LocationPill match={j.match} />
+              )}
+              {j.match.role && <span className={cn(PILL, 'bg-accent text-primary')}>Target role: {j.match.role}</span>}
+            </div>
+            <RuleNote job={j} match={j.match} />
+            <SkillsRow match={j.match} />
+          </>
         )}
         <StatusButtons job={j} size="md" />
         <SentWith job={j} />

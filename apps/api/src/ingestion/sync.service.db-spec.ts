@@ -14,10 +14,14 @@ import { asc, eq } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import { connectTestDb, resetTestDb } from '../../test/test-db.js';
 import type { Db } from '../db/db.module.js';
+import { MatchesRepository } from '../matching/matches.repository.js';
+import { MatchingService } from '../matching/matching.service.js';
+import { ProfileRepository } from '../profile/profile.repository.js';
 import {
   applications,
   companies,
   ingestRuns,
+  jobMatches,
   jobs,
   sources,
 } from '../db/schema.js';
@@ -68,6 +72,7 @@ describe('SyncService.syncSource (database)', () => {
       adapters,
       new JobsRepository(db),
       new RunsRepository(db),
+      new MatchingService(new ProfileRepository(db), new MatchesRepository(db)),
       { preset: () => policy } as unknown as ResilienceService,
     );
   });
@@ -122,6 +127,28 @@ describe('SyncService.syncSource (database)', () => {
     await expect(service.syncSource(search)).resolves.toMatchObject({
       closedCount: 1,
     });
+  });
+
+  it('counts the fit of the jobs it brings in', async () => {
+    await new ProfileRepository(db).save(
+      {
+        currency: 'EUR',
+        workModes: [],
+        countries: ['Poland'],
+        language: 'English',
+        facts: [],
+        skills: [],
+        roles: [],
+      },
+      0,
+    );
+    fetchJobs.mockResolvedValue([boardJob('1')]);
+
+    await service.syncSource(sourceId);
+
+    expect(await db.select().from(jobMatches)).toEqual([
+      expect.objectContaining({ profileVersion: 1 }),
+    ]);
   });
 
   it('saves the jobs and records a succeeded run with the counts', async () => {

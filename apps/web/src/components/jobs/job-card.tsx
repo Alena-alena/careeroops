@@ -1,4 +1,5 @@
 import { Link } from 'react-router'
+import { FitScore, LocationPill, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { StatusButtons } from '@/components/jobs/status-buttons'
 import { daysAgo, formatDate, safeUrl, shortLocation } from '@/lib/format'
 import { aggregatorOf, type JobListItem } from '@/lib/jobs'
@@ -7,13 +8,15 @@ import { CARD, CARD_LOW, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // One job in the feed, as in the prototype minus what the AI adds later
-// (fit score, verdict, summary, must-haves: M6)
+// (verdict, summary: M6). The fit score, location label and skills are
+// counted by code.
 export function JobCard({ job }: { job: JobListItem }) {
   const original = safeUrl(job.applyUrl)
   // An aggregator's terms: name it as the source, next to its link
   const via = aggregatorOf(job)
   const posted = job.postedAt ? daysAgo(job.postedAt) : `found ${daysAgo(job.firstSeenAt)}`
-  const low = job.closedAt || job.application?.status === 'not_interested'
+  const match = job.match
+  const low = job.closedAt || job.application?.status === 'not_interested' || match?.filteredBy
   return (
     <article className={cn(CARD, job.isNew && !low && 'border-primary', low && CARD_LOW)}>
       <div className="flex items-start gap-3.5">
@@ -32,13 +35,22 @@ export function JobCard({ job }: { job: JobListItem }) {
             {[job.company.name, shortLocation(job.locationRaw), posted].filter(Boolean).join(' · ')}
           </span>
         </div>
+        {/* The prototype's .scorebox */}
+        {match && (
+          <div className="flex shrink-0 flex-col items-end gap-1.5">
+            <FitScore match={match} />
+          </div>
+        )}
       </div>
       {/* Exceptions only, as in the prototype: a pill appears when something is off */}
-      {job.closedAt && (
+      {(job.closedAt || (match && match.location !== 'fits' && match.location !== null && !match.filteredBy)) && (
         <div className="flex flex-wrap gap-2">
-          <span className={cn(PILL, 'bg-bad-bg text-bad')}>Closed {formatDate(job.closedAt)}</span>
+          {job.closedAt && <span className={cn(PILL, 'bg-bad-bg text-bad')}>Closed {formatDate(job.closedAt)}</span>}
+          {match && !match.filteredBy && <LocationPill match={match} />}
         </div>
       )}
+      {match && <RuleNote job={job} match={match} />}
+      {match && <SkillsRow match={match} />}
       {job.application?.note && (
         <p className="line-clamp-2 border-l-2 pl-3 text-[13px] text-muted-foreground">{job.application.note}</p>
       )}

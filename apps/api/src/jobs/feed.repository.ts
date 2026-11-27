@@ -20,6 +20,7 @@ import {
   applications,
   companies,
   ingestRuns,
+  jobMatches,
   jobSnapshots,
   jobs,
   sources,
@@ -42,6 +43,16 @@ export type ApplicationView = {
   updatedAt: Date;
 };
 
+// How the job fits my profile, counted by code (MatchingService)
+export type MatchView = {
+  score: number;
+  location: (typeof jobMatches.$inferSelect)['location'];
+  workMode: (typeof jobMatches.$inferSelect)['workMode'];
+  skills: (typeof jobMatches.$inferSelect)['skills'];
+  role: string | null;
+  filteredBy: (typeof jobMatches.$inferSelect)['filteredBy'];
+};
+
 // One card of the feed
 export type JobListItem = {
   id: number;
@@ -57,6 +68,8 @@ export type JobListItem = {
   application: ApplicationView | null;
   // Where it came from ("via Greenhouse"); null once the source is deleted
   provider: Provider | null;
+  // Null until my profile is first saved and the job is counted
+  match: MatchView | null;
 };
 
 // The job page: the card plus the text and where it came from
@@ -84,6 +97,8 @@ export type JobDetail = JobListItem & {
 
 export type Facets = {
   companies: { id: number; name: string; count: number }[];
+  // Jobs by location label; all 0 while my profile names no countries
+  locations: Record<'fits' | 'unclear' | 'no', number>;
   statuses: { value: StatusFilter; count: number }[];
   posted: Record<Posted, number>;
   new: number;
@@ -95,7 +110,7 @@ export type Facets = {
 // A facet ignores its own filter: the company list shows how many jobs each
 // company has under the other filters, so picking a second company is
 // still possible after picking one
-type FacetName = 'company' | 'status' | 'posted' | 'new';
+type FacetName = 'company' | 'status' | 'posted' | 'new' | 'location';
 
 // The date the feed filters "posted within" on: the board's own date when it
 // gives one, else the day the radar first saw the job
@@ -104,6 +119,11 @@ const postedOn = sql`coalesce(${jobs.postedAt}, ${jobs.firstSeenAt})`;
 // Computed by Postgres, not by the API: first_seen_at is written with the
 // database clock, so both sides of the comparison use the same clock
 const daysAgo = (days: number) => sql`now() - make_interval(days => ${days})`;
+
+// "Best fit first" in one number, highest first: jobs no rule set aside
+// (101–201) above those a rule did (0–100), each by score; -1 for a job not
+// counted yet. One key keeps keyset pagination a single row comparison.
+const fitKey = sql<number>`coalesce(case when ${jobMatches.filteredBy} is null then 101 else 0 end + ${jobMatches.score}, -1)`;
 
 @Injectable()
 export class FeedRepository {
@@ -158,6 +178,9 @@ export class FeedRepository {
         ? gte(postedOn, daysAgo(POSTED_DAYS[f.posted]))
         : undefined,
       f.new && skip !== 'new' ? this.isNew() : undefined,
+      f.location && skip !== 'location'
+        ? eq(jobMatches.location, f.location)
+        : undefined,
     );
   }
 
@@ -181,6 +204,13 @@ export class FeedRepository {
       applicationAppliedAt: applications.appliedAt,
       applicationCvId: applications.cvId,
       applicationUpdatedAt: applications.updatedAt,
+      // Flat for the same reason; the score is NOT NULL in a row
+      matchScore: jobMatches.score,
+      matchLocation: jobMatches.location,
+      matchWorkMode: jobMatches.workMode,
+      matchSkills: jobMatches.skills,
+      matchRole: jobMatches.role,
+      matchFilteredBy: jobMatches.filteredBy,
     };
   }
 
@@ -193,25 +223,35 @@ export class FeedRepository {
     filters: FeedFilters,
     after: Cursor | undefined,
     limit: number,
-  ): Promise<(JobListItem & { cursorAt: string })[]> {
+    sort: 'new' | 'fit' = 'new',
+  ): Promise<(JobListItem & { cursorAt: string; fitKey: number })[]> {
+    const byFit = sort === 'fit';
     const rows = await this.db
       .select({
         ...this.listColumns(),
         cursorAt: sql<string>`to_char(${jobs.firstSeenAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        fitKey,
       })
       .from(jobs)
       .innerJoin(companies, eq(companies.id, jobs.companyId))
       .leftJoin(applications, eq(applications.jobId, jobs.id))
+      .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
       .leftJoin(sources, eq(sources.id, jobs.sourceId))
       .where(
         and(
           this.where(filters),
-          after
-            ? sql`(${jobs.firstSeenAt}, ${jobs.id}) < (${after.at}::timestamptz, ${after.id})`
-            : undefined,
+          after && byFit
+            ? sql`(${fitKey}, ${jobs.firstSeenAt}, ${jobs.id}) < (${after.fit ?? -1}, ${after.at}::timestamptz, ${after.id})`
+            : after
+              ? sql`(${jobs.firstSeenAt}, ${jobs.id}) < (${after.at}::timestamptz, ${after.id})`
+              : undefined,
         ),
       )
-      .orderBy(desc(jobs.firstSeenAt), desc(jobs.id))
+      .orderBy(
+        ...(byFit ? [desc(fitKey)] : []),
+        desc(jobs.firstSeenAt),
+        desc(jobs.id),
+      )
       .limit(limit);
     return rows.map(withApplication);
   }
@@ -224,13 +264,18 @@ export class FeedRepository {
       sql<number>`count(*) filter (where ${postedOn} >= ${daysAgo(days)})`.mapWith(
         Number,
       );
-    const [byCompany, byStatus, [posted], [fresh], [totals]] =
+    const countLocation = (value: 'fits' | 'unclear' | 'no') =>
+      sql<number>`count(*) filter (where ${jobMatches.location} = ${value})`.mapWith(
+        Number,
+      );
+    const [byCompany, byStatus, [posted], [fresh], [totals], [locations]] =
       await Promise.all([
         this.db
           .select({ id: companies.id, name: companies.name, count: count() })
           .from(jobs)
           .innerJoin(companies, eq(companies.id, jobs.companyId))
           .leftJoin(applications, eq(applications.jobId, jobs.id))
+          .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
           .where(this.where(filters, 'company'))
           .groupBy(companies.id, companies.name)
           .orderBy(desc(count()), companies.name),
@@ -239,6 +284,7 @@ export class FeedRepository {
           .from(jobs)
           .innerJoin(companies, eq(companies.id, jobs.companyId))
           .leftJoin(applications, eq(applications.jobId, jobs.id))
+          .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
           .where(this.where(filters, 'status'))
           .groupBy(statusValue),
         // One pass, three counts
@@ -251,6 +297,7 @@ export class FeedRepository {
           .from(jobs)
           .innerJoin(companies, eq(companies.id, jobs.companyId))
           .leftJoin(applications, eq(applications.jobId, jobs.id))
+          .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
           .where(this.where(filters, 'posted')),
         this.db
           .select({
@@ -261,6 +308,7 @@ export class FeedRepository {
           .from(jobs)
           .innerJoin(companies, eq(companies.id, jobs.companyId))
           .leftJoin(applications, eq(applications.jobId, jobs.id))
+          .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
           .where(this.where(filters, 'new')),
         // "N of M jobs": N under every filter, M under none but closed (the
         // same jobs the feed would show with every filter reset)
@@ -275,6 +323,7 @@ export class FeedRepository {
           .from(jobs)
           .innerJoin(companies, eq(companies.id, jobs.companyId))
           .leftJoin(applications, eq(applications.jobId, jobs.id))
+          .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
           .where(
             this.where({
               q: undefined,
@@ -283,9 +332,21 @@ export class FeedRepository {
               notInterested: 'show',
             }),
           ),
+        this.db
+          .select({
+            fits: countLocation('fits'),
+            unclear: countLocation('unclear'),
+            no: countLocation('no'),
+          })
+          .from(jobs)
+          .innerJoin(companies, eq(companies.id, jobs.companyId))
+          .leftJoin(applications, eq(applications.jobId, jobs.id))
+          .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
+          .where(this.where(filters, 'location')),
       ]);
     return {
       companies: byCompany,
+      locations,
       statuses: byStatus,
       posted,
       new: fresh.count,
@@ -319,6 +380,7 @@ export class FeedRepository {
       .from(jobs)
       .innerJoin(companies, eq(companies.id, jobs.companyId))
       .leftJoin(applications, eq(applications.jobId, jobs.id))
+      .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
       .leftJoin(sources, eq(sources.id, jobs.sourceId))
       .leftJoin(jobSnapshots, eq(jobSnapshots.jobId, jobs.id))
       .where(eq(jobs.id, id));
@@ -447,6 +509,12 @@ function withApplication<
     applicationAppliedAt: Date | null;
     applicationCvId: number | null;
     applicationUpdatedAt: Date | null;
+    matchScore: number | null;
+    matchLocation: MatchView['location'];
+    matchWorkMode: MatchView['workMode'];
+    matchSkills: MatchView['skills'] | null;
+    matchRole: string | null;
+    matchFilteredBy: MatchView['filteredBy'];
   },
 >({
   applicationStatus: status,
@@ -454,6 +522,12 @@ function withApplication<
   applicationAppliedAt: appliedAt,
   applicationCvId: cvId,
   applicationUpdatedAt: updatedAt,
+  matchScore: score,
+  matchLocation: location,
+  matchWorkMode: workMode,
+  matchSkills: skills,
+  matchRole: role,
+  matchFilteredBy: filteredBy,
   ...job
 }: T) {
   return {
@@ -461,5 +535,9 @@ function withApplication<
     application: updatedAt
       ? { status, note, appliedAt, cvId, updatedAt }
       : null,
+    match:
+      score === null || skills === null
+        ? null
+        : { score, location, workMode, skills, role, filteredBy },
   };
 }
