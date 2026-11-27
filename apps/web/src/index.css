@@ -8,6 +8,10 @@
 /* `dark:` utilities apply under <html class="dark"> (set in index.html) */
 @custom-variant dark (&:is(.dark *));
 
+/* `narrow:` the prototype's 760px-and-below layout (menu on top). The same
+   query is in app-shell.tsx; keep them identical */
+@custom-variant narrow (@media (max-width: 760px));
+
 /* Meadow tokens from the prototype, under shadcn's variable names */
 :root {
   --background: #f3f5f0;

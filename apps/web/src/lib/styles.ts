@@ -41,3 +41,17 @@ export const LINK_BTN = 'text-[12.5px] font-medium text-primary hover:underline 
 export const SEG = 'inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-muted p-[3px]'
 export const SEG_ITEM = 'rounded-[7px] px-3 py-[5px] text-[13.5px] whitespace-nowrap text-muted-foreground'
 export const SEG_ON = 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(20,30,20,.06)]'
+
+// .main's side padding; a full-bleed strip (.fsticky) pulls out by the same
+// amount and pads back in, so the main area and the strip stay in step
+export const MAIN_PAD_X = 'px-[max(16px,min(36px,4vw))]'
+export const MAIN_BLEED_X = '-mx-[max(16px,min(36px,4vw))]'
+
+// .nav a: a row of the sidebar menu, 8px 10px, an icon 10px from its label.
+// Collapsed to the rail it is a 35px square around the icon (.side.rail .nav a)
+export const SIDE_ROW =
+  'h-auto gap-2.5 rounded-[8px] px-2.5 py-2 leading-normal [&_svg]:size-[17px] group-data-[collapsible=icon]:size-[35px]! group-data-[collapsible=icon]:p-[9px]!'
+// .navtoggle: the quieter rows at the foot of the sidebar (status, theme, Collapse)
+export const SIDE_FOOT_ROW = `${SIDE_ROW} text-[13px] text-faint hover:bg-muted hover:text-foreground data-open:hover:bg-muted data-open:hover:text-foreground`
+// The prototype draws its icons with a 1.8 stroke
+export const ICON_STROKE = 1.8

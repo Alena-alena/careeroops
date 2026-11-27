@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { activeCount, BLANK, type FeedFilters } from '@/lib/feed-filters'
 import { POSTED, STATUSES, type Facets } from '@/lib/jobs'
-import { BTN_ON, BTN_SM, INPUT, LINK_BTN } from '@/lib/styles'
+import { BTN_ON, BTN_SM, INPUT, LINK_BTN, MAIN_BLEED_X, MAIN_PAD_X } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -24,7 +24,14 @@ export function FilterBar({ filters, onChange, facets }: Props) {
   const n = activeCount(filters)
 
   return (
-    <div className="sticky top-0 z-10 -mx-6 flex flex-col gap-2.5 border-b bg-background px-6 py-2.5">
+    // Full width: out by the main area's side padding and back in by the same
+    <div
+      className={cn(
+        'sticky top-0 z-10 flex flex-col gap-2.5 border-b bg-background py-2.5',
+        MAIN_BLEED_X,
+        MAIN_PAD_X,
+      )}
+    >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
         <SearchBox value={filters.q} onChange={(q) => set({ q })} />
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick filters">

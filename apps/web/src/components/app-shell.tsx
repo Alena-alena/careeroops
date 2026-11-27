@@ -1,10 +1,25 @@
-import { useState } from 'react'
+import { useState, useSyncExternalStore, type CSSProperties } from 'react'
 import { Outlet } from 'react-router'
 import { AppSidebar } from '@/components/app-sidebar'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
+import { MAIN_PAD_X } from '@/lib/styles'
+import { cn } from '@/lib/utils'
 
 // Same pattern as the theme: no key means the default, expanded
 const SIDEBAR_KEY = 'sidebar-collapsed'
+
+// The prototype's .side is 200px open and a 60px rail collapsed
+const SIDEBAR_SIZE = { '--sidebar-width': '200px', '--sidebar-width-icon': '60px' } as CSSProperties
+
+// At 760px and below the prototype moves the menu to a bar on top and drops the
+// rail: the bar always shows the labels. The same query is the `narrow:` variant
+// in index.css; keep them identical
+const narrowQuery = window.matchMedia('(max-width: 760px)')
+
+function subscribeNarrow(onChange: () => void): () => void {
+  narrowQuery.addEventListener('change', onChange)
+  return () => narrowQuery.removeEventListener('change', onChange)
+}
 
 function sidebarWasOpen(): boolean {
   try {
@@ -25,19 +40,29 @@ function rememberSidebar(open: boolean): void {
 
 export function AppShell() {
   const [open, setOpen] = useState(sidebarWasOpen)
+  const narrow = useSyncExternalStore(subscribeNarrow, () => narrowQuery.matches)
 
   function changeOpen(next: boolean) {
+    // The top bar has nothing to collapse; Cmd/Ctrl+B there would only flip a
+    // choice you cannot see until the window is wide again
+    if (narrow) return
     setOpen(next)
     rememberSidebar(next)
   }
 
   return (
     // Controlled: the provider calls changeOpen from the Collapse button and Cmd/Ctrl+B
-    <SidebarProvider open={open} onOpenChange={changeOpen}>
+    <SidebarProvider
+      open={open || narrow}
+      onOpenChange={changeOpen}
+      style={SIDEBAR_SIZE}
+      className="narrow:flex-col"
+    >
       <AppSidebar />
       {/* min-w-0: a flex child is at least as wide as its content by default, so
-          a wide table would stretch the page instead of scrolling in its own box */}
-      <SidebarInset className="min-w-0 p-6">
+          a wide table would stretch the page instead of scrolling in its own box.
+          The prototype's .main: 28px above and below, 16 to 36px at the sides */}
+      <SidebarInset className={cn('min-w-0 py-7', MAIN_PAD_X)}>
         <Outlet />
       </SidebarInset>
     </SidebarProvider>
