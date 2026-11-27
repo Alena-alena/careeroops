@@ -9,6 +9,7 @@ import {
 import { parseBoardLink, type Provider } from './board-link.js';
 import { AdapterRegistry } from './adapters/adapter-registry.js';
 import { BoardUnavailableError } from './adapters/source-adapter.js';
+import { BoardFinder, boardUrl } from './board-finder.js';
 import { mapLimit } from './map-limit.js';
 import {
   DuplicateSourceError,
@@ -16,20 +17,24 @@ import {
   type SourceView,
 } from './sources.repository.js';
 
+// A line that was a name or a site, not a board link: how its board was
+// found, and the board's own link (what the form adds)
+type Found = { foundBy?: 'name' | 'page'; boardUrl?: string };
+
 export type CheckResult =
-  | {
+  | ({
       status: 'found';
       provider: Provider;
       boardId: string;
       companyName: string;
       jobCount: number;
-    }
-  | {
+    } & Found)
+  | ({
       status: 'duplicate';
       provider: Provider;
       boardId: string;
       sourceId: number;
-    }
+    } & Found)
   | { status: 'not_found'; provider: Provider; boardId: string }
   | {
       status: 'unsupported';
@@ -50,6 +55,18 @@ export type BatchItem = { link: string } & (
 // Requests to job boards at once during a list check: fast enough for 50
 // links (about 10 s), gentle enough not to look like a flood to the boards
 export const BATCH_CONCURRENCY = 5;
+
+// The board alone, without how it was found
+const pick = ({
+  provider,
+  boardId,
+}: {
+  provider: Provider;
+  boardId: string;
+}) => ({
+  provider,
+  boardId,
+});
 
 // For each line, the earlier line that names the same board (checked there
 // once), or undefined. A line that is no board link repeats an identical one.
@@ -73,6 +90,7 @@ export class SourcesService {
   constructor(
     private readonly repository: SourcesRepository,
     private readonly adapters: AdapterRegistry,
+    private readonly finder: BoardFinder,
   ) {}
 
   // Checks a pasted link without saving anything
@@ -103,31 +121,40 @@ export class SourcesService {
   // The check itself; a board that did not answer is a result, not an error.
   // Public for the background list check (ImportBatchesService).
   async inspect(link: string): Promise<InspectResult> {
-    const board = parseBoardLink(link);
+    const parsed = parseBoardLink(link);
+    // Not a board link: a company's name or site, whose board is looked for
+    const discovered = parsed ? null : await this.finder.find(link);
+    const board = parsed ?? discovered;
     if (!board) return { status: 'unsupported', provider: null, boardId: null };
+    const found: Found = discovered
+      ? { foundBy: discovered.foundBy, boardUrl: boardUrl(discovered) }
+      : {};
     // A recognised link of a system with no adapter yet is unsupported
     // they are unsupported
     const adapter = this.adapters.get(board.provider);
-    if (!adapter) return { status: 'unsupported', ...board };
+    if (!adapter) return { status: 'unsupported', ...pick(board) };
 
     // Before the network call: a board already added needs no request
     const sourceId = await this.repository.findIdByBoard(board);
-    if (sourceId !== null) return { status: 'duplicate', ...board, sourceId };
+    if (sourceId !== null) {
+      return { status: 'duplicate', ...pick(board), sourceId, ...found };
+    }
 
     try {
-      const found = await adapter.getBoard(board.boardId);
-      if (!found) return { status: 'not_found', ...board };
+      const info = await adapter.getBoard(board.boardId);
+      if (!info) return { status: 'not_found', ...pick(board) };
       return {
         status: 'found',
-        ...board,
-        companyName: found.name,
-        jobCount: found.jobCount,
+        ...pick(board),
+        companyName: info.name,
+        jobCount: info.jobCount,
+        ...found,
       };
     } catch (err) {
       if (err instanceof BoardUnavailableError) {
         // The reason (timeout, status, shape) is only in the log, not the answer
         this.logger.warn(`Check of ${board.boardId} failed: ${err.message}`);
-        return { status: 'unavailable', ...board };
+        return { status: 'unavailable', ...pick(board) };
       }
       throw err;
     }

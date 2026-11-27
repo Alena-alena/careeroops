@@ -1,3 +1,4 @@
+import { BoardFinder } from '../src/sources/board-finder.js';
 import { Test } from '@nestjs/testing';
 import { INestApplication, Logger } from '@nestjs/common';
 import request from 'supertest';
@@ -25,6 +26,10 @@ describe('API (e2e)', () => {
       // database here, so that step is stubbed
       .overrideProvider(RunsRepository)
       .useValue({ failInterrupted: vi.fn().mockResolvedValue(0) })
+      // A name or a site would be looked for on real boards and pages: no
+      // network in this test, so nothing is ever found
+      .overrideProvider(BoardFinder)
+      .useValue({ find: vi.fn().mockResolvedValue(null) })
       // The same for radar runs
       .overrideProvider(RadarRepository)
       .useValue({

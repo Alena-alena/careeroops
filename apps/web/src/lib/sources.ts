@@ -35,9 +35,13 @@ export type Source = {
   lastRun: Run | null
 }
 
+// A line that was a company's name or site, not a board link: how its board
+// was found, and the board's own link, which is what gets added
+type FoundBy = { foundBy?: 'name' | 'page'; boardUrl?: string }
+
 export type BatchItem = { link: string } & (
-  | { status: 'found'; provider: Provider; boardId: string; companyName: string; jobCount: number }
-  | { status: 'duplicate'; provider: Provider; boardId: string; sourceId: number }
+  | ({ status: 'found'; provider: Provider; boardId: string; companyName: string; jobCount: number } & FoundBy)
+  | ({ status: 'duplicate'; provider: Provider; boardId: string; sourceId: number } & FoundBy)
   | { status: 'not_found'; provider: Provider; boardId: string }
   | { status: 'unavailable'; provider: Provider; boardId: string }
   | { status: 'unsupported'; provider: Provider | null; boardId: string | null }
