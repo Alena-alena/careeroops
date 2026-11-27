@@ -78,3 +78,34 @@ export const setPaused = (id: number, paused: boolean) =>
 export const deleteSource = (id: number) =>
   api<{ deletedJobs: number; keptJobs: number }>(`/sources/${id}`, { method: 'DELETE' })
 export const syncSource = (id: number) => api<Run>(`/sources/${id}/sync`, { method: 'POST' })
+
+// Longer lists are checked on the server in the background, up to this many
+export const BACKGROUND_MAX = 1000
+
+// A background list check (apps/api/src/sources/import-batches.repository.ts)
+export type ImportBatch = {
+  id: number
+  status: 'running' | 'done'
+  total: number
+  done: number
+  createdAt: string
+  finishedAt: string | null
+}
+
+// GET /api/sources/import-batches/latest: the list, its links, counts per
+// result so far, and every line's result once it is done
+export type ImportLatest =
+  | { batch: null }
+  | {
+      batch: ImportBatch
+      links: string[]
+      counts: Partial<Record<BatchItem['status'], number>>
+      items: BatchItem[] | null
+    }
+
+export const importKey = ['sources', 'import'] as const
+
+export const startImport = (links: string[]) =>
+  api<ImportBatch>('/sources/import-batches', { method: 'POST', body: { links } })
+export const fetchImport = () => api<ImportLatest>('/sources/import-batches/latest')
+export const closeImport = (id: number) => api<void>(`/sources/import-batches/${id}`, { method: 'DELETE' })

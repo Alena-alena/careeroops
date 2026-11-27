@@ -9,15 +9,16 @@ import {
   Post,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { ImportBatchesService } from './import-batches.service.js';
 import { SourcesService } from './sources.service.js';
 
 // The pipe in setupApp validates against these; a mismatch is a 400
 const linkBody = z.object({ link: z.string().trim().min(1).max(2_000) });
 // Up to 50 links are checked while the page waits (about 10 s at 5 at a
-// time); longer lists need a background job, later work
-const batchBody = z.object({
-  links: z.array(z.string().trim().min(1).max(2_000)).min(1).max(50),
-});
+// time); longer lists, up to 1000, in the background (import-batches)
+const link = z.string().trim().min(1).max(2_000);
+const batchBody = z.object({ links: z.array(link).min(1).max(50) });
+const importBody = z.object({ links: z.array(link).min(1).max(1_000) });
 const pausedBody = z.object({ paused: z.boolean() });
 // Path params arrive as strings: coerce turns "12" into 12, "abc" fails.
 // The max is Postgres' integer limit: a bigger id can't exist, and sending
@@ -26,7 +27,10 @@ const idParam = z.coerce.number().int().positive().max(2_147_483_647);
 
 @Controller('sources')
 export class SourcesController {
-  constructor(private readonly sources: SourcesService) {}
+  constructor(
+    private readonly sources: SourcesService,
+    private readonly imports: ImportBatchesService,
+  ) {}
 
   @Get()
   list() {
@@ -52,6 +56,29 @@ export class SourcesController {
   @HttpCode(200)
   checkBatch(@Body({ schema: batchBody }) body: z.infer<typeof batchBody>) {
     return this.sources.checkBatch(body.links);
+  }
+
+  // A list of up to 1000 links, checked in the background: 202 with the
+  // list (status running); poll import-batches/latest. 409 import_busy
+  // while another list is being checked.
+  @Post('import-batches')
+  @HttpCode(202)
+  startImport(@Body({ schema: importBody }) body: z.infer<typeof importBody>) {
+    return this.imports.start(body.links);
+  }
+
+  // The newest list: { batch, counts, items } (items once it is done), or
+  // { batch: null } before the first one
+  @Get('import-batches/latest')
+  async latestImport() {
+    return (await this.imports.latest()) ?? { batch: null };
+  }
+
+  // Closes a finished list; 404 if there is none or it still runs
+  @Delete('import-batches/:id')
+  @HttpCode(204)
+  removeImport(@Param('id', { schema: idParam }) id: number) {
+    return this.imports.remove(id);
   }
 
   // Pause and resume are one field of the source, so one PATCH
