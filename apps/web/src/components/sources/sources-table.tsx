@@ -7,7 +7,7 @@ import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
-import { boardLabel, deleteSource, PROVIDER_NAME, setPaused, sourcesKey, syncSource, type Run, type Source } from '@/lib/sources'
+import { AGGREGATORS, boardLabel, deleteSource, PROVIDER_NAME, setPaused, sourcesKey, syncSource, type Run, type Source } from '@/lib/sources'
 
 const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -16,7 +16,9 @@ const errorText = (err: unknown) => (err instanceof ApiError ? err.message : 'Co
 // A source that keeps failing has probably moved to another job system
 const FAILING_HINT_DAYS = 3
 
-function LastRun({ run, syncing, failingDays }: { run: Run | null; syncing: boolean; failingDays: number }) {
+type LastRunProps = { run: Run | null; syncing: boolean; failingDays: number; aggregator: boolean }
+
+function LastRun({ run, syncing, failingDays, aggregator }: LastRunProps) {
   if (syncing || run?.status === 'running') {
     return (
       <Badge variant="secondary">
@@ -40,9 +42,17 @@ function LastRun({ run, syncing, failingDays }: { run: Run | null; syncing: bool
         <Badge variant="bad" title={`Failed ${failingDays} days in a row: ${run.error ?? 'no answer'}`}>
           Failing {failingDays} days
         </Badge>
-        <div className="truncate text-xs text-faint" title="Moved to another system? Paste its new careers link above.">
-          Moved? Add its new link.
-        </div>
+        {/* A company that keeps failing has moved; a search that keeps
+            failing has usually grown past what the radar reads */}
+        {aggregator ? (
+          <div className="truncate text-xs text-faint" title="The search may match too many jobs now: add a narrower one.">
+            Too wide? Narrow the search.
+          </div>
+        ) : (
+          <div className="truncate text-xs text-faint" title="Moved to another system? Paste its new careers link above.">
+            Moved? Add its new link.
+          </div>
+        )}
       </>
     )
   }
@@ -162,7 +172,12 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
               </div>
             </>
           ) : (
-            <LastRun run={source.lastRun} syncing={sync.isPending} failingDays={source.failingDays} />
+            <LastRun
+              run={source.lastRun}
+              syncing={sync.isPending}
+              failingDays={source.failingDays}
+              aggregator={AGGREGATORS.has(source.provider)}
+            />
           )}
         </TableCell>
         <TableCell>
