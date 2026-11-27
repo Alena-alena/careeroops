@@ -9,6 +9,8 @@ import {
 import { parseBoardLink, type Provider } from './board-link.js';
 import { AdapterRegistry } from './adapters/adapter-registry.js';
 import { BoardUnavailableError } from './adapters/source-adapter.js';
+import { knownAggregatorOf } from './aggregator-catalog.js';
+import { AggregatorWishesRepository } from './aggregator-wishes.repository.js';
 import { BoardFinder, boardUrl } from './board-finder.js';
 import { mapLimit } from './map-limit.js';
 import {
@@ -36,6 +38,9 @@ export type CheckResult =
       sourceId: number;
     } & Found)
   | { status: 'not_found'; provider: Provider; boardId: string }
+  // A link to a known aggregator with no adapter yet: it went on my
+  // wishlist (aggregator-catalog.ts), as the prototype says
+  | { status: 'aggregator'; name: string }
   | {
       status: 'unsupported';
       provider: Provider | null;
@@ -91,6 +96,7 @@ export class SourcesService {
     private readonly repository: SourcesRepository,
     private readonly adapters: AdapterRegistry,
     private readonly finder: BoardFinder,
+    private readonly wishes: AggregatorWishesRepository,
   ) {}
 
   // Checks a pasted link without saving anything
@@ -122,6 +128,12 @@ export class SourcesService {
   // Public for the background list check (ImportBatchesService).
   async inspect(link: string): Promise<InspectResult> {
     const parsed = parseBoardLink(link);
+    // A known aggregator we can't read yet: onto the wishlist, not searched
+    const aggregator = parsed ? null : knownAggregatorOf(link);
+    if (aggregator) {
+      await this.wishes.add('known', aggregator.name);
+      return { status: 'aggregator', name: aggregator.name };
+    }
     // Not a board link: a company's name or site, whose board is looked for
     const discovered = parsed ? null : await this.finder.find(link);
     const board = parsed ?? discovered;
@@ -175,6 +187,10 @@ export class SourcesService {
         throw duplicate(result.sourceId);
       case 'not_found':
         throw new UnprocessableEntityException('No job board at this link');
+      case 'aggregator':
+        throw new UnprocessableEntityException(
+          `${result.name} is an aggregator CareerOops can't read yet; it is on your wishlist`,
+        );
       case 'unsupported':
         throw new UnprocessableEntityException(
           'This link is not a supported job board',

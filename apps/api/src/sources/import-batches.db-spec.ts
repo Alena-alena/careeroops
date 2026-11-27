@@ -9,6 +9,7 @@ import type { SourceAdapter } from './adapters/source-adapter.js';
 import { ImportBatchesRepository } from './import-batches.repository.js';
 import { ImportBatchesService } from './import-batches.service.js';
 import { SourcesRepository } from './sources.repository.js';
+import type { AggregatorWishesRepository } from './aggregator-wishes.repository.js';
 import type { BoardFinder } from './board-finder.js';
 import { SourcesService } from './sources.service.js';
 
@@ -33,6 +34,7 @@ describe('ImportBatchesService (database)', () => {
       ]),
       // Names and sites find no board here: no requests leave the test
       { find: vi.fn().mockResolvedValue(null) } as unknown as BoardFinder,
+      { add: vi.fn() } as unknown as AggregatorWishesRepository,
     );
     service = new ImportBatchesService(repo, checker);
     service.pauseMs = 0;

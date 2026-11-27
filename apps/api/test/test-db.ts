@@ -36,6 +36,6 @@ export function connectTestDb(): { db: Db; pool: Pool } {
 // Empties every table between tests; RESTART IDENTITY makes ids start at 1
 export async function resetTestDb(db: Db): Promise<void> {
   await db.execute(
-    sql`TRUNCATE jobs, ingest_runs, sources, companies, radar_runs, locks, import_batches RESTART IDENTITY CASCADE`,
+    sql`TRUNCATE jobs, ingest_runs, sources, companies, radar_runs, locks, import_batches, aggregator_wishes RESTART IDENTITY CASCADE`,
   );
 }

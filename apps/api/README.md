@@ -25,6 +25,9 @@ All routes live under `/api`. Configuration comes from the root `.env` and is va
 | `POST /api/sources/import-batches` | `{ "links": [...] }`, 1 to 1000: checks the list in the background, 5 at a time with short pauses, each line the same check as `check-batch`. 202 with the list (`status: running`, `total`, `done`); 409 `import_busy` while another list is being checked. Starting a list deletes the finished one. A list cut short by a stopped API resumes at the next start |
 | `GET /api/sources/import-batches/latest` | `{ batch, links, counts, items }`: the newest list, its links, results so far per status, and every line's result (as `check-batch`) once it is done; `{ batch: null }` before the first |
 | `DELETE /api/sources/import-batches/:id` | 204: closes a finished list; 404 if there is none or it still runs |
+| `GET /api/aggregators` | The aggregator catalog: `supported` (read by an adapter: Himalayas), `known` (each with `name`, `host`, `note`, and `wished`: on my wishlist) and my `requests` (`name`, `why`) |
+| `POST /api/aggregators/wishes` | `{ "name" }` of a known aggregator onto the wishlist; 204, again is fine; 400 for a name the catalog lacks |
+| `POST /api/aggregators/requests` | `{ "name", "why"? }`: an aggregator the catalog doesn't know, by name or link; a known one goes on the wishlist instead. 204 |
 | `PATCH /api/sources/:id` | `{ "paused": true \| false }`: pauses or resumes a source; 404 if there is none |
 | `POST /api/sources/:id/sync` | Reads the board and makes the source's jobs match it; 200 with the run (`new`, `updated`, `unchanged`, `closed` counts). 409 if the source is paused or already syncing, 422 if the board is gone, 502 if it did not answer: the run is recorded as failed and no job is closed |
 | `DELETE /api/sources/:id` | 200 with `{ deletedJobs, keptJobs }`: its runs and the jobs I never touched are deleted; jobs with an application row (a status or a note) stay, closed and with no source. 404 if there is none |
@@ -45,6 +48,10 @@ An aggregator's jobs come from many companies. Himalayas is the one supported ([
 - A search matching more than 300 jobs fails its sync instead of being read in part: a job past the last page would look gone and be closed.
 - Each job is filed under its employer, made on first sight; the source itself belongs to a company named Himalayas.
 - Their terms: the job links to its Himalayas page and Apply goes through it, the web app names Himalayas next to that link, expired jobs are left out, and the jobs go to no other job board.
+
+## The aggregator catalog
+
+`src/sources/aggregator-catalog.ts` lists the aggregators the radar knows: Himalayas has an adapter; Remotive, Jobicy, Remote OK, Arbeitnow and We Work Remotely don't yet (each note says why). A link to one of those, pasted into the check, answers `aggregator` and puts it on the wishlist (`aggregator_wishes`); so does a click in the Aggregators card, or a request by name. The wishlist decides which adapter comes next.
 
 ## One job, one card
 

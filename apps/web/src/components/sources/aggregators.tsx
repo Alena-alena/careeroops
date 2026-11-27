@@ -1,16 +1,42 @@
 import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
-import { addSource, checkLinks, searchLabel, sourcesKey, type BatchItem, type Source } from '@/lib/sources'
-import { CARD, INPUT, PILL, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
+import {
+  addSource,
+  catalogKey,
+  checkLinks,
+  fetchCatalog,
+  requestAggregator,
+  searchLabel,
+  sourcesKey,
+  wishAggregator,
+  type BatchItem,
+  type Source,
+} from '@/lib/sources'
+import { BTN_PLAIN, BTN_SM, CARD, INPUT, LINK_BTN, PILL, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The API refuses wider searches (MAX_SEARCH_JOBS in himalayas.adapter.ts):
 // a job past the last page read would look gone and be closed
 const MAX_JOBS = 300
 const SENIORITY = ['Entry-level', 'Mid-level', 'Senior'] as const
+
+// The prototype's categories added in one click: Himalayas has none, so
+// these are ready searches, picked under the 300 limit (27 Nov: 172 to 276
+// jobs each) for a frontend engineer moving to AI work in Poland
+const PRESETS: [label: string, q: string, seniority: string[]][] = [
+  ['Frontend', 'frontend', []],
+  ['React, senior', 'react', ['Senior']],
+  ['TypeScript, senior', 'typescript', ['Senior']],
+  ['Full stack, senior', 'full stack', ['Senior']],
+  ['LLM', 'llm', []],
+]
+// The search as the API keeps it (keys in its order, lower-case keywords),
+// to tell a preset already on the radar
+const presetBoardId = (q: string, seniority: string[]) =>
+  new URLSearchParams({ q, country: 'PL', ...(seniority.length ? { seniority: seniority.join(',') } : {}) }).toString()
 
 // The search as the API's own link: the add flow reads it like any board
 // link, and the API keeps it as the source's canonical search
@@ -49,7 +75,42 @@ export function Aggregators({ sources }: { sources: Source[] }) {
       return queryClient.invalidateQueries({ queryKey: sourcesKey })
     },
   })
-  const error = check.error ?? add.error
+  // One click on a preset: check it, and add it if it is narrow enough
+  const [presetNote, setPresetNote] = useState<string | null>(null)
+  const addPreset = useMutation({
+    mutationFn: async ([label, pq, ps]: (typeof PRESETS)[number]) => {
+      const presetLink = searchLink(pq, 'PL', ps)
+      const [item] = await checkLinks([presetLink])
+      if (item.status === 'found' && item.jobCount <= MAX_JOBS) {
+        await addSource(presetLink)
+        return null
+      }
+      return `${label}: ${resultText(item)}`
+    },
+    onSuccess: (note) => {
+      setPresetNote(note)
+      return queryClient.invalidateQueries({ queryKey: sourcesKey })
+    },
+  })
+
+  // The wishlist: known aggregators without an adapter, and requests
+  const catalog = useQuery({ queryKey: catalogKey, queryFn: fetchCatalog })
+  const refreshCatalog = () => queryClient.invalidateQueries({ queryKey: catalogKey })
+  const wish = useMutation({ mutationFn: wishAggregator, onSuccess: refreshCatalog })
+  const [requestOpen, setRequestOpen] = useState(false)
+  const [requestName, setRequestName] = useState('')
+  const [requestWhy, setRequestWhy] = useState('')
+  const request = useMutation({
+    mutationFn: () => requestAggregator(requestName.trim(), requestWhy.trim()),
+    onSuccess: () => {
+      setRequestName('')
+      setRequestWhy('')
+      setRequestOpen(false)
+      return refreshCatalog()
+    },
+  })
+
+  const error = check.error ?? add.error ?? addPreset.error ?? wish.error ?? request.error
 
   return (
     <section className={CARD}>
@@ -66,17 +127,47 @@ export function Aggregators({ sources }: { sources: Source[] }) {
           {searches.length
             ? `${searches.length} ${searches.length === 1 ? 'search' : 'searches'} on the radar`
             : 'None on the radar yet'}{' '}
-          · remote jobs, read as a saved search
+          · remote jobs, read as a saved search; pick one to add it, or make your own below
         </span>
       </div>
-      {/* The prototype's "✓ Software development" chips: the feeds on the radar */}
-      {searches.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {searches.map((s) => (
-            <span key={s.id} className={cn(PILL, 'bg-ok-bg font-normal text-ok')}>
-              ✓ {searchLabel(s.boardId)}
+      {/* The prototype's category buttons: a ready search, added in one click;
+          ✓ once it is on the radar */}
+      <div className="flex flex-wrap gap-1.5">
+        {PRESETS.map((preset) => {
+          const [label, pq, ps] = preset
+          const on = searches.some((s) => s.boardId === presetBoardId(pq, ps))
+          return on ? (
+            <span key={label} className={cn(PILL, 'bg-ok-bg font-normal text-ok')}>
+              ✓ {label} · PL
             </span>
-          ))}
+          ) : (
+            <button
+              key={label}
+              type="button"
+              className={cn(BTN_SM, BTN_PLAIN)}
+              disabled={addPreset.isPending}
+              onClick={() => addPreset.mutate(preset)}
+              aria-label={`Add the Himalayas search ${label} in Poland`}
+            >
+              {addPreset.isPending && addPreset.variables?.[0] === label && (
+                <Loader2 className="animate-spin" aria-hidden />
+              )}
+              + {label} · PL
+            </button>
+          )
+        })}
+      </div>
+      {presetNote && <p className="text-sm text-muted-foreground">{presetNote}</p>}
+      {/* The feeds on the radar that are not presets: searches made below */}
+      {searches.some((s) => !PRESETS.some(([, pq, ps]) => s.boardId === presetBoardId(pq, ps))) && (
+        <div className="flex flex-wrap gap-1.5">
+          {searches
+            .filter((s) => !PRESETS.some(([, pq, ps]) => s.boardId === presetBoardId(pq, ps)))
+            .map((s) => (
+              <span key={s.id} className={cn(PILL, 'bg-ok-bg font-normal text-ok')}>
+                ✓ {searchLabel(s.boardId)}
+              </span>
+            ))}
         </div>
       )}
 
@@ -143,9 +234,74 @@ export function Aggregators({ sources }: { sources: Source[] }) {
         </p>
       )}
 
+      {/* The prototype's wishlist row */}
+      {catalog.data && (
+        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+          <span className="text-muted-foreground">Not supported yet:</span>
+          {catalog.data.known.map((a) =>
+            a.wished ? (
+              <span key={a.name} className={cn(PILL, 'bg-muted font-normal text-muted-foreground')} title={a.note}>
+                {a.name} · on your wishlist
+              </span>
+            ) : (
+              <button
+                key={a.name}
+                type="button"
+                className={cn(BTN_SM, BTN_PLAIN)}
+                title={a.note}
+                disabled={wish.isPending}
+                onClick={() => wish.mutate(a.name)}
+              >
+                {a.name} · add to wishlist
+              </button>
+            ),
+          )}
+          {catalog.data.requests.map((r) => (
+            <span
+              key={r.name}
+              className={cn(PILL, 'bg-muted font-normal text-muted-foreground')}
+              title={r.why ?? 'Not reviewed yet'}
+            >
+              {r.name} · requested
+            </span>
+          ))}
+        </div>
+      )}
+      {requestOpen ? (
+        // The prototype's request form
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-[2_1_240px] flex-col gap-1 text-sm font-semibold">
+            Aggregator name or link
+            <input
+              className={INPUT}
+              value={requestName}
+              onChange={(e) => setRequestName(e.target.value)}
+              placeholder="https://startup.jobs"
+            />
+          </label>
+          <label className="flex flex-[2_1_240px] flex-col gap-1 text-sm font-semibold">
+            Why it would help (optional)
+            <input
+              className={INPUT}
+              value={requestWhy}
+              onChange={(e) => setRequestWhy(e.target.value)}
+              placeholder="Lots of EU remote frontend roles"
+            />
+          </label>
+          <Button variant="outline" disabled={!requestName.trim() || request.isPending} onClick={() => request.mutate()}>
+            Request it
+          </Button>
+        </div>
+      ) : (
+        <button type="button" className={cn(LINK_BTN, 'self-start')} onClick={() => setRequestOpen(true)}>
+          Request another aggregator
+        </button>
+      )}
+
       <p className="text-xs text-faint">
         Jobs from Himalayas link to their page there, and Apply goes through it, as its terms ask. Each new aggregator is a
-        small adapter in the API; LinkedIn and Indeed won’t appear: they forbid scraping.
+        small adapter in the API, about half a day of work; the wishlist decides which comes next. LinkedIn and Indeed
+        won’t appear: they forbid scraping.
       </p>
     </section>
   )

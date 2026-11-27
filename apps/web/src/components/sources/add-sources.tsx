@@ -14,6 +14,7 @@ import {
   addSource,
   BACKGROUND_MAX,
   BATCH_MAX,
+  catalogKey,
   checkLinks,
   closeImport,
   fetchImport,
@@ -65,6 +66,13 @@ function describe(item: BatchItem, sources: Source[] | undefined): [label: strin
           : 'This board is already a source',
       ]
     }
+    case 'aggregator':
+      // The prototype's wording
+      return [
+        'Not supported yet',
+        'warn',
+        `${item.name} is a job aggregator CareerOops can’t read yet: it needs a small adapter in code. Added to your wishlist in Aggregators below`,
+      ]
     case 'repeat':
       return ['Repeated in the list', 'secondary', `Same board as line ${item.sameAs + 1}; checked once`]
     case 'not_found':
@@ -92,6 +100,7 @@ const SUMMARY: [BatchItem['status'], string][] = [
   ['duplicate', 'already on the radar'],
   ['repeat', 'repeated in the list'],
   ['unsupported', 'not supported'],
+  ['aggregator', 'not supported yet'],
   ['not_found', 'not found'],
   ['unavailable', 'no answer'],
 ]
@@ -216,6 +225,10 @@ export function AddSources() {
   const check = useMutation({
     mutationFn: checkLinks,
     onSuccess: (items, links) => {
+      // A link to a known aggregator went on the wishlist: the card shows it
+      if (items.some((i) => i.status === 'aggregator')) {
+        void queryClient.invalidateQueries({ queryKey: catalogKey })
+      }
       setChecked({ key: links.join('\n'), items })
       setSelected(preselect(items))
       setOutcomes({})

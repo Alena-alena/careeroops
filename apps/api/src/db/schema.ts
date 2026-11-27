@@ -247,6 +247,32 @@ export const importBatchItems = pgTable(
   (t) => [primaryKey({ columns: [t.batchId, t.idx] })],
 );
 
+// Aggregators I'd like the radar to read: picked from the catalog of known
+// ones (src/sources/aggregator-catalog.ts), added when I paste a link to one,
+// or requested by name or link. The wishlist decides which adapter is next.
+export const aggregatorWishKind = pgEnum('aggregator_wish_kind', [
+  // In the catalog: a known aggregator with no adapter yet
+  'known',
+  // Not in the catalog: asked for by name or link
+  'request',
+]);
+
+export const aggregatorWishes = pgTable(
+  'aggregator_wishes',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    kind: aggregatorWishKind().notNull(),
+    // The catalog's name, or what I typed; one wish per name (any case)
+    name: text().notNull(),
+    // Why it would help (a request), optional
+    why: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('aggregator_wishes_name_unique').on(sql`lower(${t.name})`),
+  ],
+);
+
 // The daily radar: one row per run over every watched source (each source's
 // own attempt is still a row in ingest_runs). The Sources page and the feed
 // show the latest; the catch-up at startup reads when the last one succeeded.
