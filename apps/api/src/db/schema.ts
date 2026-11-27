@@ -1,9 +1,11 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   index,
   integer,
   pgEnum,
+  pgSequence,
   pgTable,
   text,
   timestamp,
@@ -145,3 +147,52 @@ export const applications = pgTable('applications', {
   appliedAt: timestamp({ withTimezone: true }),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+// The daily radar: one row per run over every watched source (each source's
+// own attempt is still a row in ingest_runs). The Sources page and the feed
+// show the latest; the catch-up at startup reads when the last one succeeded.
+export const radarRunStatus = pgEnum('radar_run_status', [
+  'running',
+  'succeeded',
+  // Some sources failed, the others synced
+  'partial',
+  'failed',
+]);
+
+export const radarRunTrigger = pgEnum('radar_run_trigger', [
+  'schedule',
+  // The API started after a scheduled time it had missed
+  'catch_up',
+  'manual',
+]);
+
+export const radarRuns = pgTable(
+  'radar_runs',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    trigger: radarRunTrigger().notNull(),
+    status: radarRunStatus().notNull().default('running'),
+    startedAt: createdAt(),
+    finishedAt: timestamp({ withTimezone: true }),
+    sourcesTotal: integer().notNull().default(0),
+    sourcesFailed: integer().notNull().default(0),
+    newCount: integer().notNull().default(0),
+    closedCount: integer().notNull().default(0),
+  },
+  (t) => [index().on(t.startedAt.desc())],
+);
+
+// Locks of @nestjs/locks, kept in this database (DrizzleLockStore): one row
+// per lock key. The radar's run lock lives here, so a scheduled run, a
+// catch-up and "Sync all now" never overlap, even across processes.
+export const locks = pgTable('locks', {
+  key: text().primaryKey(),
+  // The holder's id; null once released
+  owner: text(),
+  fencingToken: bigint({ mode: 'number' }).notNull(),
+  // On the database's clock, so every process agrees when a lock expires
+  expiresAt: timestamp({ withTimezone: true }).notNull(),
+});
+
+// Fencing tokens for every key: a sequence never goes back, so they only grow
+export const locksFencingTokenSeq = pgSequence('locks_fencing_token_seq');

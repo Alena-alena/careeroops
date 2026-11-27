@@ -5,6 +5,7 @@ import { App } from 'supertest/types.js';
 import { AppModule } from './../src/app.module.js';
 import { DRIZZLE } from './../src/db/db.module.js';
 import { RunsRepository } from './../src/ingestion/runs.repository.js';
+import { RadarRepository } from './../src/radar/radar.repository.js';
 import { setupApp } from './../src/setup-app.js';
 
 describe('API (e2e)', () => {
@@ -24,6 +25,12 @@ describe('API (e2e)', () => {
       // database here, so that step is stubbed
       .overrideProvider(RunsRepository)
       .useValue({ failInterrupted: vi.fn().mockResolvedValue(0) })
+      // The same for radar runs
+      .overrideProvider(RadarRepository)
+      .useValue({
+        failInterrupted: vi.fn().mockResolvedValue(0),
+        latest: vi.fn().mockResolvedValue(null),
+      })
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -199,6 +206,13 @@ describe('API (e2e)', () => {
   ] as const)('answers 400 to %s', async (_, method, path, body) => {
     await request(app.getHttpServer())[method](path).send(body).expect(400);
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('GET /api/radar/latest answers { run: null } before the first run', async () => {
+    await request(app.getHttpServer())
+      .get('/api/radar/latest')
+      .expect(200)
+      .expect({ run: null });
   });
 
   it('GET / is not served without the api prefix', () => {

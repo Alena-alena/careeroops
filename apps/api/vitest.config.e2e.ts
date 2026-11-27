@@ -10,6 +10,10 @@ export default defineConfig({
     // beforeAll runs, so the URL must be set here. Real env vars win over
     // .env, so the test never depends on a local .env file. DRIZZLE is
     // replaced in the test, so nothing connects to this URL.
-    env: { DATABASE_URL: 'postgres://test:test@localhost:5432/test' },
+    env: {
+      DATABASE_URL: 'postgres://test:test@localhost:5432/test',
+      // No scheduled radar in tests
+      INGEST_CRON: 'off',
+    },
   },
 });

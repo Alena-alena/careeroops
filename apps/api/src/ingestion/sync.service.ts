@@ -7,7 +7,9 @@ import {
   OnApplicationBootstrap,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { ResilienceService, type ResiliencePolicy } from '@nestjs/resilience';
 import { AdapterRegistry } from '../sources/adapters/adapter-registry.js';
+import { JOB_BOARD_POLICY } from '../sources/adapters/job-board-policy.js';
 import { BoardUnavailableError } from '../sources/adapters/source-adapter.js';
 import { SourcesRepository } from '../sources/sources.repository.js';
 import { JobsRepository } from './jobs.repository.js';
@@ -21,13 +23,18 @@ import {
 @Injectable()
 export class SyncService implements OnApplicationBootstrap {
   private readonly logger = new Logger(SyncService.name);
+  // Retries a board that failed for a reason a later try can fix
+  private readonly boardPolicy: ResiliencePolicy;
 
   constructor(
     private readonly sources: SourcesRepository,
     private readonly adapters: AdapterRegistry,
     private readonly jobs: JobsRepository,
     private readonly runs: RunsRepository,
-  ) {}
+    resilience: ResilienceService,
+  ) {
+    this.boardPolicy = resilience.preset(JOB_BOARD_POLICY);
+  }
 
   // A run still marked running at startup belongs to a process that died
   async onApplicationBootstrap(): Promise<void> {
@@ -36,8 +43,13 @@ export class SyncService implements OnApplicationBootstrap {
   }
 
   // Reads the board and makes the source's jobs match it. Every attempt is
-  // a row in ingest_runs, failed ones included.
-  async syncSource(sourceId: number): Promise<RunView> {
+  // a row in ingest_runs, failed ones included. `retry`: the radar retries a
+  // board that failed for a passing reason; "Sync now" doesn't, so the person
+  // waiting gets the answer after one timeout, not three.
+  async syncSource(
+    sourceId: number,
+    { retry = false }: { retry?: boolean } = {},
+  ): Promise<RunView> {
     const source = await this.sources.findById(sourceId);
     if (!source) throw new NotFoundException(`Source ${sourceId} not found`);
     if (source.paused) {
@@ -61,7 +73,13 @@ export class SyncService implements OnApplicationBootstrap {
     }
 
     try {
-      const list = await adapter.fetchJobs(source.boardId);
+      // Reading a board is safe to repeat; the run stays open meanwhile
+      const fetchJobs = () => adapter.fetchJobs(source.boardId);
+      const list = retry
+        ? await this.boardPolicy.execute(fetchJobs, {
+            source: 'SyncService.syncSource',
+          })
+        : await fetchJobs();
       // No board: closing every job because of it would be wrong, so the run
       // fails and the jobs stay as they are
       if (!list) {

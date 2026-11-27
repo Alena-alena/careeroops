@@ -13,11 +13,20 @@ export async function getJson<T>(
   try {
     res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
   } catch (err) {
-    throw new BoardUnavailableError(`${url} did not answer: ${String(err)}`);
+    // Network error or timeout: worth another try
+    throw new BoardUnavailableError(
+      `${url} did not answer: ${String(err)}`,
+      true,
+    );
   }
   if (res.status === 404) return null;
   if (!res.ok) {
-    throw new BoardUnavailableError(`${url} answered ${res.status}`);
+    // Rate limited or a server error: temporary. Any other status (401,
+    // 403…) won't change by asking again.
+    throw new BoardUnavailableError(
+      `${url} answered ${res.status}`,
+      res.status === 429 || res.status >= 500,
+    );
   }
 
   let body: unknown;
@@ -25,11 +34,11 @@ export async function getJson<T>(
     body = await res.json();
   } catch (err) {
     // The timeout also cancels reading a large body, which lands here too
-    const reason =
-      err instanceof DOMException && err.name === 'TimeoutError'
-        ? 'did not finish in time'
-        : 'is not JSON';
-    throw new BoardUnavailableError(`Answer from ${url} ${reason}`);
+    const timedOut = err instanceof DOMException && err.name === 'TimeoutError';
+    throw new BoardUnavailableError(
+      `Answer from ${url} ${timedOut ? 'did not finish in time' : 'is not JSON'}`,
+      timedOut,
+    );
   }
 
   // JSON of another shape: the API changed
