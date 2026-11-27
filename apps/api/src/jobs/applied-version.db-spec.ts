@@ -104,6 +104,20 @@ describe('The version I applied to (database)', () => {
     });
   });
 
+  it('shows a change from a sync that started before I applied', async () => {
+    await sync(posting(), day1);
+    const id = await jobId();
+    await feed.saveApplication(id, { status: 'applied', note: null });
+
+    // The radar's run began before my click, so it stamps the change earlier
+    // than my snapshot; the texts still differ, and that is what counts
+    await sync(posting({ title: 'Senior FDE', contentHash: 'v2' }), day1);
+
+    expect((await feed.findById(id))?.appliedVersion).toMatchObject({
+      title: 'Forward Deployed Engineer',
+    });
+  });
+
   it('keeps the first version when the status moves on, and drops it with my mark', async () => {
     await sync(posting(), day1);
     const id = await jobId();

@@ -249,7 +249,9 @@ export class JobsRepository {
       // if it has its own already: then the copy keeps them and stays in the
       // feed. One copy per original moves (the latest touched), since an
       // original can hold one application. The version I applied to goes
-      // with them: it is what I applied to, whichever card shows it.
+      // with them: it is what I applied to, whichever card shows it. Its
+      // hash becomes the original's current one: the two texts differ by
+      // source, which is no change; a later edit of the original then is.
       const moving = sql`
         select distinct on (j.duplicate_of_id) ap.job_id, j.duplicate_of_id
         from ${applications} ap
@@ -263,7 +265,10 @@ export class JobsRepository {
       await tx.execute(sql`
         with moving as (${moving})
         update ${jobSnapshots} sn
-        set job_id = moving.duplicate_of_id
+        set job_id = moving.duplicate_of_id,
+          content_hash = (
+            select o.content_hash from ${jobs} o where o.id = moving.duplicate_of_id
+          )
         from moving
         where sn.job_id = moving.job_id
           and not exists (
