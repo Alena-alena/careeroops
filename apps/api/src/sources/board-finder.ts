@@ -1,0 +1,164 @@
+import { Injectable } from '@nestjs/common';
+import { AdapterRegistry } from './adapters/adapter-registry.js';
+import { parseBoardLink, type BoardLink, type Provider } from './board-link.js';
+
+// Company boards a name is tried on: the systems whose board ID is usually
+// the company's name. Himalayas is an aggregator, never a company's board.
+const PROVIDERS: Provider[] = ['greenhouse', 'lever', 'ashby'];
+// Guesses per line: each is up to 3 requests, so a name costs at most 9
+const MAX_GUESSES = 3;
+// A careers page is read up to here: links to the board are near the top or
+// in the job list, and a page can be megabytes of scripts
+const PAGE_BYTES = 1_000_000;
+const PAGE_TIMEOUT_MS = 8_000;
+
+// The public address of a board: what the form adds, and what a person opens
+export function boardUrl({ provider, boardId }: BoardLink): string {
+  switch (provider) {
+    case 'greenhouse':
+      return `https://job-boards.greenhouse.io/${boardId}`;
+    case 'lever':
+      return `https://jobs.lever.co/${boardId}`;
+    case 'ashby':
+      return `https://jobs.ashbyhq.com/${boardId}`;
+    case 'himalayas':
+      return `https://himalayas.app/jobs/api/search?${boardId}`;
+  }
+}
+
+export type FoundBoard = BoardLink & {
+  // How it was found: a board named like the company, or a link on its page
+  foundBy: 'name' | 'page';
+};
+
+// Finds the job board of a company from its name ("Linear", "Eleven Labs")
+// or its site ("n8n.io", "https://www.notion.com/careers"), when no board
+// link was pasted:
+// 1. guess board IDs from the name and ask Greenhouse, Lever and Ashby
+//    (cheap API calls; most companies use their name as the ID). A name on
+//    two systems (an old, empty board) goes to the one with more jobs;
+// 2. for a site, read its page (and /careers) for a link to a board. Pages
+//    built by JavaScript have none in their HTML: then nothing is found.
+@Injectable()
+export class BoardFinder {
+  constructor(private readonly adapters: AdapterRegistry) {}
+
+  async find(input: string): Promise<FoundBoard | null> {
+    const text = input.trim();
+    const site = siteUrl(text);
+    const byName = await this.byName(guesses(text, site));
+    if (byName) return { ...byName, foundBy: 'name' };
+    if (!site) return null;
+    const onPage = await this.onPage(site);
+    return onPage ? { ...onPage, foundBy: 'page' } : null;
+  }
+
+  private async byName(ids: string[]): Promise<BoardLink | null> {
+    for (const boardId of ids) {
+      const hits = await Promise.all(
+        PROVIDERS.map(async (provider) => {
+          const adapter = this.adapters.get(provider);
+          // A board that doesn't answer is no hit; the next guess may be
+          const board = await adapter?.getBoard(boardId).catch(() => null);
+          return board ? { provider, boardId, jobCount: board.jobCount } : null;
+        }),
+      );
+      const best = hits
+        .filter((h) => h !== null)
+        .sort((a, b) => b.jobCount - a.jobCount)[0];
+      if (best) return { provider: best.provider, boardId: best.boardId };
+    }
+    return null;
+  }
+
+  private async onPage(site: URL): Promise<BoardLink | null> {
+    const pages = [site.href];
+    if (site.pathname === '/') pages.push(new URL('/careers', site).href);
+    for (const page of pages) {
+      const board = mostLinked(await readPage(page));
+      if (board) return board;
+    }
+    return null;
+  }
+}
+
+// "n8n.io", "www.notion.com/careers", "https://stripe.com": a site. A line
+// with spaces, or with no dot, is a name. Only public names: the server
+// fetches this page, so an IP address or a local name (localhost,
+// 169.254.169.254, the database's port) is never one (SSRF).
+export function siteUrl(text: string): URL | null {
+  if (/\s/.test(text) || !text.includes('.')) return null;
+  try {
+    const url = new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`);
+    const host = url.hostname.toLowerCase();
+    const publicName =
+      /\.[a-z]{2,}$/.test(host) &&
+      !/^[\d.]+$/.test(host) &&
+      !host.endsWith('.localhost') &&
+      !host.endsWith('.local') &&
+      !host.endsWith('.internal') &&
+      url.port === '';
+    return publicName ? url : null;
+  } catch {
+    return null;
+  }
+}
+
+// Board IDs to try, most likely first. From a name: joined ("elevenlabs")
+// and hyphenated ("eleven-labs"). From a site: its name ("notion" from
+// www.notion.com) and the whole domain, as Ashby boards sometimes are
+// ("mistral.ai").
+export function guesses(text: string, site: URL | null): string[] {
+  const words = site
+    ? [site.hostname.replace(/^www\./i, '').split('.')[0]]
+    : text
+        .toLowerCase()
+        .normalize('NFKD')
+        .replace(/[̀-ͯ]/g, '')
+        .replace(/\b(inc|llc|ltd|gmbh|ag|sa|bv|corp)\b\.?/g, '')
+        .split(/[^a-z0-9]+/)
+        .filter(Boolean);
+  const ids = [words.join(''), words.join('-')];
+  if (site) ids.push(site.hostname.replace(/^www\./i, '').toLowerCase());
+  return [...new Set(ids)].filter(Boolean).slice(0, MAX_GUESSES);
+}
+
+// The board a page links to most (a careers page links its board once per
+// job), as a board link the rest of the check understands
+export function mostLinked(html: string): BoardLink | null {
+  const counts = new Map<string, { board: BoardLink; n: number }>();
+  const links = html.match(
+    /https?:\/\/(?:job-boards\.greenhouse\.io|boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com)\/[^\s"'<>)]+/gi,
+  );
+  for (const link of links ?? []) {
+    const board = parseBoardLink(link);
+    if (!board) continue;
+    const key = `${board.provider}:${board.boardId}`;
+    const seen = counts.get(key);
+    counts.set(key, { board, n: (seen?.n ?? 0) + 1 });
+  }
+  const best = [...counts.values()].sort((a, b) => b.n - a.n)[0];
+  return best?.board ?? null;
+}
+
+// A page's HTML, up to PAGE_BYTES; empty if it doesn't answer
+async function readPage(url: string): Promise<string> {
+  try {
+    const res = await fetch(url, {
+      signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+      redirect: 'follow',
+    });
+    if (!res.ok || !res.body) return '';
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let html = '';
+    while (html.length < PAGE_BYTES) {
+      const { done, value } = await reader.read();
+      if (value) html += value;
+      if (done) break;
+    }
+    await reader.cancel().catch(() => undefined);
+    return html;
+  } catch {
+    return '';
+  }
+}

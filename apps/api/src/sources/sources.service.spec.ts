@@ -5,6 +5,7 @@ import {
   type SourceAdapter,
 } from './adapters/source-adapter.js';
 import type { SourcesRepository } from './sources.repository.js';
+import type { BoardFinder } from './board-finder.js';
 import { SourcesService } from './sources.service.js';
 
 describe('SourcesService.check', () => {
@@ -15,6 +16,8 @@ describe('SourcesService.check', () => {
     new AdapterRegistry([
       { provider: 'greenhouse', getBoard, fetchJobs: vi.fn() },
     ]),
+    // Names and sites find no board here: no requests leave the test
+    { find: vi.fn().mockResolvedValue(null) } as unknown as BoardFinder,
   );
   const link = 'https://job-boards.greenhouse.io/netlify';
   const board = { provider: 'greenhouse', boardId: 'netlify' } as const;
@@ -150,6 +153,47 @@ describe('SourcesService.check', () => {
 
       expect(items.map((i) => i.status)).toEqual(['unavailable', 'found']);
       vi.restoreAllMocks();
+    });
+  });
+});
+
+describe('SourcesService.check by a company name', () => {
+  const getBoard = vi.fn<SourceAdapter['getBoard']>();
+  const find = vi.fn<BoardFinder['find']>();
+  const service = new SourcesService(
+    {
+      findIdByBoard: vi.fn().mockResolvedValue(null),
+    } as unknown as SourcesRepository,
+    new AdapterRegistry([{ provider: 'ashby', getBoard, fetchJobs: vi.fn() }]),
+    { find } as unknown as BoardFinder,
+  );
+
+  it('checks the board found for the name and says how it was found', async () => {
+    find.mockResolvedValue({
+      provider: 'ashby',
+      boardId: 'linear',
+      foundBy: 'name',
+    });
+    getBoard.mockResolvedValue({ name: 'Linear', jobCount: 40 });
+
+    await expect(service.check('Linear')).resolves.toEqual({
+      status: 'found',
+      provider: 'ashby',
+      boardId: 'linear',
+      companyName: 'Linear',
+      jobCount: 40,
+      foundBy: 'name',
+      // What the form adds: the board's own link, not the name
+      boardUrl: 'https://jobs.ashbyhq.com/linear',
+    });
+  });
+
+  it('answers unsupported when no board is found for the name', async () => {
+    find.mockResolvedValue(null);
+    await expect(service.check('Revolut')).resolves.toEqual({
+      status: 'unsupported',
+      provider: null,
+      boardId: null,
     });
   });
 });

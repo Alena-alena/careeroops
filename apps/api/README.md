@@ -8,7 +8,7 @@ pnpm --filter @careeroops/api test         # unit tests (Vitest)
 pnpm --filter @careeroops/api test:e2e     # HTTP tests against the app
 pnpm --filter @careeroops/api test:db      # repository tests on real Postgres (careeroops_test); needs pnpm db:up
 pnpm --filter @careeroops/api lint         # oxlint
-LIVE_API=1 pnpm --filter @careeroops/api test adapter.live   # adapters against the real Greenhouse, Lever, Ashby and Himalayas APIs
+LIVE_API=1 pnpm --filter @careeroops/api test live   # adapters and the board finder against the real Greenhouse, Lever, Ashby and Himalayas APIs
 ```
 
 All routes live under `/api`. Configuration comes from the root `.env` and is validated at startup (`src/config/env.ts`): the app refuses to start if a variable is missing or malformed.
@@ -20,7 +20,7 @@ All routes live under `/api`. Configuration comes from the root `.env` and is va
 | `GET /api/health` | API and database status; 503 when the database is down |
 | `GET /api/sources` | All sources with their company, job counts and newest run (`lastRun`), by company name. Counts: `openJobs`, `newJobs` (open, first seen in the last 7 days), `totalJobs` and `markedJobs` (with an application row): deleting the source keeps `markedJobs` and removes the rest. `failingDays`: days (in `INGEST_TZ`) with a failed sync since the last successful one, 0 while it works; the web app suggests the company moved after 3 |
 | `POST /api/sources` | Adds the board from `{ "link" }` if the check answers `found`: 201 with the source, 409 if it is already a source (with `sourceId`), 422 if the link is not a supported board |
-| `POST /api/sources/check` | Reads a job board out of `{ "link" }` and answers `found`, `duplicate`, `not_found` or `unsupported`; saves nothing. 502 if the board did not answer |
+| `POST /api/sources/check` | Reads a job board out of `{ "link" }` and answers `found`, `duplicate`, `not_found` or `unsupported`; saves nothing. 502 if the board did not answer. The link may also be a company's name or site ("Linear", "n8n.io"): its board is looked for (`BoardFinder`: the name tried as a board ID on Greenhouse, Lever and Ashby, the one with more jobs if two; then board links on the site's page and `/careers`), and a found board comes with `foundBy` (`name` or `page`) and `boardUrl`, the link to add. Only public host names are fetched, never an IP or a local name |
 | `POST /api/sources/check-batch` | `{ "links": [...] }`, 1 to 50: one result per link, in order, 5 boards checked at a time. Each line gets the single check's answer, plus `repeat` (with `sameAs`, the 0-based line that names the same board) and `unavailable` (the board did not answer: that line only, not a 502 for the list) |
 | `POST /api/sources/import-batches` | `{ "links": [...] }`, 1 to 1000: checks the list in the background, 5 at a time with short pauses, each line the same check as `check-batch`. 202 with the list (`status: running`, `total`, `done`); 409 `import_busy` while another list is being checked. Starting a list deletes the finished one. A list cut short by a stopped API resumes at the next start |
 | `GET /api/sources/import-batches/latest` | `{ batch, links, counts, items }`: the newest list, its links, results so far per status, and every line's result (as `check-batch`) once it is done; `{ batch: null }` before the first |

@@ -31,12 +31,20 @@ type Tone = 'ok' | 'warn' | 'bad' | 'secondary'
 
 const added = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
 
+// "Found by name: Ashby · linear · ", before the result of a line that was a
+// company's name or site
+function foundHow(item: BatchItem): string {
+  if (!('foundBy' in item) || !item.foundBy) return ''
+  const how = item.foundBy === 'name' ? 'Found by name' : 'Found on its page'
+  return `${how}: ${PROVIDER_NAME[item.provider]} · ${item.boardId} · `
+}
+
 // Badge and explanation for one checked line. `sources` names the source a
 // duplicate line already is.
 function describe(item: BatchItem, sources: Source[] | undefined): [label: string, tone: Tone, detail: string] {
   switch (item.status) {
     case 'found':
-      return ['Ready to add', 'ok', `${item.companyName} · ${item.jobCount} open jobs`]
+      return ['Ready to add', 'ok', `${foundHow(item)}${item.companyName} · ${item.jobCount} open jobs`]
     case 'duplicate': {
       const source = sources?.find((s) => s.id === item.sourceId)
       return [
@@ -58,12 +66,13 @@ function describe(item: BatchItem, sources: Source[] | undefined): [label: strin
     case 'unavailable':
       return ['No answer', 'warn', 'The job board did not answer. Check again in a minute']
     case 'unsupported':
+      if (item.provider) return ['Not supported', 'warn', `${PROVIDER_NAME[item.provider]} boards are not supported yet`]
       return [
-        'Not supported',
+        // A name or a site was looked for and not found; a link was simply
+        // not one we read
+        /^[a-z][a-z0-9+.-]*:\/\//i.test(item.link) ? 'Not supported' : 'No board found',
         'warn',
-        item.provider
-          ? `${PROVIDER_NAME[item.provider]} boards are not supported yet`
-          : 'Not a Greenhouse, Lever or Ashby link. Open any job on the company’s careers page: the job board link it leads to usually works. Himalayas searches are added in Aggregators below',
+        'No Greenhouse, Lever or Ashby board found: not a board link, no board under this name, and none linked on its page. Open any job on the company’s careers page: the job board link it leads to usually works. Himalayas searches are added in Aggregators below',
       ]
   }
 }
@@ -79,7 +88,7 @@ const SUMMARY: [BatchItem['status'], string][] = [
 
 // The prototype's tip
 const TIMING_TIP =
-  'Each link is a request to the company’s job board. CareerOops checks 5 at a time, about a second each, so as not to overload those sites. Up to 50 links: about 10 s, checked while you wait. 51 to 1000: checked in the background, about 1 minute per 300 links; you can close the page and the results wait here.'
+  'Each link is a request to the company’s job board. CareerOops checks 5 at a time, about a second each, so as not to overload those sites. Up to 50 links: about 10 s, checked while you wait. 51 to 1000: checked in the background, about 1 minute per 300 links; you can close the page and the results wait here. Only have company names? Paste them: each is tried as a board name on each system, and a site’s careers page is read for a board link.'
 
 // About 300 links a minute: 5 at a time, a second or so each, with pauses
 const PER_MINUTE = 300
@@ -91,7 +100,10 @@ const timeFor = (n: number) => {
 // What the check does, per link: the prototype's steps up to the ones that
 // need settings and the AI (later milestones)
 const STEPS: [title: string, detail: string][] = [
-  ['Recognise the link', 'Work out the system (Greenhouse, Lever or Ashby) and the board ID from the URL'],
+  [
+    'Recognise the link',
+    'Work out the system (Greenhouse, Lever or Ashby) and the board ID from the URL. A company name or site: try its name as a board on each system, then look for a board link on its careers page',
+  ],
   ['Fetch the public feed', 'Call the board’s public job feed once, without saving anything'],
   ['Read the jobs', 'Make sure the answer is a list of jobs we can read: title, location, link'],
   ['Check it isn’t on the radar already', 'Compare with the sources already added, so nothing is doubled'],
@@ -210,7 +222,9 @@ export function AddSources() {
     mutationFn: async (indices: number[]) => {
       for (const i of indices) {
         try {
-          await addSource(results![i].link)
+          // A name or a site adds the board found for it
+          const item = results![i]
+          await addSource(('boardUrl' in item && item.boardUrl) || item.link)
           setOutcomes((prev) => ({ ...prev, [i]: { ok: true } }))
         } catch (err) {
           const message = err instanceof ApiError ? err.message : 'Could not reach the API'
@@ -268,7 +282,7 @@ export function AddSources() {
         onChange={(e) => setText(e.target.value)}
         disabled={busy}
         aria-describedby="links-estimate"
-        placeholder={'For example:\nhttps://job-boards.greenhouse.io/netlify\nhttps://boards.greenhouse.io/stripe'}
+        placeholder={'For example:\nhttps://job-boards.greenhouse.io/netlify\nLinear\nn8n.io'}
         className="rounded-[9px] bg-card px-3 py-2 font-mono text-[13px]"
       />
       <div className="flex items-center justify-between gap-4">
@@ -289,7 +303,8 @@ export function AddSources() {
         </Button>
       </div>
       <p className="text-[12.5px] text-faint">
-        Greenhouse, Lever and Ashby links can be mixed. Nothing is saved until you tick rows and press Add.
+        Greenhouse, Lever and Ashby links, company names and sites can be mixed. Nothing is saved until you tick rows
+        and press Add.
       </p>
       {checkError && (
         <p role="alert" className="text-sm text-bad">

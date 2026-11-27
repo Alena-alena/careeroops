@@ -9,6 +9,7 @@ import type { SourceAdapter } from './adapters/source-adapter.js';
 import { ImportBatchesRepository } from './import-batches.repository.js';
 import { ImportBatchesService } from './import-batches.service.js';
 import { SourcesRepository } from './sources.repository.js';
+import type { BoardFinder } from './board-finder.js';
 import { SourcesService } from './sources.service.js';
 
 const board = (id: string) => `https://job-boards.greenhouse.io/${id}`;
@@ -30,6 +31,8 @@ describe('ImportBatchesService (database)', () => {
       new AdapterRegistry([
         { provider: 'greenhouse', getBoard, fetchJobs: vi.fn() },
       ]),
+      // Names and sites find no board here: no requests leave the test
+      { find: vi.fn().mockResolvedValue(null) } as unknown as BoardFinder,
     );
     service = new ImportBatchesService(repo, checker);
     service.pauseMs = 0;
