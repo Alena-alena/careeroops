@@ -1,9 +1,9 @@
 // The skill dictionary: one name per skill, and the ways people write it.
-// It is for typing: suggestions, and one entry for React and React.js so
-// the profile has no duplicates. A skill not in it is kept as typed. A
-// posting's skills are matched to mine by the assessment model, not by
-// this list (docs/decisions/006-skill-matching.md), so it needn't be
-// complete.
+// It is for typing (suggestions, one entry for React and React.js so the
+// profile has no duplicates) and for the score without AI (M5), which looks
+// for these names in a posting. A skill not in it is kept as typed. The AI
+// assessment (M7) matches a posting's skills to mine itself
+// (docs/decisions/006-skill-matching.md), so the list needn't be complete.
 const DICTIONARY: [name: string, ...aliases: string[]][] = [
   // Languages
   ['TypeScript', 'TS'],

@@ -11,6 +11,9 @@ build/
 .env.*
 !.env.example
 
+# uploaded files (FILES_DIR)
+apps/api/storage/
+
 # logs
 *.log
 pnpm-debug.log*

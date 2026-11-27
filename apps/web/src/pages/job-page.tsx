@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { StatusButtons } from '@/components/jobs/status-buttons'
+import { SentWith, StatusButtons } from '@/components/jobs/status-buttons'
 import { PageTitle } from '@/components/page-title'
 import { Logo } from '@/components/jobs/job-card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -204,6 +204,7 @@ export function JobPage() {
           </div>
         )}
         <StatusButtons job={j} size="md" />
+        <SentWith job={j} />
       </section>
 
       {/* The prototype's .cols: the posting, and a 300px column for my notes */}

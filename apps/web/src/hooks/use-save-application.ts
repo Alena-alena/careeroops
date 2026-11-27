@@ -1,9 +1,13 @@
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { jobsKey, saveApplication, type Application, type FeedPage, type JobDetail } from '@/lib/jobs'
 
-// What one save changes: the status or the note, never both. The other field
-// is read from the cache when the save runs, not when it was clicked.
-export type ApplicationChange = { status: Application['status'] } | { note: string | null }
+// What one save changes: the status (with the CV sent, when marking
+// Applied), the note, or the CV alone. The other fields are read from the
+// cache when the save runs, not when it was clicked.
+export type ApplicationChange =
+  | { status: Application['status']; cvId?: number | null }
+  | { note: string | null }
+  | { cvId: number | null }
 
 // Saves my status or note of one job. Optimistic: every card and the job
 // page show the new value at once; if the API refuses, the old value comes
@@ -30,7 +34,7 @@ export function useSaveApplication(jobId: number) {
 
   const merged = (change: ApplicationChange) => {
     const now = current()
-    return { status: now?.status ?? null, note: now?.note ?? null, ...change }
+    return { status: now?.status ?? null, note: now?.note ?? null, cvId: now?.cvId ?? null, ...change }
   }
 
   const patch = (application: Application | null) => {

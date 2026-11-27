@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useBlocker } from 'react-router'
 import { PageTitle } from '@/components/page-title'
+import { CvsCard } from '@/components/profile/cvs-card'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -165,6 +166,10 @@ export function ProfilePage() {
           )}
         </div>
       )}
+
+      {/* Saved on its own, not with the profile: an upload is a file, not a
+          profile change */}
+      <CvsCard />
 
       {/* Nothing is edited while a save is on its way: its answer replaces
           the draft, so a change made meanwhile would be lost */}

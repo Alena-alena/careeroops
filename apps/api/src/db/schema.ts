@@ -185,6 +185,9 @@ export const applications = pgTable('applications', {
   status: applicationStatus(),
   note: text(),
   appliedAt: timestamp({ withTimezone: true }),
+  // The CV I sent; it stays empty when I don't say, and empties if that CV
+  // is removed, the mark itself stays
+  cvId: integer().references(() => cvFiles.id, { onDelete: 'set null' }),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -394,3 +397,18 @@ export const locks = pgTable('locks', {
 
 // Fencing tokens for every key: a sequence never goes back, so they only grow
 export const locksFencingTokenSeq = pgSequence('locks_fencing_token_seq');
+
+// My CVs as uploaded files, kept as they are (M4); the analysis that reads
+// them comes in M7. The file itself is on the storage disk under
+// `storageKey`; this row is what the app knows about it.
+export const cvFiles = pgTable('cv_files', {
+  id: integer().primaryKey().generatedAlwaysAsIdentity(),
+  // The name it was uploaded with, shown in the list and on download
+  filename: text().notNull(),
+  storageKey: text().notNull().unique(),
+  // Bytes
+  size: integer().notNull(),
+  // The same file uploaded twice is one CV
+  sha256: text().notNull().unique(),
+  uploadedAt: createdAt(),
+});

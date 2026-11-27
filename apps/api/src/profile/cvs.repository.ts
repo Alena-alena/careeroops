@@ -1,0 +1,70 @@
+import { Inject, Injectable } from '@nestjs/common';
+import { count, desc, eq } from 'drizzle-orm';
+import { DRIZZLE, type Db } from '../db/db.module.js';
+import { applications, cvFiles } from '../db/schema.js';
+
+export type CvView = {
+  id: number;
+  filename: string;
+  size: number;
+  uploadedAt: Date;
+  // Applications marked as sent with this CV
+  sentWith: number;
+};
+
+@Injectable()
+export class CvsRepository {
+  constructor(@Inject(DRIZZLE) private readonly db: Db) {}
+
+  // Newest first
+  async list(): Promise<CvView[]> {
+    return this.db
+      .select({
+        id: cvFiles.id,
+        filename: cvFiles.filename,
+        size: cvFiles.size,
+        uploadedAt: cvFiles.uploadedAt,
+        sentWith: count(applications.jobId),
+      })
+      .from(cvFiles)
+      .leftJoin(applications, eq(applications.cvId, cvFiles.id))
+      .groupBy(cvFiles.id)
+      .orderBy(desc(cvFiles.uploadedAt), desc(cvFiles.id));
+  }
+
+  async get(id: number) {
+    const [row] = await this.db
+      .select()
+      .from(cvFiles)
+      .where(eq(cvFiles.id, id));
+    return row ?? null;
+  }
+
+  async findBySha256(sha256: string) {
+    const [row] = await this.db
+      .select({ id: cvFiles.id, filename: cvFiles.filename })
+      .from(cvFiles)
+      .where(eq(cvFiles.sha256, sha256));
+    return row ?? null;
+  }
+
+  async insert(values: typeof cvFiles.$inferInsert): Promise<CvView> {
+    const [row] = await this.db.insert(cvFiles).values(values).returning({
+      id: cvFiles.id,
+      filename: cvFiles.filename,
+      size: cvFiles.size,
+      uploadedAt: cvFiles.uploadedAt,
+    });
+    return { ...row, sentWith: 0 };
+  }
+
+  // The removed row's storage key, or null if there was none. Applications
+  // sent with it keep their mark; their cv_id empties (ON DELETE SET NULL).
+  async delete(id: number): Promise<string | null> {
+    const [row] = await this.db
+      .delete(cvFiles)
+      .where(eq(cvFiles.id, id))
+      .returning({ storageKey: cvFiles.storageKey });
+    return row?.storageKey ?? null;
+  }
+}

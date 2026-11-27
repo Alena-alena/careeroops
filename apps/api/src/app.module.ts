@@ -1,9 +1,11 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LocksModule } from '@nestjs/locks';
 import { ResilienceModule } from '@nestjs/resilience';
 import { ScheduleModule } from '@nestjs/schedule';
-import { validateEnv } from './config/env.js';
+import { LocalDisk, StorageModule } from '@nestjs/storage';
+import { resolve } from 'node:path';
+import { type Env, validateEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
 import { HealthModule } from './health/health.module.js';
 import { IngestionModule } from './ingestion/ingestion.module.js';
@@ -33,6 +35,24 @@ import { SourcesModule } from './sources/sources.module.js';
     LocksModule.forRoot({ ttl: '1m' }),
     ResilienceModule.forRoot({
       presets: { [JOB_BOARD_POLICY]: jobBoardPreset },
+    }),
+    // Uploaded files on one disk: a folder now; an S3 disk when deployed
+    // somewhere without a lasting disk. Tests replace it with InMemoryDisk.
+    StorageModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        default: 'files',
+        disks: {
+          files: new LocalDisk({
+            // Relative to apps/api, from src/ and dist/ alike
+            root: resolve(
+              import.meta.dirname,
+              '..',
+              config.get('FILES_DIR', { infer: true }),
+            ),
+          }),
+        },
+      }),
     }),
     HealthModule,
     SourcesModule,

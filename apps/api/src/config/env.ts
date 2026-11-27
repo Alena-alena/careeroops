@@ -23,6 +23,9 @@ export const envSchema = z.object({
   INGEST_TZ: z.string().default('Europe/Warsaw').refine(isTimeZone, {
     error: 'must be an IANA time zone such as Europe/Warsaw',
   }),
+  // Where uploaded files (my CVs) are kept: a folder, relative to apps/api
+  // unless absolute. A deploy without a lasting disk will need S3 instead.
+  FILES_DIR: z.string().min(1).default('storage'),
 });
 
 export type Env = z.infer<typeof envSchema>;

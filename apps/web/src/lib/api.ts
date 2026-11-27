@@ -15,14 +15,18 @@ export class ApiError extends Error {
   }
 }
 
-// fetch for the API: JSON in, JSON out, errors as ApiError
+// fetch for the API: JSON in (or FormData, for a file), JSON out, errors as
+// ApiError
 export async function api<T>(path: string, init: { method?: string; body?: unknown } = {}): Promise<T> {
+  const form = init.body instanceof FormData
   const res = await fetch(`/api${path}`, {
     method: init.method ?? 'GET',
-    headers: init.body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+    // FormData sets its own multipart type, with the boundary
+    headers: init.body === undefined || form ? undefined : { 'Content-Type': 'application/json' },
+    body: init.body === undefined ? undefined : form ? (init.body as FormData) : JSON.stringify(init.body),
   })
-  // A proxy error page is not JSON: then the body is null and the status speaks
+  // 204 and a proxy error page have no JSON: then the body is null and the
+  // status speaks
   const body: unknown = await res.json().catch(() => null)
   if (!res.ok) throw new ApiError(res.status, body as ConstructorParameters<typeof ApiError>[1])
   return body as T

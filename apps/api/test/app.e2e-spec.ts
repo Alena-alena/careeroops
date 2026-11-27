@@ -1,4 +1,5 @@
 import { BoardFinder } from '../src/sources/board-finder.js';
+import { InMemoryDisk, STORAGE_MODULE_OPTIONS } from '@nestjs/storage';
 import { Test } from '@nestjs/testing';
 import { INestApplication, Logger } from '@nestjs/common';
 import request from 'supertest';
@@ -36,6 +37,9 @@ describe('API (e2e)', () => {
         failInterrupted: vi.fn().mockResolvedValue(0),
         latest: vi.fn().mockResolvedValue(null),
       })
+      // Uploaded files stay in memory, not in apps/api/storage
+      .overrideProvider(STORAGE_MODULE_OPTIONS)
+      .useValue({ default: 'files', disks: { files: new InMemoryDisk() } })
       .compile();
 
     app = moduleFixture.createNestApplication();
@@ -299,5 +303,33 @@ describe('API (e2e)', () => {
 
   it('GET / is not served without the api prefix', () => {
     return request(app.getHttpServer()).get('/').expect(404);
+  });
+
+  it('POST /api/profile/cvs refuses a file that is not a PDF by its bytes', async () => {
+    const { body } = await request(app.getHttpServer())
+      .post('/api/profile/cvs')
+      .attach('file', Buffer.from('<html>hello</html>'), {
+        filename: 'cv.pdf',
+        contentType: 'application/pdf',
+      })
+      .expect(400);
+    expect(body.code).toBe('not_pdf');
+    expect(execute).not.toHaveBeenCalled();
+  });
+
+  it('POST /api/profile/cvs answers 413 for a file over 5 MB', async () => {
+    const big = Buffer.alloc(5 * 1024 * 1024 + 1, 0x20);
+    big.write('%PDF-1.7\n');
+    await request(app.getHttpServer())
+      .post('/api/profile/cvs')
+      .attach('file', big, { filename: 'cv.pdf' })
+      .expect(413);
+  });
+
+  it('POST /api/profile/cvs answers 400 without a file', async () => {
+    await request(app.getHttpServer())
+      .post('/api/profile/cvs')
+      .field('other', 'x')
+      .expect(400);
   });
 });
