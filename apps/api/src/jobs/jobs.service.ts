@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   decodeCursor,
   encodeCursor,
@@ -15,6 +19,7 @@ import {
 
 // Postgres error code for a foreign key violation
 const FOREIGN_KEY_VIOLATION = '23503';
+const CV_FOREIGN_KEY = 'applications_cv_id_cv_files_id_fk';
 
 @Injectable()
 export class JobsService {
@@ -60,15 +65,29 @@ export class JobsService {
 
   async saveApplication(
     id: number,
-    input: { status: ApplicationView['status']; note: string | null },
+    input: {
+      status: ApplicationView['status'];
+      note: string | null;
+      cvId?: number | null;
+    },
   ): Promise<{ application: ApplicationView | null }> {
     if (!(await this.jobs.exists(id))) throw notFound(id);
     try {
       return { application: await this.jobs.saveApplication(id, input) };
     } catch (err) {
-      // Deleted with its source between the check and the insert
-      const code = (err as { cause?: { code?: string } }).cause?.code;
-      if (code === FOREIGN_KEY_VIOLATION) throw notFound(id);
+      const cause = (err as { cause?: { code?: string; constraint?: string } })
+        .cause;
+      if (cause?.code === FOREIGN_KEY_VIOLATION) {
+        // A CV that isn't there (removed in another tab)
+        if (cause.constraint === CV_FOREIGN_KEY) {
+          throw new BadRequestException({
+            code: 'unknown_cv',
+            message: `CV ${input.cvId} no longer exists: pick another`,
+          });
+        }
+        // Deleted with its source between the check and the insert
+        throw notFound(id);
+      }
       throw err;
     }
   }

@@ -3,7 +3,8 @@ export function PageTitle({ title }: { title: string }) {
   return (
     <>
       <title>{`${title} · CareerOops`}</title>
-      <h1 className="text-3xl">{title}</h1>
+      {/* The prototype's h1: 28px, line height 1.15 */}
+      <h1 className="text-[28px] leading-[1.15]">{title}</h1>
     </>
   )
 }

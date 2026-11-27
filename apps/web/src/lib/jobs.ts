@@ -9,6 +9,8 @@ export type Application = {
   status: ApplicationStatus | null
   note: string | null
   appliedAt: string | null
+  // The CV I sent, null when I didn't say
+  cvId: number | null
   updatedAt: string
 }
 
@@ -85,7 +87,10 @@ export const fetchFeed = (params: URLSearchParams, cursor: string | null) => {
 }
 export const fetchFacets = (params: URLSearchParams) => api<Facets>(`/jobs/facets?${params}`)
 export const fetchJob = (id: number) => api<JobDetail>(`/jobs/${id}`)
-export const saveApplication = (id: number, body: { status: ApplicationStatus | null; note: string | null }) =>
+export const saveApplication = (
+  id: number,
+  body: { status: ApplicationStatus | null; note: string | null; cvId?: number | null },
+) =>
   api<{ application: Application | null }>(`/jobs/${id}/application`, { method: 'PUT', body })
 
 // The aggregator a job came through, which its terms ask us to name next to

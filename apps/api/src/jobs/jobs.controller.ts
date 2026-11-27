@@ -7,7 +7,7 @@ import { JobsService } from './jobs.service.js';
 // Path params arrive as strings; the max is Postgres' integer limit
 const idParam = z.coerce.number().int().positive().max(2_147_483_647);
 
-// PUT replaces both fields: null clears one. An empty or blank note is no
+// PUT replaces the status and the note: null clears one. An empty or blank note is no
 // note. Both null removes my mark from the job.
 const applicationBody = z.object({
   status: z.enum(applicationStatus.enumValues).nullable(),
@@ -17,6 +17,8 @@ const applicationBody = z.object({
     .max(5_000)
     .nullable()
     .transform((v) => v || null),
+  // The CV I sent; null for none. Left out, it stays as it was.
+  cvId: idParam.nullable().optional(),
 });
 
 @Controller('jobs')

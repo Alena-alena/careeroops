@@ -37,6 +37,8 @@ export type ApplicationView = {
   status: (typeof applications.$inferSelect)['status'];
   note: string | null;
   appliedAt: Date | null;
+  // The CV I sent, null when I didn't say
+  cvId: number | null;
   updatedAt: Date;
 };
 
@@ -177,6 +179,7 @@ export class FeedRepository {
       applicationStatus: applications.status,
       applicationNote: applications.note,
       applicationAppliedAt: applications.appliedAt,
+      applicationCvId: applications.cvId,
       applicationUpdatedAt: applications.updatedAt,
     };
   }
@@ -359,7 +362,12 @@ export class FeedRepository {
   // source would then remove it).
   async saveApplication(
     jobId: number,
-    input: { status: ApplicationView['status']; note: string | null },
+    input: {
+      status: ApplicationView['status'];
+      note: string | null;
+      // Left out: the CV stays as it was
+      cvId?: number | null;
+    },
   ): Promise<ApplicationView | null> {
     if (input.status === null && input.note === null) {
       await this.db.transaction(async (tx) => {
@@ -411,6 +419,7 @@ export class FeedRepository {
           set: {
             status: input.status,
             note: input.note,
+            ...(input.cvId !== undefined && { cvId: input.cvId }),
             updatedAt: now,
             // The first time I applied stays, whatever the status becomes later
             appliedAt: sql`coalesce(${applications.appliedAt}, excluded.applied_at)`,
@@ -420,6 +429,7 @@ export class FeedRepository {
           status: applications.status,
           note: applications.note,
           appliedAt: applications.appliedAt,
+          cvId: applications.cvId,
           updatedAt: applications.updatedAt,
         });
       return row;
@@ -435,17 +445,21 @@ function withApplication<
     applicationStatus: ApplicationView['status'];
     applicationNote: string | null;
     applicationAppliedAt: Date | null;
+    applicationCvId: number | null;
     applicationUpdatedAt: Date | null;
   },
 >({
   applicationStatus: status,
   applicationNote: note,
   applicationAppliedAt: appliedAt,
+  applicationCvId: cvId,
   applicationUpdatedAt: updatedAt,
   ...job
 }: T) {
   return {
     ...job,
-    application: updatedAt ? { status, note, appliedAt, updatedAt } : null,
+    application: updatedAt
+      ? { status, note, appliedAt, cvId, updatedAt }
+      : null,
   };
 }

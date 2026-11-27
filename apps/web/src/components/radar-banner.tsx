@@ -12,7 +12,7 @@ import { cn } from '@/lib/utils'
 
 // The prototype's .banner: info while the radar runs, warn when some sources
 // failed, bad when the whole run failed. Nothing after a run that went well.
-const BANNER = 'flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 rounded-xl px-4 py-[11px] text-sm'
+const BANNER = 'flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 rounded-lg px-4 py-[11px] text-sm'
 const TEXT = 'flex min-w-0 flex-[1_1_300px] flex-col gap-0.5'
 
 type Where = 'feed' | 'sources'

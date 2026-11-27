@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { StatusButtons } from '@/components/jobs/status-buttons'
+import { SentWith, StatusButtons } from '@/components/jobs/status-buttons'
 import { PageTitle } from '@/components/page-title'
 import { Logo } from '@/components/jobs/job-card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -65,10 +65,10 @@ export function JobPage() {
     return (
       <Page aria-label="Loading the job">
         {back}
-        <Skeleton className="h-36 rounded-xl" />
+        <Skeleton className="h-36 rounded-lg" />
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
-          <Skeleton className="h-72 rounded-xl" />
-          <Skeleton className="h-40 rounded-xl" />
+          <Skeleton className="h-72 rounded-lg" />
+          <Skeleton className="h-40 rounded-lg" />
         </div>
       </Page>
     )
@@ -101,7 +101,7 @@ export function JobPage() {
       {back}
       {j.duplicateOfId && (
         // A copy is reached only by an old link: the feed shows the original
-        <div role="status" className="flex flex-col gap-0.5 rounded-xl bg-accent px-4 py-[11px]">
+        <div role="status" className="flex flex-col gap-0.5 rounded-lg bg-accent px-4 py-[11px]">
           <b className="font-semibold">The feed shows this job from the company’s own posting</b>
           <span>
             This is {aggregatorOf(j) ?? 'an aggregator'}’s copy. Your status and notes live on{' '}
@@ -118,7 +118,7 @@ export function JobPage() {
         // summary, which comes with the model (M6)
         <div
           role="status"
-          className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 rounded-xl bg-warn-bg px-4 py-[11px]"
+          className="flex flex-wrap items-center justify-between gap-x-3.5 gap-y-2 rounded-lg bg-warn-bg px-4 py-[11px]"
         >
           <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-0.5">
             <b className="text-warn">
@@ -145,7 +145,7 @@ export function JobPage() {
       )}
       {j.closedAt && (
         // The prototype's .banner.warn
-        <div role="status" className="flex flex-col gap-0.5 rounded-xl bg-warn-bg px-4 py-[11px]">
+        <div role="status" className="flex flex-col gap-0.5 rounded-lg bg-warn-bg px-4 py-[11px]">
           <b className="text-warn">This job is closed</b>
           <span>
             {/* The prototype's wording for a company board. An aggregator's
@@ -204,6 +204,7 @@ export function JobPage() {
           </div>
         )}
         <StatusButtons job={j} size="md" />
+        <SentWith job={j} />
       </section>
 
       {/* The prototype's .cols: the posting, and a 300px column for my notes */}

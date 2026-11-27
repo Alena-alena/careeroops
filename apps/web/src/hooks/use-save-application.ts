@@ -1,9 +1,13 @@
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { jobsKey, saveApplication, type Application, type FeedPage, type JobDetail } from '@/lib/jobs'
 
-// What one save changes: the status or the note, never both. The other field
-// is read from the cache when the save runs, not when it was clicked.
-export type ApplicationChange = { status: Application['status'] } | { note: string | null }
+// What one save changes: the status (with the CV sent, when marking
+// Applied), the note, or the CV alone. The other fields are read from the
+// cache when the save runs, not when it was clicked.
+export type ApplicationChange =
+  | { status: Application['status']; cvId?: number | null }
+  | { note: string | null }
+  | { cvId: number | null }
 
 // Saves my status or note of one job. Optimistic: every card and the job
 // page show the new value at once; if the API refuses, the old value comes
@@ -30,6 +34,8 @@ export function useSaveApplication(jobId: number) {
 
   const merged = (change: ApplicationChange) => {
     const now = current()
+    // cvId goes only with a change that sets it: left out, the API keeps the
+    // CV as it is, so a note saved here can't undo a CV picked in another tab
     return { status: now?.status ?? null, note: now?.note ?? null, ...change }
   }
 
@@ -57,10 +63,16 @@ export function useSaveApplication(jobId: number) {
       // Everything this change touches, to put back on failure
       const before = queryClient.getQueriesData({ queryKey: jobsKey })
       const next = merged(change)
+      const now = current()
       patch(
         next.status === null && next.note === null
           ? null
-          : { ...next, appliedAt: current()?.appliedAt ?? null, updatedAt: new Date().toISOString() },
+          : {
+              ...next,
+              cvId: 'cvId' in next ? (next.cvId ?? null) : (now?.cvId ?? null),
+              appliedAt: now?.appliedAt ?? null,
+              updatedAt: new Date().toISOString(),
+            },
       )
       return { before }
     },

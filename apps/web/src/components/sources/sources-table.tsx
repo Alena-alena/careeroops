@@ -281,7 +281,7 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
   const [confirmingId, setConfirmingId] = useState<number | null>(null)
   return (
     // overflow-hidden clips the rows' hover background to the rounded corners
-    <div className="overflow-hidden rounded-xl border bg-card">
+    <div className="overflow-hidden rounded-lg border bg-card">
       {/* table-fixed: columns take the widths below, not their content's, so
           pausing a source ("Paused", a longer last-sync line) moves nothing.
           Source takes the rest. min-w is the content area at the app's 1024px

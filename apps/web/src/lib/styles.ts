@@ -3,10 +3,14 @@
 // shadcn components stay for behaviour (popover, tooltip, switch); these are
 // for the look the prototype fixed.
 
-// .card: 18px 20px padding, 12px between its parts
-export const CARD = 'flex flex-col gap-3 rounded-xl border bg-card px-5 py-[18px]'
+// .card: radius 12px (--radius), 18px 20px padding, 12px between its parts
+export const CARD = 'flex flex-col gap-3 rounded-lg border bg-card px-5 py-[18px]'
 // .card.fit-low: closed jobs and the ones I skipped recede
 export const CARD_LOW = 'border-mute-line bg-mute-bg'
+
+// .chip: a skill or a country, quieter than a pill
+export const CHIP =
+  'inline-flex items-center gap-1 rounded-full bg-muted px-[9px] py-0.5 text-[12.5px] whitespace-nowrap text-muted-foreground'
 
 // .pill
 export const PILL =
@@ -25,6 +29,10 @@ export const BTN_ON = 'border-primary bg-primary text-primary-foreground'
 // .search, .field input and textarea
 export const INPUT =
   'rounded-[9px] border bg-card px-3 py-2 text-sm text-foreground outline-none placeholder:text-faint focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50'
+
+// .field select: INPUT with the prototype's chevron (select-field in
+// index.css)
+export const SELECT = `${INPUT} select-field pr-9`
 
 // .linkbtn
 export const LINK_BTN = 'text-[12.5px] font-medium text-primary hover:underline disabled:opacity-50'
