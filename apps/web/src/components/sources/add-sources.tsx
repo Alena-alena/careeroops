@@ -68,9 +68,9 @@ function describe(item: BatchItem, sources: Source[] | undefined): [label: strin
     case 'unsupported':
       if (item.provider) return ['Not supported', 'warn', `${PROVIDER_NAME[item.provider]} boards are not supported yet`]
       return [
-        // A name or a site was looked for and not found; a link was simply
-        // not one we read
-        /^[a-z][a-z0-9+.-]*:\/\//i.test(item.link) ? 'Not supported' : 'No board found',
+        // Every line that is no board link is looked for as a name or a
+        // site: not finding one is what happened
+        'No board found',
         'warn',
         'No Greenhouse, Lever or Ashby board found: not a board link, no board under this name, and none linked on its page. Open any job on the company’s careers page: the job board link it leads to usually works. Himalayas searches are added in Aggregators below',
       ]
@@ -88,7 +88,7 @@ const SUMMARY: [BatchItem['status'], string][] = [
 
 // The prototype's tip
 const TIMING_TIP =
-  'Each link is a request to the company’s job board. CareerOops checks 5 at a time, about a second each, so as not to overload those sites. Up to 50 links: about 10 s, checked while you wait. 51 to 1000: checked in the background, about 1 minute per 300 links; you can close the page and the results wait here. Only have company names? Paste them: each is tried as a board name on each system, and a site’s careers page is read for a board link.'
+  'Each link is a request to the company’s job board. CareerOops checks 5 at a time, about a second each, so as not to overload those sites. Up to 50 links: about 10 s, checked while you wait. 51 to 1000: checked in the background, about 1 minute per 300 links; you can close the page and the results wait here. Only have company names? Paste them: each is tried as a board name on each system, and a site’s careers page is read for a board link; that takes a few seconds per name.'
 
 // About 300 links a minute: 5 at a time, a second or so each, with pauses
 const PER_MINUTE = 300

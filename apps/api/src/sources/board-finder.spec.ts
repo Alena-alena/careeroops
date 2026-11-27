@@ -4,6 +4,7 @@ import {
   BoardFinder,
   boardUrl,
   guesses,
+  isPublicAddress,
   mostLinked,
   siteUrl,
 } from './board-finder.js';
@@ -83,6 +84,8 @@ describe('BoardFinder', () => {
       ]),
     );
     const fetch = vi.fn<typeof globalThis.fetch>();
+    // No DNS in a unit test: every name counts as public here
+    finder.isPublicHost = () => Promise.resolve(true);
 
     beforeEach(() => {
       for (const key of Object.keys(boards)) delete boards[key];
@@ -124,9 +127,24 @@ describe('BoardFinder', () => {
         boardId: 'n8n',
         foundBy: 'page',
       });
-      expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      expect(fetch.mock.calls.map(([url]) => (url as URL).href)).toEqual([
         'https://n8n.io/',
         'https://n8n.io/careers',
+      ]);
+    });
+
+    it('never follows a redirect to an address of its own network', async () => {
+      fetch.mockResolvedValue(
+        new Response(null, {
+          status: 302,
+          headers: { location: 'http://169.254.169.254/latest/meta-data' },
+        }),
+      );
+      await expect(finder.find('evil.example')).resolves.toBeNull();
+      // The site and its /careers asked, the metadata address never
+      expect(fetch.mock.calls.map(([url]) => (url as URL).href)).toEqual([
+        'https://evil.example/',
+        'https://evil.example/careers',
       ]);
     });
 
@@ -134,5 +152,23 @@ describe('BoardFinder', () => {
       await expect(finder.find('Revolut')).resolves.toBeNull();
       expect(fetch).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('isPublicAddress', () => {
+  it.each([
+    ['93.184.216.34', true],
+    ['2606:4700::6810:84e5', true],
+    ['127.0.0.1', false],
+    ['10.1.2.3', false],
+    ['172.20.0.5', false],
+    ['192.168.1.1', false],
+    ['169.254.169.254', false],
+    ['100.64.0.1', false],
+    ['::1', false],
+    ['fd00::1', false],
+    ['::ffff:127.0.0.1', false],
+  ])('%s → %s', (address, expected) => {
+    expect(isPublicAddress(address)).toBe(expected);
   });
 });

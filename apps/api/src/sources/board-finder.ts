@@ -1,4 +1,8 @@
+import { lookup as lookupCb, type LookupAddress } from 'node:dns';
+import { lookup } from 'node:dns/promises';
+import { isIP, type LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
+import { Agent } from 'undici';
 import { AdapterRegistry } from './adapters/adapter-registry.js';
 import { parseBoardLink, type BoardLink, type Provider } from './board-link.js';
 
@@ -11,6 +15,8 @@ const MAX_GUESSES = 3;
 // in the job list, and a page can be megabytes of scripts
 const PAGE_BYTES = 1_000_000;
 const PAGE_TIMEOUT_MS = 8_000;
+// http → https, www → no www, /careers → /en/careers: a few hops at most
+const MAX_REDIRECTS = 3;
 
 // The public address of a board: what the form adds, and what a person opens
 export function boardUrl({ provider, boardId }: BoardLink): string {
@@ -75,10 +81,46 @@ export class BoardFinder {
     const pages = [site.href];
     if (site.pathname === '/') pages.push(new URL('/careers', site).href);
     for (const page of pages) {
-      const board = mostLinked(await readPage(page));
+      const board = mostLinked(await this.readPage(page));
       if (board) return board;
     }
     return null;
+  }
+
+  // Resolves a host name and says whether every address it gives is public.
+  // A property so tests can answer without a DNS lookup.
+  isPublicHost = isPublicHost;
+
+  // A page's HTML, up to PAGE_BYTES; empty if it doesn't answer or isn't a
+  // public page. Redirects are followed by hand, up to MAX_REDIRECTS, and
+  // each hop is checked like the first: a public site could otherwise send
+  // the server to 169.254.169.254 or localhost.
+  private async readPage(url: string): Promise<string> {
+    let next = url;
+    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+      const target = siteUrl(next);
+      if (!target || !(await this.isPublicHost(target.hostname))) return '';
+      let res: Response;
+      try {
+        res = await fetch(target, {
+          signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+          redirect: 'manual',
+          // The address is checked again when the connection opens: a name
+          // that resolved to a public address a moment ago can't swap in a
+          // private one now (DNS rebinding)
+          dispatcher: publicOnly,
+        } as RequestInit);
+      } catch {
+        return '';
+      }
+      const location = res.headers.get('location');
+      if (res.status >= 300 && res.status < 400 && location) {
+        next = new URL(location, target).href;
+        continue;
+      }
+      return res.ok ? readBody(res) : '';
+    }
+    return '';
   }
 }
 
@@ -141,14 +183,10 @@ export function mostLinked(html: string): BoardLink | null {
   return best?.board ?? null;
 }
 
-// A page's HTML, up to PAGE_BYTES; empty if it doesn't answer
-async function readPage(url: string): Promise<string> {
+// The body as text, up to PAGE_BYTES
+async function readBody(res: Response): Promise<string> {
+  if (!res.body) return '';
   try {
-    const res = await fetch(url, {
-      signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
-      redirect: 'follow',
-    });
-    if (!res.ok || !res.body) return '';
     const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
     let html = '';
     while (html.length < PAGE_BYTES) {
@@ -162,3 +200,73 @@ async function readPage(url: string): Promise<string> {
     return '';
   }
 }
+
+// Every address a host name resolves to is public: not loopback, private,
+// link-local (cloud metadata), carrier NAT or multicast. A name that doesn't
+// resolve is not fetched either.
+export async function isPublicHost(host: string): Promise<boolean> {
+  try {
+    const addresses = await lookup(host, { all: true });
+    return (
+      addresses.length > 0 && addresses.every((a) => isPublicAddress(a.address))
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function isPublicAddress(address: string): boolean {
+  const ip = address.toLowerCase().replace(/^::ffff:/, '');
+  if (isIP(ip) === 4) {
+    const [a, b] = ip.split('.').map(Number);
+    return !(
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      a >= 224
+    );
+  }
+  // IPv6: loopback, unspecified, unique local (fc00::/7), link-local (fe80::/10)
+  return !(
+    ip === '::1' ||
+    ip === '::' ||
+    /^f[cd]/.test(ip) ||
+    /^fe[89ab]/.test(ip)
+  );
+}
+
+// Opens connections only to public addresses: every address the name
+// resolves to at connect time must be public
+export const publicLookup: LookupFunction = (host, options, callback) => {
+  lookupCb(
+    host,
+    { ...options, all: true },
+    (err, addresses: LookupAddress[]) => {
+      if (err) return callback(err, '', 0);
+      if (
+        !addresses.length ||
+        !addresses.every((a) => isPublicAddress(a.address))
+      ) {
+        return callback(
+          Object.assign(new Error(`${host} resolves to a non-public address`), {
+            code: 'ENOTFOUND',
+          }),
+          '',
+          0,
+        );
+      }
+      if (options.all)
+        return (callback as unknown as (e: null, a: LookupAddress[]) => void)(
+          null,
+          addresses,
+        );
+      callback(null, addresses[0].address, addresses[0].family);
+    },
+  );
+};
+
+const publicOnly = new Agent({ connect: { lookup: publicLookup } });
