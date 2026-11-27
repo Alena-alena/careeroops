@@ -136,7 +136,7 @@ export function JobPage() {
 // Saves a second after typing stops, and when the field loses focus.
 // The status is sent as it is, since PUT replaces both fields.
 function NoteCard({ job }: { job: JobDetail }) {
-  const save = useSaveApplication()
+  const save = useSaveApplication(job.id)
   const saved = job.application?.note ?? ''
   const [text, setText] = useState(saved)
   const dirty = text.trim() !== saved
@@ -148,12 +148,17 @@ function NoteCard({ job }: { job: JobDetail }) {
     lastSaved.current = saved
   }, [saved, dirty])
 
+  const note = text.trim() || null
   const flush = () => {
     if (!dirty || save.isPending) return
-    save.mutate({ jobId: job.id, status: job.application?.status ?? null, note: text.trim() || null })
+    save.mutate({ note })
   }
+  // The text whose save just failed is not sent again on its own: the
+  // timer below would otherwise retry it every second while the API is
+  // down. Typing more, leaving the field or Try again sends it.
+  const failed = save.isError && save.variables && 'note' in save.variables && save.variables.note === note
   useEffect(() => {
-    if (!dirty) return
+    if (!dirty || failed) return
     const timer = setTimeout(flush, 1000)
     return () => clearTimeout(timer)
   })

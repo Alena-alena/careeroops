@@ -6,7 +6,7 @@ import { STATUSES, type JobListItem } from '@/lib/jobs'
 // The four statuses as toggle buttons: pressing the current one clears it.
 // The note is sent as it is, since PUT replaces both fields.
 export function StatusButtons({ job, size = 'sm' }: { job: JobListItem; size?: 'sm' | 'default' }) {
-  const save = useSaveApplication()
+  const save = useSaveApplication(job.id)
   const current = job.application?.status ?? null
   return (
     <div className="flex flex-wrap items-center gap-1.5">
@@ -18,12 +18,10 @@ export function StatusButtons({ job, size = 'sm' }: { job: JobListItem; size?: '
             size={size}
             variant={on ? 'default' : 'outline'}
             aria-pressed={on}
-            // One change at a time per job: a second click while the first is
-            // saving could land in the wrong order
+            // The saves of a job queue up in order anyway (see
+            // useSaveApplication); disabling just shows one is on its way
             disabled={save.isPending}
-            onClick={() =>
-              save.mutate({ jobId: job.id, status: on ? null : value, note: job.application?.note ?? null })
-            }
+            onClick={() => save.mutate({ status: on ? null : value })}
           >
             {label}
           </Button>
