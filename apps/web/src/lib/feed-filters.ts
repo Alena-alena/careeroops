@@ -1,0 +1,106 @@
+import type { ApplicationStatus, Posted } from '@/lib/jobs'
+
+// What the feed shows. Kept in the page URL (shareable, survives reload, the
+// Back button undoes a filter) and remembered in localStorage (opening the
+// feed from the sidebar brings the last filters back).
+export type FeedFilters = {
+  q: string
+  company: number[]
+  status: ApplicationStatus | 'none' | null
+  posted: Posted | null
+  // Only jobs the last sync of their source brought in
+  fresh: boolean
+  // Show closed jobs too
+  closed: boolean
+  // Jobs I marked Not interested stay hidden unless I turn this off
+  hideSkipped: boolean
+}
+
+export const BLANK: FeedFilters = {
+  q: '',
+  company: [],
+  status: null,
+  posted: null,
+  fresh: false,
+  closed: false,
+  hideSkipped: true,
+}
+
+const STATUS_VALUES = ['interested', 'not_interested', 'applied', 'interview', 'none'] as const
+const POSTED_VALUES = ['1d', '7d', '30d'] as const
+
+// The page URL: short names, only what differs from BLANK
+export function toSearch(f: FeedFilters): URLSearchParams {
+  const p = new URLSearchParams()
+  if (f.q.trim()) p.set('q', f.q.trim())
+  for (const id of f.company) p.append('company', String(id))
+  if (f.status) p.set('status', f.status)
+  if (f.posted) p.set('posted', f.posted)
+  if (f.fresh) p.set('new', '1')
+  if (f.closed) p.set('closed', '1')
+  if (!f.hideSkipped) p.set('skipped', 'show')
+  return p
+}
+
+// Anything unknown in a pasted or old URL is dropped, never sent on
+export function fromSearch(p: URLSearchParams): FeedFilters {
+  const pick = <T extends string>(values: readonly T[], v: string | null) => (values.includes(v as T) ? (v as T) : null)
+  return {
+    q: p.get('q') ?? '',
+    company: p
+      .getAll('company')
+      .map(Number)
+      .filter((n) => Number.isInteger(n) && n > 0),
+    status: pick(STATUS_VALUES, p.get('status')),
+    posted: pick(POSTED_VALUES, p.get('posted')),
+    fresh: p.get('new') === '1',
+    closed: p.get('closed') === '1',
+    hideSkipped: p.get('skipped') !== 'show',
+  }
+}
+
+// The API's own parameter names (apps/api/src/jobs/feed.ts)
+export function toApiParams(f: FeedFilters): URLSearchParams {
+  const p = new URLSearchParams()
+  if (f.q.trim()) p.set('q', f.q.trim())
+  for (const id of f.company) p.append('companyId', String(id))
+  if (f.status) p.set('status', f.status)
+  if (f.posted) p.set('posted', f.posted)
+  if (f.fresh) p.set('new', 'true')
+  if (f.closed) p.set('closed', 'include')
+  if (f.hideSkipped) p.set('notInterested', 'hide')
+  return p
+}
+
+// How many filters differ from the defaults: the "Reset all" link shows then
+export function activeCount(f: FeedFilters): number {
+  return (
+    (f.q.trim() ? 1 : 0) +
+    f.company.length +
+    (f.status ? 1 : 0) +
+    (f.posted ? 1 : 0) +
+    (f.fresh ? 1 : 0) +
+    (f.closed ? 1 : 0) +
+    (f.hideSkipped ? 0 : 1)
+  )
+}
+
+const STORAGE_KEY = 'feed-filters'
+
+// localStorage can throw (private mode, blocked storage): then the filters
+// simply aren't remembered
+export function rememberFilters(search: string): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, search)
+  } catch {
+    // not remembered
+  }
+}
+
+export function rememberedFilters(): string {
+  try {
+    return localStorage.getItem(STORAGE_KEY) ?? ''
+  } catch {
+    return ''
+  }
+}

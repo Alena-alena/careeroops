@@ -1,0 +1,419 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ChevronDown } from 'lucide-react'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { activeCount, BLANK, type FeedFilters } from '@/lib/feed-filters'
+import { POSTED, STATUSES, type Facets } from '@/lib/jobs'
+import { BTN_ON, BTN_SM, INPUT, LINK_BTN } from '@/lib/styles'
+import { cn } from '@/lib/utils'
+
+type Props = {
+  filters: FeedFilters
+  onChange: (next: FeedFilters) => void
+  // Undefined while the counts load: the bar works, the numbers wait
+  facets: Facets | undefined
+}
+
+// The prototype's sticky filter panel (.fsticky): search and quick filters,
+// then a row of filter pills with popovers and "N of M jobs". Quick filters
+// set the same state the popovers do, so the two always agree.
+export function FilterBar({ filters, onChange, facets }: Props) {
+  const set = (patch: Partial<FeedFilters>) => onChange({ ...filters, ...patch })
+  // A status with no jobs has no row in the facet: that is 0, not unknown
+  const statusCount = (value: string) =>
+    facets ? (facets.statuses.find((s) => s.value === value)?.count ?? 0) : undefined
+  const n = activeCount(filters)
+
+  return (
+    <div className="sticky top-0 z-10 -mx-6 flex flex-col gap-2.5 border-b bg-background px-6 py-2.5">
+      <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
+        <SearchBox value={filters.q} onChange={(q) => set({ q })} />
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick filters">
+          <Quick
+            on={filters.fresh}
+            count={facets?.new}
+            tip="Jobs the last sync of their source found"
+            onClick={() => set({ fresh: !filters.fresh })}
+          >
+            New in the last sync
+          </Quick>
+          <Quick
+            on={filters.status === 'applied'}
+            count={statusCount('applied')}
+            tip="Jobs you marked as Applied"
+            onClick={() => set({ status: filters.status === 'applied' ? null : 'applied' })}
+          >
+            Applied
+          </Quick>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Filters">
+        <FilterPill
+          label="Posted"
+          value={POSTED.find(([v]) => v === filters.posted)?.[1]}
+          onClear={() => set({ posted: null })}
+        >
+          <Options label="Posted">
+            {[[null, 'Any time'] as const, ...POSTED].map(([value, label]) => (
+              <Option
+                key={label}
+                radio
+                on={filters.posted === value}
+                count={value ? facets?.posted[value] : undefined}
+                onClick={() => set({ posted: value })}
+              >
+                {label}
+              </Option>
+            ))}
+          </Options>
+        </FilterPill>
+
+        <FilterPill
+          label="My status"
+          value={
+            filters.status === 'none'
+              ? 'Not marked'
+              : (STATUSES.find(([v]) => v === filters.status)?.[1] ??
+                (filters.hideSkipped ? undefined : 'incl. Not interested'))
+          }
+          onClear={() => set({ status: null, hideSkipped: true })}
+        >
+          <Options label="My status">
+            {[[null, 'Any status'] as const, ...STATUSES, ['none', 'Not marked'] as const].map(([value, label]) => (
+              <Option
+                key={label}
+                radio
+                on={filters.status === value}
+                count={value ? statusCount(value) : undefined}
+                onClick={() => set({ status: value })}
+              >
+                {label}
+              </Option>
+            ))}
+          </Options>
+          <Toggle
+            label="Hide “Not interested” jobs"
+            on={filters.hideSkipped}
+            onChange={(hideSkipped) => set({ hideSkipped })}
+          />
+          <p className="text-[12.5px] text-faint">
+            On by default, so jobs you rejected don’t come back. Picking “Not interested” above shows them anyway.
+          </p>
+        </FilterPill>
+
+        <FilterPill
+          label="Company"
+          value={
+            filters.company.length === 0
+              ? undefined
+              : filters.company.length <= 2
+                ? filters.company.map((id) => facets?.companies.find((c) => c.id === id)?.name ?? `#${id}`).join(', ')
+                : `${filters.company.length} selected`
+          }
+          onClear={() => set({ company: [] })}
+        >
+          <CompanyOptions filters={filters} facets={facets} onChange={(company) => set({ company })} />
+        </FilterPill>
+
+        <FilterPill
+          label="More"
+          value={filters.closed ? '1' : undefined}
+          separator=" · "
+          onClear={() => set({ closed: false })}
+        >
+          <span className="text-xs text-faint">Closed jobs</span>
+          <Toggle label="Show closed jobs" on={filters.closed} onChange={(closed) => set({ closed })} />
+          <p className="text-[12.5px] text-faint">
+            Jobs that left their board. Your status and notes on them are kept.
+          </p>
+        </FilterPill>
+
+        {/* The prototype's .fcount */}
+        <span className="ml-auto text-[13px] whitespace-nowrap text-muted-foreground" aria-live="polite">
+          {facets && (
+            <span className="tabular-nums">
+              {facets.matching} of {facets.all} jobs
+            </span>
+          )}
+          {n > 0 && (
+            <>
+              {' · '}
+              <LinkButton onClick={() => onChange(BLANK)}>Reset all</LinkButton>
+            </>
+          )}
+        </span>
+      </div>
+    </div>
+  )
+}
+
+// The text reaches the URL (and the API) only after a pause in typing, not
+// on every key
+function SearchBox({ value, onChange }: { value: string; onChange: (q: string) => void }) {
+  const [text, setText] = useState(value)
+  // The last text sent up. When `value` comes back as that, it is our own
+  // echo and the box keeps what was typed since; anything else (Reset all,
+  // the Back button) replaces the text.
+  const sent = useRef(value)
+  useEffect(() => {
+    if (value !== sent.current) {
+      sent.current = value
+      setText(value)
+    }
+  }, [value])
+  // The latest onChange, without restarting the timer each time the parent
+  // renders (a new arrow function every render)
+  const latest = useRef(onChange)
+  useEffect(() => {
+    latest.current = onChange
+  })
+  useEffect(() => {
+    if (text === sent.current) return
+    const timer = setTimeout(() => {
+      sent.current = text
+      latest.current(text)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [text])
+  return (
+    // The prototype's .search: flex 1 1 220px, at most 320px
+    <input
+      type="search"
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      placeholder="Search title or company"
+      aria-label="Search jobs"
+      className={cn(INPUT, 'max-w-80 min-w-0 flex-[1_1_220px]')}
+    />
+  )
+}
+
+// The prototype's .qf: dashed while off, filled with the accent while on
+function Quick({
+  on,
+  count,
+  tip,
+  onClick,
+  children,
+}: {
+  on: boolean
+  count: number | undefined
+  tip: string
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      title={tip}
+      onClick={onClick}
+      className={cn(
+        'rounded-lg border px-2.5 py-[5px] text-[13px] whitespace-nowrap',
+        on
+          ? 'border-primary bg-primary font-semibold text-primary-foreground'
+          : 'border-dashed border-faint bg-transparent text-muted-foreground hover:border-solid hover:text-foreground',
+      )}
+    >
+      {on && '✓ '}
+      {children}
+      {count !== undefined && (
+        <span className={cn('ml-1 tabular-nums', on ? 'opacity-80' : 'text-faint')}>{count}</span>
+      )}
+    </button>
+  )
+}
+
+// The prototype's .fpill and its .pop: a rounded pill showing what is picked,
+// accent-tinted while a value is set; the popover ends with Clear and Done
+function FilterPill({
+  label,
+  value,
+  separator = ': ',
+  onClear,
+  children,
+}: {
+  label: string
+  // What is picked, shown on the pill; undefined when the filter is off
+  value: string | undefined
+  separator?: string
+  onClear: () => void
+  children: ReactNode
+}) {
+  const [open, setOpen] = useState(false)
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            'group inline-flex max-w-[280px] items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13.5px] whitespace-nowrap',
+            value
+              ? 'border-primary bg-accent text-primary'
+              : 'border-border bg-card text-foreground hover:border-faint',
+          )}
+        >
+          <span className="truncate">
+            {label}
+            {value && (
+              <span className={cn('font-medium', value ? 'text-primary' : 'text-muted-foreground')}>
+                {separator}
+                {value}
+              </span>
+            )}
+          </span>
+          <ChevronDown
+            aria-hidden
+            className={cn(
+              'size-3 shrink-0 transition-transform group-aria-expanded:rotate-180',
+              value ? 'text-primary' : 'text-faint',
+            )}
+          />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        aria-label={`${label} filter`}
+        className="flex max-h-[min(440px,62vh)] w-[300px] flex-col gap-[9px] overflow-auto rounded-xl p-3 shadow-[0_12px_32px_rgba(0,0,0,.14)]"
+      >
+        {children}
+        <div className="mt-0.5 flex items-center justify-between border-t pt-[9px]">
+          {value ? <LinkButton onClick={onClear}>Clear</LinkButton> : <span />}
+          <button type="button" onClick={() => setOpen(false)} className={cn(BTN_SM, BTN_ON)}>
+            Done
+          </button>
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function Options({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-px" role="group" aria-label={label}>
+      {children}
+    </div>
+  )
+}
+
+// The prototype's .opt: a box (or a radio ring), the label, the count on the
+// right. An option with nothing to show under the other filters is disabled,
+// unless it is the one picked, so it can still be turned off.
+function Option({
+  on,
+  radio,
+  count,
+  onClick,
+  children,
+}: {
+  on: boolean
+  radio?: boolean
+  count: number | undefined
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      role={radio ? 'radio' : 'checkbox'}
+      aria-checked={on}
+      onClick={onClick}
+      disabled={count === 0 && !on}
+      className="grid w-full grid-cols-[16px_minmax(0,1fr)_auto] items-center gap-[9px] rounded-[7px] px-1.5 py-[5px] text-left text-[13.5px] text-foreground enabled:hover:bg-muted disabled:opacity-45"
+    >
+      <span
+        aria-hidden
+        className={cn(
+          'grid size-4 place-items-center border-[1.5px] text-[11px] leading-none',
+          radio ? 'rounded-full' : 'rounded-[4px]',
+          !on && 'border-faint',
+          on && !radio && 'border-primary bg-primary text-primary-foreground',
+          on && radio && 'border-[5px] border-primary bg-card',
+        )}
+      >
+        {on && !radio && '✓'}
+      </span>
+      <span className="truncate">{children}</span>
+      <small className="text-faint tabular-nums">{count}</small>
+    </button>
+  )
+}
+
+// The prototype's .sw: label on the left, a small switch on the right
+function Toggle({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-2.5 text-[13.5px] text-foreground">
+      {label}
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        onClick={() => onChange(!on)}
+        className={cn('relative h-[19px] w-8 shrink-0 rounded-full transition-colors', on ? 'bg-primary' : 'bg-border')}
+      >
+        <span
+          aria-hidden
+          className={cn(
+            'absolute top-0.5 left-0.5 size-[15px] rounded-full bg-card shadow-[0_1px_2px_rgba(0,0,0,.25)] transition-transform',
+            on && 'translate-x-[13px]',
+          )}
+        />
+      </button>
+    </label>
+  )
+}
+
+// The prototype's .linkbtn
+function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className={LINK_BTN}>
+      {children}
+    </button>
+  )
+}
+
+// Searchable, since the company list grows with every source
+function CompanyOptions({
+  filters,
+  facets,
+  onChange,
+}: {
+  filters: FeedFilters
+  facets: Facets | undefined
+  onChange: (company: number[]) => void
+}) {
+  const [q, setQ] = useState('')
+  // Picked companies stay listed even when no job matches the other filters
+  const listed = facets?.companies ?? []
+  const missing = filters.company
+    .filter((id) => !listed.some((c) => c.id === id))
+    .map((id) => ({ id, name: `#${id}`, count: 0 }))
+  const rows = [...listed, ...missing].filter((c) => c.name.toLowerCase().includes(q.trim().toLowerCase()))
+  const toggle = (id: number) =>
+    onChange(filters.company.includes(id) ? filters.company.filter((x) => x !== id) : [...filters.company, id])
+  return (
+    <>
+      <input
+        type="search"
+        value={q}
+        onChange={(e) => setQ(e.target.value)}
+        placeholder="Search companies"
+        aria-label="Search companies"
+        className={cn(INPUT, 'w-full')}
+      />
+      <Options label="Companies">
+        {rows.length === 0 ? (
+          <p className="px-1.5 py-1.5 text-[12.5px] text-faint">
+            {facets ? `No company matches “${q}”.` : 'Loading companies…'}
+          </p>
+        ) : (
+          rows.map((c) => (
+            <Option key={c.id} on={filters.company.includes(c.id)} count={c.count} onClick={() => toggle(c.id)}>
+              {c.name}
+            </Option>
+          ))
+        )}
+      </Options>
+    </>
+  )
+}

@@ -31,16 +31,25 @@ describe('feedQuery', () => {
     expect(
       feedQuery.parse({ companyId: '3', new: 'true', limit: '10', q: '  ' }),
     ).toEqual({
-      companyId: 3,
+      // One value still becomes a list
+      companyId: [3],
       new: true,
       closed: 'hide',
+      notInterested: 'show',
       limit: 10,
       q: undefined,
     });
   });
 
+  it('reads several companies', () => {
+    expect(feedQuery.parse({ companyId: ['3', '4'] }).companyId).toEqual([
+      3, 4,
+    ]);
+  });
+
   it.each([
     ['an unknown status', { status: 'hired' }],
+    ['a company id that is not a number', { companyId: ['3', 'x'] }],
     ['a limit over 50', { limit: '51' }],
     ['a posted window that does not exist', { posted: '2d' }],
   ])('rejects %s', (_, query) => {

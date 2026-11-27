@@ -55,6 +55,9 @@
   --ai: #5b3fb0;
   --ai-bg: #f1ecfc;
   --ai-line: #ddd2f6;
+  /* Closed and low-fit cards recede (the prototype's --mute-bg, --mute-line) */
+  --mute-bg: #f8f8f6;
+  --mute-line: #e4e4df;
 }
 
 .dark {
@@ -102,6 +105,8 @@
   --ai: #bca9f7;
   --ai-bg: #241d38;
   --ai-line: #3d3259;
+  --mute-bg: #1c1c1c;
+  --mute-line: #2a2a2a;
   color-scheme: dark;
 }
 
@@ -153,6 +158,8 @@
   --color-ai: var(--ai);
   --color-ai-bg: var(--ai-bg);
   --color-ai-line: var(--ai-line);
+  --color-mute-bg: var(--mute-bg);
+  --color-mute-line: var(--mute-line);
 
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);

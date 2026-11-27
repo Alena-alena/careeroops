@@ -26,7 +26,13 @@ describe('JobsService', () => {
     exists,
     saveApplication,
   } as unknown as FeedRepository);
-  const query = { q: undefined, new: false, closed: 'hide' as const, limit: 2 };
+  const query = {
+    q: undefined,
+    new: false,
+    closed: 'hide' as const,
+    notInterested: 'show' as const,
+    limit: 2,
+  };
 
   beforeEach(() => vi.resetAllMocks());
 

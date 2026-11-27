@@ -1,0 +1,74 @@
+import { api } from '@/lib/api'
+import type { Provider } from '@/lib/sources'
+
+// Same shapes as the API: apps/api/src/jobs/feed.repository.ts. Dates
+// arrive as ISO strings.
+export type ApplicationStatus = 'interested' | 'not_interested' | 'applied' | 'interview'
+
+export type Application = {
+  status: ApplicationStatus | null
+  note: string | null
+  appliedAt: string | null
+  updatedAt: string
+}
+
+export type JobListItem = {
+  id: number
+  title: string
+  company: { id: number; name: string }
+  locationRaw: string | null
+  applyUrl: string
+  postedAt: string | null
+  firstSeenAt: string
+  closedAt: string | null
+  isNew: boolean
+  application: Application | null
+}
+
+export type JobDetail = JobListItem & {
+  descriptionText: string | null
+  lastSeenAt: string
+  source: { id: number; provider: Provider; boardId: string } | null
+}
+
+export type FeedPage = { items: JobListItem[]; nextCursor: string | null }
+
+export type Posted = '1d' | '7d' | '30d'
+
+export type Facets = {
+  companies: { id: number; name: string; count: number }[]
+  statuses: { value: ApplicationStatus | 'none'; count: number }[]
+  posted: Record<Posted, number>
+  new: number
+  matching: number
+  all: number
+}
+
+// The prototype's order and wording
+export const STATUSES: [ApplicationStatus, string][] = [
+  ['interested', 'Interested'],
+  ['not_interested', 'Not interested'],
+  ['applied', 'Applied'],
+  ['interview', 'Interview'],
+]
+
+export const POSTED: [Posted, string][] = [
+  ['1d', 'Last 24 hours'],
+  ['7d', 'Last 7 days'],
+  ['30d', 'Last 30 days'],
+]
+
+// Every query of a job lives under ['jobs']: one invalidate refreshes the
+// feed pages, the facets and the job page after a status change or a sync
+export const jobsKey = ['jobs'] as const
+
+// The query string the API reads, built by the caller from the filters
+export const fetchFeed = (params: URLSearchParams, cursor: string | null) => {
+  const query = new URLSearchParams(params)
+  if (cursor) query.set('cursor', cursor)
+  return api<FeedPage>(`/jobs?${query}`)
+}
+export const fetchFacets = (params: URLSearchParams) => api<Facets>(`/jobs/facets?${params}`)
+export const fetchJob = (id: number) => api<JobDetail>(`/jobs/${id}`)
+export const saveApplication = (id: number, body: { status: ApplicationStatus | null; note: string | null }) =>
+  api<{ application: Application | null }>(`/jobs/${id}/application`, { method: 'PUT', body })
