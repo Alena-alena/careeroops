@@ -78,6 +78,9 @@ function toAdapterJob(job: z.infer<typeof leverJob>): AdapterJob {
     // The posting page, like Greenhouse's absolute_url; /apply is one click on
     applyUrl: job.hostedUrl,
     locationRaw: withWorkMode(locations.join(' / ') || null, job.workplaceType),
+    // Lever's public API has no publish date, only when the posting was
+    // created, which can be some days earlier. Still closer than our own
+    // first_seen_at, which after a board's first sync says "today" for all.
     postedAt: toDate(job.createdAt),
     // Lever splits a posting into an intro, sections and a closing part:
     // put them back together in reading order

@@ -49,8 +49,17 @@ export async function pageTitle(
 ): Promise<string | null> {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
-    if (!res.ok) return null;
-    const html = await res.text();
+    if (!res.ok || !res.body) return null;
+    // The title is near the top: read until it ends, then stop the
+    // download instead of fetching a page that lists hundreds of jobs
+    const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+    let html = '';
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (value) html += value;
+      if (done || /<\/title>/i.test(html) || html.length > 200_000) break;
+    }
+    await reader.cancel().catch(() => undefined);
     const title = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1];
     return title ? decodeHTML(title).trim() || null : null;
   } catch {
