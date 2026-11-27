@@ -189,6 +189,24 @@ describe('FeedRepository (database)', () => {
     ).toHaveLength(0);
   });
 
+  it('clearing the mark of a job whose source is gone deletes the job', async () => {
+    const kept = await addJob('kept');
+    const orphan = await addJob('orphan', {
+      sourceId: null,
+      closedAt: new Date(),
+    });
+    await db.insert(applications).values([
+      { jobId: kept, note: 'x' },
+      { jobId: orphan, note: 'x' },
+    ]);
+
+    await repo.saveApplication(kept, { status: null, note: null });
+    await repo.saveApplication(orphan, { status: null, note: null });
+
+    const left = await db.select({ id: jobs.id }).from(jobs);
+    expect(left.map((j) => j.id)).toEqual([kept]);
+  });
+
   it('finds one job with its text, source and application', async () => {
     const id = await addJob('1', { descriptionText: 'Build things' });
     await db.insert(applications).values({ jobId: id, note: 'Looks good' });

@@ -76,7 +76,9 @@ type FacetName = 'company' | 'status' | 'posted' | 'new';
 // gives one, else the day the radar first saw the job
 const postedOn = sql`coalesce(${jobs.postedAt}, ${jobs.firstSeenAt})`;
 
-const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
+// Computed by Postgres, not by the API: first_seen_at is written with the
+// database clock, so both sides of the comparison use the same clock
+const daysAgo = (days: number) => sql`now() - make_interval(days => ${days})`;
 
 @Injectable()
 export class FeedRepository {
@@ -263,7 +265,15 @@ export class FeedRepository {
     input: { status: ApplicationView['status']; note: string | null },
   ): Promise<ApplicationView | null> {
     if (input.status === null && input.note === null) {
-      await this.db.delete(applications).where(eq(applications.jobId, jobId));
+      await this.db.transaction(async (tx) => {
+        await tx.delete(applications).where(eq(applications.jobId, jobId));
+        // A job without a source exists only because I had marked it when
+        // its source was deleted. Unmarked, nothing would ever remove it,
+        // so it goes now, as it would have gone with its source.
+        await tx
+          .delete(jobs)
+          .where(and(eq(jobs.id, jobId), isNull(jobs.sourceId)));
+      });
       return null;
     }
     const now = new Date();
