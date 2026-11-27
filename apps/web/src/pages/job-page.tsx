@@ -19,8 +19,11 @@ export function JobPage() {
   const navigate = useNavigate()
   const id = Number(useParams().id)
   const valid = Number.isInteger(id) && id > 0
-  // A posting that changed after I applied: which version the page shows
-  const [showCurrent, setShowCurrent] = useState(false)
+  // A posting that changed after I applied: the job whose current text I
+  // asked for. Kept per job, since this page stays mounted from one job to
+  // the next: another job opens on the version I applied to.
+  const [currentFor, setCurrentFor] = useState<number | null>(null)
+  const showCurrent = currentFor === id
   const job = useQuery({
     queryKey: [...jobsKey, id],
     queryFn: () => fetchJob(id),
@@ -129,7 +132,7 @@ export function JobPage() {
             </span>
           </div>
           <div className="flex gap-2">
-            <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setShowCurrent(!showCurrent)}>
+            <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setCurrentFor(showCurrent ? null : id)}>
               {showCurrent ? 'Show what I applied to' : 'Show the current text'}
             </button>
             {original && (

@@ -328,9 +328,14 @@ export class FeedRepository {
       .where(and(eq(jobs.duplicateOfId, id), isNull(jobs.closedAt)))
       .orderBy(jobs.id);
     const { contentHash, contentChangedAt, snapshot, ...job } = row;
-    // Shown only when the posting differs from what I applied to
+    // Shown only when the board changed the posting after I applied. The
+    // hashes alone would also differ when I applied to an aggregator's copy
+    // and the mark moved to the company's posting: two texts, no change.
     const appliedVersion =
-      snapshot && snapshot.contentHash !== contentHash
+      snapshot &&
+      snapshot.contentHash !== contentHash &&
+      contentChangedAt &&
+      contentChangedAt > snapshot.savedAt
         ? {
             savedAt: snapshot.savedAt,
             changedAt: contentChangedAt,

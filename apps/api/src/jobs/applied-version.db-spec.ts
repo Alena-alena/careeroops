@@ -68,8 +68,11 @@ describe('The version I applied to (database)', () => {
       .returning({ id: sources.id });
   });
 
-  const day1 = new Date('2026-11-25T07:00:00Z');
-  const day2 = new Date('2026-11-26T07:00:00Z');
+  // Around the real now: I apply between the two syncs, at the database's
+  // clock, so the second sync must come after
+  const DAY = 86_400_000;
+  const day1 = new Date(Date.now() - DAY);
+  const day2 = new Date(Date.now() + DAY);
 
   it('keeps the posting as it was when I applied, and shows it once the board changes it', async () => {
     await sync(posting(), day1);
@@ -165,9 +168,14 @@ describe('The version I applied to (database)', () => {
 
     const [moved] = await db.select().from(jobSnapshots);
     expect(moved.jobId).toBe(original);
-    // The copy's text differs from the company's: shown as what I applied to
+    // Two texts, but the company never changed its posting: no banner
+    expect((await feed.findById(original))?.appliedVersion).toBeNull();
+
+    // Once the company edits it, what I applied to (the copy) is shown
+    await sync(posting({ title: 'Senior FDE', contentHash: 'v2' }), day2);
     expect((await feed.findById(original))?.appliedVersion).toMatchObject({
       applyUrl: 'https://himalayas.app/x',
+      changedAt: day2,
     });
   });
 });
