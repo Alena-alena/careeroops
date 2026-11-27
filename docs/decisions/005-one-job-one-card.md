@@ -27,5 +27,6 @@ A Himalayas apply link always points to Himalayas, so it never equals the compan
 
 - Easier: the feed and its counts exclude copies with one condition; the job page lists "also on Himalayas".
 - Harder: a title worded differently on the aggregator ("Sr. Engineer") is not found. Revisit with real misses.
+- Harder: the keys read letters with the database's locale (`[:alnum:]`): under a UTF-8 ctype, as in our Docker image, "Żabka" keeps its "ż"; a database created with the C locale would drop it and match differently. The DB test with "Żabka" guards this.
 - Harder: a company with two postings of one title on its own board gets the aggregator copy linked to one of them.
 - Next (M3): closing an aggregator copy only after 3 syncs without it, and trusting the original's status when there is one.

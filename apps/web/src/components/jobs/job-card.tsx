@@ -44,14 +44,26 @@ export function JobCard({ job }: { job: JobListItem }) {
       )}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <StatusButtons job={job} />
-        {/* The prototype's "via Greenhouse · Original posting ↗" */}
+        {/* The prototype's "via Greenhouse · Original posting ↗". An
+            aggregator's link is its job page there, so it is one link,
+            "via Himalayas ↗": the attribution its terms ask for */}
         <span className="text-[12.5px] whitespace-nowrap text-faint">
-          {job.provider && `via ${PROVIDER_NAME[job.provider]}`}
-          {job.provider && original && ' · '}
-          {original && (
-            <a href={original} target="_blank" rel="noreferrer" className="text-primary">
-              {via ? `On ${via} ↗` : 'Original posting ↗'}
-            </a>
+          {via ? (
+            original && (
+              <a href={original} target="_blank" rel="noreferrer" className="text-primary">
+                via {via} ↗
+              </a>
+            )
+          ) : (
+            <>
+              {job.provider && `via ${PROVIDER_NAME[job.provider]}`}
+              {job.provider && original && ' · '}
+              {original && (
+                <a href={original} target="_blank" rel="noreferrer" className="text-primary">
+                  Original posting ↗
+                </a>
+              )}
+            </>
           )}
         </span>
       </div>

@@ -1,0 +1,1 @@
+CREATE INDEX "jobs_apply_url_index" ON "jobs" USING btree ("apply_url");

@@ -153,6 +153,7 @@ export const jobs = pgTable(
     index().on(t.firstSeenRunId),
     // Finding a copy's original, and an original's copies
     index().on(t.titleKey),
+    index().on(t.applyUrl),
     index().on(t.duplicateOfId),
     // The feed: open jobs, newest first, a page at a time. The order and the
     // keyset condition (first_seen_at, id) < (…) both use it; partial, so

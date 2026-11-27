@@ -167,22 +167,27 @@ export class JobsRepository {
           join ${companies} ac on ac.id = a.company_id
           where s.provider in (${aggregators})
         ),
-        best as (
-          select distinct on (cp.id) cp.id as copy_id, o.id as original_id
+        -- Two equality joins, each served by an index, rather than one join
+        -- on "link OR (company AND title)", which no index can serve
+        candidates as (
+          select cp.id as copy_id, o.id as original_id, true as same_link
           from copies cp
-          join ${jobs} o on o.id <> cp.id
-          join ${companies} oc on oc.id = o.company_id
+          join ${jobs} o on o.apply_url = cp.apply_url and o.id <> cp.id
+          union all
+          select cp.id, o.id, false
+          from copies cp
+          join ${jobs} o on o.title_key = cp.title_key and o.id <> cp.id
+          join ${companies} oc on oc.id = o.company_id and oc.name_key = cp.name_key
+        ),
+        best as (
+          select distinct on (c.copy_id) c.copy_id, c.original_id
+          from candidates c
+          join ${jobs} o on o.id = c.original_id
           join ${sources} os on os.id = o.source_id
-          where (
-              o.apply_url = cp.apply_url
-              or (oc.name_key = cp.name_key and o.title_key = cp.title_key)
-            )
-            and (
-              os.provider not in (${aggregators})
-              or (o.id < cp.id and o.apply_url = cp.apply_url)
-            )
+          where os.provider not in (${aggregators})
+            or (c.same_link and o.id < c.copy_id)
           -- A company's own board first, then an apply-link match, then the oldest
-          order by cp.id, (os.provider in (${aggregators})), (o.apply_url <> cp.apply_url), o.id
+          order by c.copy_id, (os.provider in (${aggregators})), not c.same_link, c.original_id
         )
         update ${jobs} j
         set duplicate_of_id = best.original_id
