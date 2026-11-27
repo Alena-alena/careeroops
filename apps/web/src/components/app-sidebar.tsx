@@ -1,13 +1,5 @@
 import { NavLink, useMatch } from 'react-router'
-import {
-  Building2,
-  ChartLine,
-  CircleUser,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Radar,
-  type LucideIcon,
-} from 'lucide-react'
+import { Building2, ChartLine, CircleUser, PanelLeftClose, PanelLeftOpen, Radar, type LucideIcon } from 'lucide-react'
 import {
   Sidebar,
   SidebarContent,
@@ -90,7 +82,14 @@ function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: L
   return (
     <SidebarMenuItem>
       {/* asChild: the button's styles go onto the NavLink, so it stays a real <a> */}
-      <SidebarMenuButton asChild isActive={active} tooltip={label}>
+      {/* The prototype's .nav a: muted until hovered (surface-2) or current
+          (soft accent, accent text, bold) */}
+      <SidebarMenuButton
+        asChild
+        isActive={active}
+        tooltip={label}
+        className="gap-2.5 rounded-lg px-2.5 py-2 text-muted-foreground hover:bg-muted hover:text-foreground data-active:font-semibold data-active:text-primary data-active:hover:bg-sidebar-accent data-active:hover:text-primary"
+      >
         <NavLink to={to}>
           <Icon />
           <span>{label}</span>

@@ -2,15 +2,8 @@ import { Link } from 'react-router'
 import { StatusButtons } from '@/components/jobs/status-buttons'
 import { daysAgo, formatDate, safeUrl } from '@/lib/format'
 import type { JobListItem } from '@/lib/jobs'
+import { CARD, CARD_LOW, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
-
-// The prototype's .card: 18px 20px padding, 12px gaps
-export const CARD = 'flex flex-col gap-3 rounded-xl border bg-card px-5 py-[18px]'
-// The prototype's .card.fit-low: closed jobs and the ones I skipped recede
-export const CARD_LOW = 'border-mute-line bg-mute-bg'
-// The prototype's .pill
-export const PILL =
-  'inline-flex items-center gap-1 rounded-full px-2.5 py-[3px] text-xs font-semibold whitespace-nowrap'
 
 // One job in the feed, as in the prototype minus what the AI adds later
 // (fit score, verdict, summary, must-haves: M6)

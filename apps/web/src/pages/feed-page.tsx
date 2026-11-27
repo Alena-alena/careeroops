@@ -10,7 +10,7 @@ import { useFeedFilters } from '@/hooks/use-feed-filters'
 import { useSyncAll } from '@/hooks/use-sync-all'
 import { BLANK, toApiParams } from '@/lib/feed-filters'
 import { fetchFacets, fetchFeed, jobsKey } from '@/lib/jobs'
-import { daysAgo, formatDate } from '@/lib/format'
+import { syncedAt } from '@/lib/format'
 import { fetchSources, sourcesKey } from '@/lib/sources'
 import { cn } from '@/lib/utils'
 
@@ -154,12 +154,4 @@ function State({ title, tone, children }: { title: string; tone?: 'bad'; childre
       {children}
     </div>
   )
-}
-
-const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
-
-// "today 07:00", "yesterday 07:00", "24 Nov 07:00"
-function syncedAt(iso: string): string {
-  const day = daysAgo(iso)
-  return `${day === 'today' || day === 'yesterday' ? day : formatDate(iso)} ${time.format(new Date(iso))}`
 }

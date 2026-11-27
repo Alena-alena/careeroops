@@ -60,7 +60,7 @@ function HeadTip({ tip, children }: { tip: string; children: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <button type="button" className="cursor-help">
+        <button type="button" className="cursor-help font-[inherit] tracking-[inherit] uppercase">
           {children} <span aria-hidden>ⓘ</span>
         </button>
       </TooltipTrigger>
@@ -177,7 +177,7 @@ function SourceRow({ source, confirming, setConfirming, syncingNow, syncingAll }
             >
               {sync.isPending ? 'Syncing…' : 'Sync'}
             </Button>
-            <Button size="sm" variant="ghost" onClick={() => setConfirming(true)} aria-label={`Delete ${name}`}>
+            <Button size="sm" variant="outline" onClick={() => setConfirming(true)} aria-label={`Delete ${name}`}>
               Delete
             </Button>
           </div>

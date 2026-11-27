@@ -7,7 +7,10 @@ import { SourcesTable } from '@/components/sources/sources-table'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSyncAll } from '@/hooks/use-sync-all'
+import { syncedAt } from '@/lib/format'
 import { fetchSources, sourcesKey } from '@/lib/sources'
+import { CARD } from '@/lib/styles'
+import { cn } from '@/lib/utils'
 
 export function SourcesPage() {
   const { data, isPending, isError, refetch } = useQuery({
@@ -26,18 +29,34 @@ export function SourcesPage() {
   const empty = data?.length === 0
   if (empty && !addOpen) setAddOpen(true)
 
+  // The prototype's "Last run: today 07:00 · 6 new jobs": the newest
+  // successful sync of any source and what it brought
+  const last = data
+    ?.map((s) => s.lastRun)
+    .filter((run) => run?.status === 'succeeded')
+    .sort((a, b) => a!.startedAt.localeCompare(b!.startedAt))
+    .at(-1)
+
   return (
-    <div className="space-y-5">
-      <div className="flex items-start justify-between gap-4">
-        <div className="space-y-1">
+    // The prototype's .main gap and .head
+    <div className="flex flex-col gap-[18px]">
+      <div className="flex flex-wrap items-end justify-between gap-3.5">
+        <div className="flex min-w-0 flex-col gap-1.5">
           <PageTitle title="Sources" />
           <p className="text-muted-foreground">
-            Company job boards the radar reads. Sync one by hand for now; the daily schedule comes later.
+            Company job boards the radar reads, synced by hand for now.
+            {last &&
+              ` Last run: ${syncedAt(last.startedAt)} · ${last.newCount} new ${last.newCount === 1 ? 'job' : 'jobs'}`}
           </p>
         </div>
         {!empty && (
-          <div className="flex shrink-0 gap-2">
-            <Button variant="outline" aria-expanded={addOpen} onClick={() => setAddOpen(!addOpen)}>
+          <div className="flex shrink-0 gap-2.5">
+            {/* The prototype's .btn.on: filled while the form is open */}
+            <Button
+              variant={addOpen ? 'default' : 'outline'}
+              aria-expanded={addOpen}
+              onClick={() => setAddOpen(!addOpen)}
+            >
               {addOpen ? 'Close' : '+ Add sources'}
             </Button>
             <Button
@@ -54,22 +73,23 @@ export function SourcesPage() {
       {addOpen && <AddSources />}
 
       {isPending ? (
-        <div className="space-y-3 rounded-xl border bg-card p-4" aria-label="Loading sources">
+        <div className={cn(CARD, 'gap-3')} aria-label="Loading sources">
           {[95, 90, 92, 88].map((w) => (
             <Skeleton key={w} className="h-5" style={{ width: `${w}%` }} />
           ))}
         </div>
       ) : isError ? (
-        <div role="alert" className="flex items-center justify-between rounded-xl border bg-card p-4">
-          <span className="text-bad">Could not load the sources: the API did not answer.</span>
+        <div role="alert" className={STATE}>
+          <b className="font-heading text-base text-bad">Could not load the sources</b>
+          <p>The API did not answer.</p>
           <Button variant="outline" onClick={() => refetch()}>
             Try again
           </Button>
         </div>
       ) : empty ? (
-        <div className="rounded-xl border bg-card p-6 text-center">
-          <b>No sources on the radar</b>
-          <p className="text-muted-foreground">Add five to ten company job boards you would really apply to.</p>
+        <div className={STATE}>
+          <b className="font-heading text-base text-foreground">No sources on the radar</b>
+          <p>Add five to ten company job boards you would really apply to.</p>
         </div>
       ) : (
         <SourcesTable sources={data} syncingId={syncingId} syncingAll={syncAll.isPending} />
@@ -77,3 +97,6 @@ export function SourcesPage() {
     </div>
   )
 }
+
+// The prototype's .card.state
+const STATE = cn(CARD, 'items-center px-5 py-11 text-center text-muted-foreground [&_p]:max-w-[52ch]')

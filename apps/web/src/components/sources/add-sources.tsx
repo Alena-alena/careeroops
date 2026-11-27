@@ -8,6 +8,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
+import { CARD, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
+import { cn } from '@/lib/utils'
 import {
   addSource,
   BATCH_MAX,
@@ -158,15 +160,15 @@ export function AddSources() {
       .filter(([item]) => show === 'all' || (show === 'ready') === (item.status === 'found')) ?? []
 
   return (
-    <section className="space-y-3 rounded-xl border bg-card p-4">
-      <h2 className="text-lg font-semibold">Add sources</h2>
-      <div className="flex items-center gap-2">
-        <label htmlFor="links" className="text-sm font-medium">
+    <section className={CARD}>
+      <h2 className="text-[17px]">Add sources</h2>
+      <div className="flex items-center gap-1.5">
+        <label htmlFor="links" className="font-semibold">
           Paste one link or a whole list, one per line
         </label>
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button variant="link" size="xs" className="text-muted-foreground" aria-label="How long checking takes">
+            <Button variant="link" aria-label="How long checking takes">
               ⓘ How long does it take?
             </Button>
           </TooltipTrigger>
@@ -181,7 +183,7 @@ export function AddSources() {
         disabled={busy}
         aria-describedby="links-estimate"
         placeholder={'For example:\nhttps://job-boards.greenhouse.io/netlify\nhttps://boards.greenhouse.io/stripe'}
-        className="font-mono text-[13px]"
+        className="rounded-[9px] bg-card px-3 py-2 font-mono text-[13px]"
       />
       <div className="flex items-center justify-between gap-4">
         <span
@@ -200,7 +202,7 @@ export function AddSources() {
           {check.isPending ? 'Checking…' : results ? 'Check again' : 'Check'}
         </Button>
       </div>
-      <p className="text-xs text-faint">
+      <p className="text-[12.5px] text-faint">
         Greenhouse links for now; Lever and Ashby come later. Nothing is saved until you tick rows and press Add.
       </p>
       {check.isError && (
@@ -212,7 +214,8 @@ export function AddSources() {
       {results && (
         <>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex rounded-lg border p-0.5" role="group" aria-label="Show rows">
+            {/* The prototype's .seg2 */}
+            <div className={SEG} role="group" aria-label="Show rows">
               {(
                 [
                   ['all', `All ${results.length}`],
@@ -220,32 +223,31 @@ export function AddSources() {
                   ['problems', `Needs a look ${results.length - ready}`],
                 ] as const
               ).map(([key, label]) => (
-                <Button
+                <button
                   key={key}
-                  size="xs"
-                  variant={show === key ? 'secondary' : 'ghost'}
+                  type="button"
                   aria-pressed={show === key}
                   onClick={() => setShow(key)}
+                  className={cn(SEG_ITEM, show === key && SEG_ON)}
                 >
                   {label}
-                </Button>
+                </button>
               ))}
             </div>
-            <div className="flex gap-1">
+            <div className="flex gap-3">
               <Button
-                size="xs"
                 variant="link"
                 disabled={busy || readyIndices.length === 0}
                 onClick={() => setSelected(Object.fromEntries(readyIndices.map((i) => [i, true])))}
               >
                 Select all ready
               </Button>
-              <Button size="xs" variant="link" disabled={busy || chosen.length === 0} onClick={() => setSelected({})}>
+              <Button variant="link" disabled={busy || chosen.length === 0} onClick={() => setSelected({})}>
                 Clear selection
               </Button>
             </div>
           </div>
-          <div className="overflow-hidden rounded-lg border">
+          <div className="overflow-hidden rounded-xl border">
             <Table className="min-w-[600px] table-fixed">
               <TableHeader>
                 <TableRow>
@@ -320,17 +322,18 @@ export function AddSources() {
         </>
       )}
 
-      <details className="text-sm">
-        <summary className="cursor-pointer font-medium">What the check does for each link</summary>
-        <ol className="mt-2 space-y-2">
+      {/* The prototype's details.explain and .steps */}
+      <details className="flex flex-col gap-1.5 rounded-[10px] bg-muted px-4 py-3 text-muted-foreground">
+        <summary className="cursor-pointer font-semibold text-foreground">What the check does for each link</summary>
+        <ol className="mt-1.5 flex flex-col">
           {STEPS.map(([title, detail], i) => (
-            <li key={title} className="flex gap-3">
-              <span className="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs">
+            <li key={title} className="grid grid-cols-[26px_minmax(0,1fr)] gap-2.5 border-t py-[9px] first:border-t-0">
+              <span className="grid size-[22px] place-items-center rounded-full bg-card text-xs font-bold text-faint">
                 {i + 1}
               </span>
-              <div>
-                <b className="font-medium">{title}</b>
-                <div className="text-muted-foreground">{detail}</div>
+              <div className="flex flex-col">
+                <b className="font-semibold text-foreground">{title}</b>
+                <span>{detail}</span>
               </div>
             </li>
           ))}

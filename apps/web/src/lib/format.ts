@@ -27,3 +27,11 @@ export function formatDate(iso: string, now = Date.now()): string {
   const date = new Date(iso)
   return date.getFullYear() === new Date(now).getFullYear() ? dayMonth.format(date) : dayMonthYear.format(date)
 }
+
+const time = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' })
+
+// When a sync ran: "today 07:00", "yesterday 07:00", "24 Nov 07:00"
+export function syncedAt(iso: string): string {
+  const day = daysAgo(iso)
+  return `${day === 'today' || day === 'yesterday' ? day : formatDate(iso)} ${time.format(new Date(iso))}`
+}
