@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
+import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -193,8 +194,10 @@ export function CvsCard() {
                 Cancel
               </Button>
               <Button disabled={remove.isPending} onClick={() => remove.mutate(removing)}>
-                {remove.isPending && <Loader2 className="animate-spin" aria-hidden />}
-                Remove CV
+                <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Remove CV</>]}>
+                  {remove.isPending && <Loader2 className="animate-spin" aria-hidden />}
+                  Remove CV
+                </StableLabel>
               </Button>
             </>
           }

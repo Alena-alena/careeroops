@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import { useBlocker } from 'react-router'
 import { PageTitle } from '@/components/page-title'
 import { CvsCard } from '@/components/profile/cvs-card'
+import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -151,8 +152,10 @@ export function ProfilePage() {
           </p>
         </div>
         <Button className="shrink-0" disabled={!dirty || save.isPending} onClick={() => save.mutate(p)}>
-          {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
-          {dirty ? 'Save profile' : 'Saved'}
+          <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Save profile</>, 'Saved']}>
+            {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
+            {dirty ? 'Save profile' : 'Saved'}
+          </StableLabel>
         </Button>
       </div>
 
@@ -487,6 +490,17 @@ function Page(props: React.ComponentProps<'div'>) {
 
 const FIELD = 'flex flex-col gap-1.5 text-[13px] text-muted-foreground'
 
+// A dialog's validation message. Its line is there before any error, so
+// pressing Save on a wrong form doesn't make the dialog taller (and, as it is
+// centred, move every field up)
+function FormError({ children }: { children: string }) {
+  return (
+    <p role="alert" className="min-h-[1lh] text-[13px] text-bad">
+      {children}
+    </p>
+  )
+}
+
 function Actions({ onClose, saveLabel, onSave, remove }: { onClose: () => void; saveLabel: string; onSave: () => void; remove?: { label: string; onClick: () => void } }) {
   return (
     <>
@@ -583,11 +597,7 @@ function RoleDialog({ role, currency, onClose, onSave, onRemove }: { role: Targe
       <p className="text-[12.5px] text-faint">
         The title is matched to postings by meaning, so “Forward Deployed Engineer” also catches “Solutions Engineer” or “Customer Engineer”. Salary can stay empty.
       </p>
-      {error && (
-        <p role="alert" className="text-[13px] text-bad">
-          {error}
-        </p>
-      )}
+      <FormError>{error}</FormError>
     </Modal>
   )
 }
@@ -657,7 +667,10 @@ function SkillDialog({ skill, skills, dictionary, normalize, onClose, onSave, on
               <option key={d.name} value={d.name} />
             ))}
           </datalist>
-          {name.trim() && normalize(name) !== name.trim() && <span className="text-[12.5px] text-faint">Saved as {normalize(name)}</span>}
+          {/* Its line is kept while empty, so the dialog doesn't grow as you type */}
+          <span className="min-h-[1lh] text-[12.5px] text-faint">
+            {name.trim() && normalize(name) !== name.trim() && `Saved as ${normalize(name)}`}
+          </span>
         </label>
       )}
       <label className={FIELD}>
@@ -675,11 +688,7 @@ function SkillDialog({ skill, skills, dictionary, normalize, onClose, onSave, on
           ? 'The level changes the fit score: a required skill at “learning” counts as a gap, at “some” as a partial match.'
           : 'Use the usual name of the technology. Synonyms are handled for you (Postgres = PostgreSQL).'}
       </p>
-      {error && (
-        <p role="alert" className="text-[13px] text-bad">
-          {error}
-        </p>
-      )}
+      <FormError>{error}</FormError>
     </Modal>
   )
 }
@@ -725,11 +734,7 @@ function FactDialog({ fact, normalize, onClose, onSave, onRemove }: { fact: Fact
         <input className={INPUT} value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="TypeScript, Leadership" />
       </label>
       <p className="text-[12.5px] text-faint">A fact you write yourself is used as it is. Save the profile to apply.</p>
-      {error && (
-        <p role="alert" className="text-[13px] text-bad">
-          {error}
-        </p>
-      )}
+      <FormError>{error}</FormError>
     </Modal>
   )
 }

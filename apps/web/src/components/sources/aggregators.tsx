@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
+import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
 import {
@@ -209,8 +210,12 @@ export function Aggregators({ sources }: { sources: Source[] }) {
           </div>
         </div>
         <Button variant="outline" disabled={empty || check.isPending || add.isPending} onClick={() => check.mutate()}>
-          {check.isPending && <Loader2 className="animate-spin" aria-hidden />}
-          Check
+          {/* The spinner's room is kept: Keywords takes the rest of the row and
+              would shrink each time it shows */}
+          <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Check</>]}>
+            {check.isPending && <Loader2 className="animate-spin" aria-hidden />}
+            Check
+          </StableLabel>
         </Button>
       </div>
       <p id="agg-country-hint" className="text-xs text-faint">
@@ -222,8 +227,10 @@ export function Aggregators({ sources }: { sources: Source[] }) {
           <span>{resultText(result)}</span>
           {result.status === 'found' && result.jobCount <= MAX_JOBS && (
             <Button size="sm" disabled={add.isPending} onClick={() => add.mutate()}>
-              {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
-              Add this search
+              <StableLabel className="gap-1" variants={[<><Loader2 className="animate-spin" aria-hidden />Add this search</>]}>
+                {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
+                Add this search
+              </StableLabel>
             </Button>
           )}
         </div>

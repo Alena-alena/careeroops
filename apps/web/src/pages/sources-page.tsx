@@ -6,6 +6,7 @@ import { RadarBanner } from '@/components/radar-banner'
 import { AddSources } from '@/components/sources/add-sources'
 import { Aggregators } from '@/components/sources/aggregators'
 import { SourcesTable } from '@/components/sources/sources-table'
+import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRadar } from '@/hooks/use-radar'
@@ -63,14 +64,17 @@ export function SourcesPage() {
               aria-expanded={addOpen}
               onClick={() => setAddOpen(!addOpen)}
             >
-              {addOpen ? 'Close' : '+ Add sources'}
+              {/* Both labels' room is kept, so Sync all now doesn't move */}
+              <StableLabel variants={['Close', '+ Add sources']}>{addOpen ? 'Close' : '+ Add sources'}</StableLabel>
             </Button>
             <Button
               disabled={!data || watched.length === 0 || radar.running}
               onClick={() => radar.start.mutate()}
             >
-              {radar.running && <Loader2 className="animate-spin" aria-hidden />}
-              {radar.running ? 'Syncing…' : 'Sync all now'}
+              <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Syncing…</>, 'Sync all now']}>
+                {radar.running && <Loader2 className="animate-spin" aria-hidden />}
+                {radar.running ? 'Syncing…' : 'Sync all now'}
+              </StableLabel>
             </Button>
           </div>
         )}
