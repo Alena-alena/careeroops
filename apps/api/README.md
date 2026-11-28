@@ -108,6 +108,15 @@ My CVs are kept as files, unread until the analysis in M7 ([decision 007](../../
 - **Failures.** Each source is synced on its own: one failing board makes the run `partial`, not `failed`; `failed` means every source failed. A board call is retried up to 3 times with jittered backoff (`@nestjs/resilience`, preset `jobBoard`), but only for timeouts, network errors, 429 and 5xx. "Sync now" on one source tries once, so it answers after one timeout. A source being synced by hand at that moment is skipped, not failed. A run cut short (the API stopping) is `failed`, so the next start catches it up.
 - Every run is a row in `radar_runs`.
 
+## Eval set
+
+`eval/jobs.jsonl` holds postings labelled by hand: one JSON object per line, the posting as it was (`id`, `company`, `title`, `location`, `text`) and `label` (`role`, `level`, `workMode`, `where`, `mustHave`, `note`). They are labelled before any model reads them, so the labels measure correctness, not agreement with a model.
+
+`pnpm --filter @careeroops/api eval` reads them with the baseline without AI (`src/eval/baseline.ts`: the role and level from title words, the work format and countries by the fit score's rules, must-haves by the skill dictionary), prints the accuracy per field (`src/eval/metrics.ts`: exact match for role, level and work format; exact and overlapping country sets; precision, recall and F1 for must-haves) and saves the run in `eval/runs/`. The AI reader will be measured the same way.
+
+- **Who labelled them.** The first 20 were drafted by Claude from the posting text (`labelledBy: "claude"`, with a note on each judgement call), not by hand. Until a person checks them, the numbers measure agreement with that reading. When the AI assessment is measured, check or relabel them first: a model judged against another model's labels measures agreement, not accuracy. Labels corrected on the labelling page don't reach `eval/jobs.jsonl` by themselves: export them into it, then run the eval again. Each run records the matcher version and the commit it was run from.
+- **First run** (2026-11-28, `eval/runs/2026-11-28T10-00-baseline.json`): role 85%, level 50%, work format 100%, where from 75% exact / 88% overlap, must-haves precision 54%, recall 73%. The misses are the baseline's known blind spots: it can't tell must-haves from nice-to-haves (precision), it misses skills outside the dictionary (.NET, TDD, DDD, marketing and recruiting skills), it reads the level from the title only ("3+ years" is mid), and it trusts long location lists that the text narrows ("Baltic and Polish citizens").
+
 ## Logs
 
 Logs go through pino (`nestjs-pino`, `src/common/logger.ts`): one line per request (method, URL, status, time) and every `Logger` call, each with the request's id under `req.id`.
