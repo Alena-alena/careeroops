@@ -46,8 +46,9 @@ export type JobListItem = {
   application: Application | null
   // Where it came from ("via Greenhouse"); null once the source is deleted
   provider: Provider | null
-  // Null until the profile is first saved
-  match: Match | null
+  // Null until the profile is first saved; missing from an API older than
+  // the fit score
+  match?: Match | null
 }
 
 export type JobDetail = JobListItem & {
@@ -77,8 +78,10 @@ export type Facets = {
   companies: { id: number; name: string; count: number }[]
   statuses: { value: ApplicationStatus | 'none'; count: number }[]
   posted: Record<Posted, number>
-  // All 0 while my profile names no countries
-  locations: Record<LocationFit, number>
+  // All 0 while my profile names no countries. Optional: an API older than
+  // the fit score (not restarted after a pull) leaves it out, and the
+  // filter bar must not crash on that
+  locations?: Record<LocationFit, number>
   new: number
   matching: number
   all: number

@@ -77,7 +77,7 @@ export function FilterBar({ filters, onChange, facets }: Props) {
                 key={label}
                 radio
                 on={filters.location === value}
-                count={value ? facets?.locations[value] : undefined}
+                count={value ? facets?.locations?.[value] : undefined}
                 onClick={() => set({ location: value })}
               >
                 {label}
@@ -85,7 +85,7 @@ export function FilterBar({ filters, onChange, facets }: Props) {
             ))}
           </Options>
           <p className="text-[12.5px] text-faint">
-            {facets && !Object.values(facets.locations).some(Boolean) ? (
+            {facets?.locations && !Object.values(facets.locations).some(Boolean) ? (
               <>
                 Name the countries you can work from in your{' '}
                 <Link to="/profile" className="text-primary">
