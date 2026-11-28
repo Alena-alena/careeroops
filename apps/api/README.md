@@ -121,7 +121,7 @@ My CVs are kept as files, unread until the analysis in M7 ([decision 007](../../
   - **Alternatives** are one entry: `"React | Vue"` is found when any of them is, and a found alternative is never an extra.
   - **Where from:** the text wins over the location line when it is narrower ("Baltic and Polish citizens" over 150 countries). Only "Remote" with nothing else is `"Not stated"`.
 - **First run** (2026-11-28, `eval/runs/2026-11-28T10-00-baseline.json`): role 85%, level 50%, work format 100%, where from 75% exact / 88% overlap, must-haves precision 54%, recall 73%. The misses are the baseline's known blind spots: it can't tell must-haves from nice-to-haves (precision), it misses skills outside the dictionary (.NET, TDD, DDD, marketing and recruiting skills), it reads the level from the title only ("3+ years" is mid), and it trusts long location lists that the text narrows ("Baltic and Polish citizens").
-- **Checked labels** (2026-11-28, `eval/runs/2026-11-28T17-42-baseline.json`, after the rules above): role 90%, level 55%, work format 100%, where from 80% exact / 93% overlap, must-haves precision 58%, recall 72%, F1 64%. Must-haves without the duties and with alternatives raise precision; level is still the weakest field, since years and ranges are beyond title words. This is the number the model has to beat.
+- **Checked labels** (2026-11-28, `eval/runs/2026-11-28T17-45-baseline.json`, after the rules above): role 90%, level 55%, work format 100%, where from 80% exact / 93% overlap, must-haves precision 58%, recall 72%, F1 64%. Must-haves without the duties and with alternatives raise precision; level is still the weakest field, since years and ranges are beyond title words. This is the number the model has to beat.
 
 ## Logs
 
