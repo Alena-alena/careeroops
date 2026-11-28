@@ -45,7 +45,9 @@ pnpm --filter @careeroops/web lint        # oxlint
 - The design is the prototype (`careeroops-proto.html`): match it unless there is a reason not to, and say the reason in the pull request.
 - Its building blocks are class strings in `src/lib/styles.ts`: `CARD`, `CARD_LOW`, `PILL`, `BTN`/`BTN_SM` with `BTN_PLAIN`/`BTN_ON`, `INPUT`, `LINK_BTN` and `SEG`. Use them instead of writing the same classes again.
 - `Button` and `Badge` in `src/components/ui` are restyled to the prototype's `.btn` and `.pill`, so ordinary buttons need no extra classes. Their `ghost` variant and icon sizes stay shadcn's, for the sidebar.
-- Tables (`src/components/ui/table.tsx`) have the prototype's small uppercase headers.
+- Tables (`src/components/ui/table.tsx`) have the prototype's small uppercase headers and no row hover.
+- Text is drawn with the browser's own smoothing, as in the prototype. shadcn's `antialiased` on `body` turns off subpixel smoothing on macOS and makes Inter look thinner at the same weight, so it is gone (`src/index.css`).
+- Links are accent and underlined, as the browser draws them in the prototype; buttons (`BTN_*`), menus and job titles turn the line off with `no-underline`. Focus is the prototype's 2px accent outline.
 
 ## Components
 
@@ -59,7 +61,7 @@ Imports use the `@/` alias for `src/`. It is set in `vite.config.ts`, `tsconfig.
 
 ## Feed
 
-- `/feed` (`src/pages/feed-page.tsx`) lists open jobs newest first, 20 at a time.
+- `/feed` (`src/pages/feed-page.tsx`) lists open jobs newest first, or best fit first (the sort select), 20 at a time.
   - It uses `useInfiniteQuery`: "Show more" passes the API's `nextCursor` back.
   - `keepPreviousData` keeps the old cards, dimmed, while a new filter loads.
 - `/feed/:id` (`src/pages/job-page.tsx`) is one job: the posting text, my status, my note, and a link to the original.
@@ -68,6 +70,7 @@ Imports use the `@/` alias for `src/`. It is set in `vite.config.ts`, `tsconfig.
   - localStorage remembers the last ones, so opening the feed from the sidebar restores them.
   - The URL uses short names (`company`, `new=1`); `toApiParams()` turns them into the API's.
 - Counts on the filters come from `GET /api/jobs/facets`, fetched with the same filters.
+- The fit counted by code (`src/components/jobs/fit.tsx`, on the card and the job page): the score coloured by its band until the AI verdict exists (70+ green, 40+ amber), a location pill only when the location is off or unclear, "Filtered by a rule" with the reason, and the posting's skills with my level (✓ strong, ½ some, – missing, the main gap marked). Saving the profile refreshes the feed, since every score changed.
 - Status buttons and the note save through `useSaveApplication`.
   - It is optimistic: every card and the job page change at once, and on an error the old value comes back and the API's message is shown.
   - Each save sends only the field it changes, built from the cache when it runs, and the saves of one job run in order (mutation `scope`): a status click can't overwrite a note saved a moment before.

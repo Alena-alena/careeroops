@@ -27,6 +27,7 @@ import {
   type SkillLevel,
   type TargetRole,
 } from '@/lib/profile'
+import { jobsKey } from '@/lib/jobs'
 import { BTN, BTN_ON, BTN_PLAIN, BTN_SM, CARD, CHIP, INPUT, SELECT } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
@@ -91,6 +92,8 @@ export function ProfilePage() {
     onSuccess: (next) => {
       queryClient.setQueryData(profileKey, next)
       setEdit({ base: next, draft: next })
+      // Every job's fit was counted again for the new version
+      void queryClient.invalidateQueries({ queryKey: jobsKey })
     },
   })
 

@@ -8,6 +8,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ResilienceService, type ResiliencePolicy } from '@nestjs/resilience';
+import { MatchingService } from '../matching/matching.service.js';
 import { AdapterRegistry } from '../sources/adapters/adapter-registry.js';
 import { AGGREGATORS } from '../sources/board-link.js';
 import { JOB_BOARD_POLICY } from '../sources/adapters/job-board-policy.js';
@@ -32,6 +33,7 @@ export class SyncService implements OnApplicationBootstrap {
     private readonly adapters: AdapterRegistry,
     private readonly jobs: JobsRepository,
     private readonly runs: RunsRepository,
+    private readonly matching: MatchingService,
     resilience: ResilienceService,
   ) {
     this.boardPolicy = resilience.preset(JOB_BOARD_POLICY);
@@ -116,6 +118,8 @@ export class SyncService implements OnApplicationBootstrap {
         .catch((err: Error) =>
           this.logger.warn(`Linking duplicates failed: ${err.message}`),
         );
+      // New and changed jobs get their fit; never fails the sync
+      await this.matching.refresh();
       return done;
     } catch (err) {
       if (

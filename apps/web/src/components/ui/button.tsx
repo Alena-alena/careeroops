@@ -5,14 +5,16 @@ import { Slot } from "radix-ui"
 
 // Text buttons follow the prototype's .btn (careeroops-proto.html): 9px
 // corners, regular weight, a bordered surface (outline) or the accent fill
-// (default), .btn.sm for size sm, .linkbtn for link. Icon sizes and ghost
+// (default), .btn.sm for size sm, .linkbtn for link. As there, the fill
+// doesn't change on hover, nothing moves on press, and focus is the global
+// outline (index.css). Icon sizes and ghost
 // stay shadcn's: the sidebar uses them.
 const buttonVariants = cva(
-  "group/button inline-flex shrink-0 items-center justify-center rounded-[9px] border border-transparent bg-clip-padding text-sm font-normal whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 active:not-aria-[haspopup]:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+  "group/button inline-flex shrink-0 items-center justify-center rounded-[9px] border border-transparent bg-clip-padding text-sm font-normal whitespace-nowrap select-none disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
     variants: {
       variant: {
-        default: "border-primary bg-primary text-primary-foreground hover:bg-primary/90",
+        default: "border-primary bg-primary text-primary-foreground",
         outline: "border-border bg-card text-foreground hover:border-faint aria-expanded:border-faint",
         secondary:
           "bg-secondary text-secondary-foreground hover:bg-[color-mix(in_oklch,var(--secondary),var(--foreground)_5%)] aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",

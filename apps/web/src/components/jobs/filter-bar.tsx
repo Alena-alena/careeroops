@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { Link } from 'react-router'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { activeCount, BLANK, type FeedFilters } from '@/lib/feed-filters'
-import { POSTED, STATUSES, type Facets } from '@/lib/jobs'
-import { BTN_ON, BTN_SM, INPUT, LINK_BTN, MAIN_BLEED_X, MAIN_PAD_X } from '@/lib/styles'
+import { LOCATIONS, POSTED, STATUSES, type Facets } from '@/lib/jobs'
+import { BTN_ON, BTN_SM, INPUT, LINK_BTN, MAIN_BLEED_X, MAIN_PAD_X, SELECT } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -52,9 +53,52 @@ export function FilterBar({ filters, onChange, facets }: Props) {
             Applied
           </Quick>
         </div>
+        {/* The prototype's sort select, at the end of the search row */}
+        <select
+          aria-label="Sort"
+          value={filters.sort}
+          onChange={(e) => set({ sort: e.target.value === 'fit' ? 'fit' : 'new' })}
+          className={cn(SELECT, 'ml-auto w-auto')}
+        >
+          <option value="new">Newest first</option>
+          <option value="fit">Best fit first</option>
+        </select>
       </div>
 
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Filters">
+        <FilterPill
+          label="Location"
+          value={LOCATIONS.find(([v]) => v === filters.location)?.[1]}
+          onClear={() => set({ location: null })}
+        >
+          <Options label="Location">
+            {[[null, 'Any location'] as const, ...LOCATIONS].map(([value, label]) => (
+              <Option
+                key={label}
+                radio
+                on={filters.location === value}
+                count={value ? facets?.locations?.[value] : undefined}
+                onClick={() => set({ location: value })}
+              >
+                {label}
+              </Option>
+            ))}
+          </Options>
+          <p className="text-[12.5px] text-faint">
+            {facets?.locations && !Object.values(facets.locations).some(Boolean) ? (
+              <>
+                Name the countries you can work from in your{' '}
+                <Link to="/profile" className="text-primary">
+                  profile
+                </Link>
+                , and each job gets a label.
+              </>
+            ) : (
+              'Read by code from the job’s location line against the countries in your profile.'
+            )}
+          </p>
+        </FilterPill>
+
         <FilterPill
           label="Posted"
           value={POSTED.find(([v]) => v === filters.posted)?.[1]}
@@ -145,7 +189,7 @@ export function FilterBar({ filters, onChange, facets }: Props) {
           {n > 0 && (
             <>
               {' · '}
-              <LinkButton onClick={() => onChange(BLANK)}>Reset all</LinkButton>
+              <LinkButton onClick={() => onChange({ ...BLANK, sort: filters.sort })}>Reset all</LinkButton>
             </>
           )}
         </span>
@@ -216,7 +260,7 @@ function Quick({
       title={tip}
       onClick={onClick}
       className={cn(
-        'rounded-lg border px-2.5 py-[5px] text-[13px] whitespace-nowrap',
+        'rounded-[8px] border px-2.5 py-[5px] text-[13px] whitespace-nowrap',
         on
           ? 'border-primary bg-primary font-semibold text-primary-foreground'
           : 'border-dashed border-faint bg-transparent text-muted-foreground hover:border-solid hover:text-foreground',
@@ -281,7 +325,7 @@ function FilterPill({
       <PopoverContent
         align="start"
         aria-label={`${label} filter`}
-        className="flex max-h-[min(440px,62vh)] w-[300px] flex-col gap-[9px] overflow-auto rounded-lg p-3 shadow-[0_12px_32px_rgba(0,0,0,.14)]"
+        className="flex max-h-[min(440px,62vh)] w-[300px] flex-col gap-[9px] overflow-auto rounded-lg border bg-card p-3 shadow-[0_12px_32px_rgba(0,0,0,.14)] ring-0"
       >
         {children}
         <div className="mt-0.5 flex items-center justify-between border-t pt-[9px]">

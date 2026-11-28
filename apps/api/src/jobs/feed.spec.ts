@@ -7,6 +7,16 @@ describe('feed cursor', () => {
     expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
   });
 
+  it('round-trips the fit key when sorted by fit', () => {
+    const cursor = { at: '2026-11-27T10:00:00.123456Z', id: 42, fit: 187 };
+    expect(decodeCursor(encodeCursor(cursor), 'fit')).toEqual(cursor);
+  });
+
+  it('refuses a newest-first cursor in the fit order', () => {
+    const cursor = encodeCursor({ at: '2026-11-27T10:00:00Z', id: 1 });
+    expect(() => decodeCursor(cursor, 'fit')).toThrow(BadRequestException);
+  });
+
   it.each([
     ['not base64 JSON', 'nope'],
     ['a wrong shape', Buffer.from('{"id":1}').toString('base64url')],
@@ -36,6 +46,7 @@ describe('feedQuery', () => {
       new: true,
       closed: 'hide',
       notInterested: 'show',
+      sort: 'new',
       limit: 10,
       q: undefined,
     });
@@ -52,6 +63,8 @@ describe('feedQuery', () => {
     ['a company id that is not a number', { companyId: ['3', 'x'] }],
     ['a limit over 50', { limit: '51' }],
     ['a posted window that does not exist', { posted: '2d' }],
+    ['an unknown location label', { location: 'maybe' }],
+    ['an unknown sort', { sort: 'salary' }],
   ])('rejects %s', (_, query) => {
     expect(feedQuery.safeParse(query).success).toBe(false);
   });

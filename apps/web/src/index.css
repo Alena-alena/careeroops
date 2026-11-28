@@ -178,11 +178,27 @@
   html {
     @apply font-sans;
   }
+  /* No antialiased (shadcn's default): it turns off subpixel smoothing on
+     macOS and makes Inter look thinner than the prototype, which leaves the
+     browser's own smoothing */
   body {
-    @apply bg-background text-foreground antialiased;
+    @apply bg-background text-foreground;
   }
+  /* The prototype's h1–h3: -0.01em, not tracking-tight's -0.025em */
   h1, h2, h3 {
-    @apply font-heading font-bold tracking-tight;
+    @apply font-heading font-bold tracking-[-0.01em];
+  }
+  /* The prototype's links: accent and underlined (the browser's default,
+     which Tailwind's preflight removes); menus, buttons and job titles turn
+     the line off with no-underline */
+  a {
+    color: var(--primary);
+    text-decoration: underline;
+  }
+  /* The prototype's focus: a 2px accent outline 2px off the element */
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
   }
 }
 

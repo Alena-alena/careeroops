@@ -45,6 +45,7 @@ export function FeedPage() {
   const noSources = sources.data?.length === 0
   // The prototype's "Radar ran today 07:00 · newest first"
   const run = radar.latest?.run
+  const order = filters.sort === 'fit' ? 'best fit first' : 'newest first'
 
   return (
     // The prototype's .main gap (18px) and .head: title and button aligned at the bottom
@@ -56,10 +57,10 @@ export function FeedPage() {
             {noSources
               ? 'The radar has nothing to check yet.'
               : run?.status === 'running'
-                ? 'Radar is checking sources · newest first'
+                ? `Radar is checking sources · ${order}`
                 : run
-                  ? `Radar ran ${syncedAt(run.startedAt)} · newest first`
-                  : 'Newest first'}
+                  ? `Radar ran ${syncedAt(run.startedAt)} · ${order}`
+                  : order[0].toUpperCase() + order.slice(1)}
           </p>
         </div>
         <Button disabled={watched.length === 0 || radar.running} onClick={() => radar.start.mutate()}>
@@ -104,7 +105,7 @@ export function FeedPage() {
                   : 'The sources have no open jobs yet. Sync them to look again.'}
               </p>
               {facets.data?.all ? (
-                <Button variant="outline" onClick={() => setFilters(BLANK)}>
+                <Button variant="outline" onClick={() => setFilters({ ...BLANK, sort: filters.sort })}>
                   Reset filters
                 </Button>
               ) : null}

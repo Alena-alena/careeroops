@@ -1,0 +1,351 @@
+// Places a posting's location line can name, for the location label
+// counted by code (no AI): a country by its name, its local name or a big
+// city, and regions by the countries they cover. The profile's countries
+// are the names the web app offers (COUNTRIES in apps/web/src/lib/profile.ts),
+// so those are the keys here. Countries the profile can't pick are listed
+// too: a posting that names only them is one that doesn't fit.
+
+// Country → the ways a location line writes it: other names, then cities.
+// Matched as whole words, ignoring case and accents.
+const COUNTRIES: Record<string, string[]> = {
+  Poland: [
+    'Polska',
+    'Warsaw',
+    'Warszawa',
+    'Krakow',
+    'Wroclaw',
+    'Gdansk',
+    'Poznan',
+    'Lodz',
+    'Katowice',
+    'Szczecin',
+    'Lublin',
+  ],
+  Germany: [
+    'Deutschland',
+    'Berlin',
+    'Munich',
+    'Muenchen',
+    'Hamburg',
+    'Frankfurt',
+    'Cologne',
+    'Koln',
+    'Stuttgart',
+    'Dusseldorf',
+  ],
+  Netherlands: [
+    'The Netherlands',
+    'Holland',
+    'Amsterdam',
+    'Rotterdam',
+    'Utrecht',
+    'Eindhoven',
+    'The Hague',
+  ],
+  Spain: ['Espana', 'Madrid', 'Barcelona', 'Valencia', 'Malaga', 'Seville'],
+  Portugal: ['Lisbon', 'Lisboa', 'Porto'],
+  Czechia: ['Czech Republic', 'Prague', 'Praha', 'Brno'],
+  Ukraine: ['Kyiv', 'Kiev', 'Lviv', 'Kharkiv', 'Odesa'],
+  'United Kingdom': [
+    'UK',
+    'U.K.',
+    'Great Britain',
+    'Britain',
+    'Scotland',
+    'Wales',
+    'London',
+    'Manchester',
+    'Edinburgh',
+    'Cambridge',
+    'Bristol',
+  ],
+  Ireland: ['Dublin', 'Cork'],
+  France: ['Paris', 'Lyon', 'Toulouse', 'Nantes', 'Marseille'],
+  Italy: ['Italia', 'Milan', 'Milano', 'Rome', 'Roma', 'Turin', 'Torino'],
+  Austria: ['Osterreich', 'Vienna', 'Wien', 'Graz'],
+  Switzerland: ['Schweiz', 'Suisse', 'Zurich', 'Geneva', 'Basel', 'Lausanne'],
+  Belgium: ['Brussels', 'Bruxelles', 'Antwerp', 'Ghent'],
+  Sweden: ['Sverige', 'Stockholm', 'Gothenburg', 'Malmo'],
+  Denmark: ['Copenhagen', 'Aarhus'],
+  Norway: ['Oslo', 'Bergen'],
+  Finland: ['Helsinki', 'Espoo', 'Tampere'],
+  Estonia: ['Tallinn', 'Tartu'],
+  Latvia: ['Riga'],
+  Lithuania: ['Vilnius', 'Kaunas'],
+  Romania: ['Bucharest', 'Cluj', 'Cluj-Napoca', 'Iasi'],
+  Bulgaria: ['Sofia', 'Plovdiv'],
+  Croatia: ['Zagreb'],
+  Slovakia: ['Bratislava', 'Kosice'],
+  Slovenia: ['Ljubljana'],
+  Hungary: ['Budapest'],
+  Greece: ['Athens', 'Thessaloniki'],
+  Cyprus: ['Limassol', 'Nicosia'],
+  Malta: ['Valletta'],
+  Luxembourg: [],
+  'United States': [
+    'US',
+    'U.S.',
+    'USA',
+    'U.S.A.',
+    'United States of America',
+    'New York',
+    'NYC',
+    'San Francisco',
+    'SF',
+    'Bay Area',
+    'Seattle',
+    'Austin',
+    'Boston',
+    'Chicago',
+    'Los Angeles',
+    'Denver',
+    'Atlanta',
+    'Miami',
+    'Washington DC',
+  ],
+  Canada: ['Toronto', 'Vancouver', 'Montreal', 'Ottawa', 'Calgary'],
+  // Not offered in the profile: here so a posting naming only them is
+  // "doesn't fit" rather than "unclear"
+  Serbia: ['Belgrade', 'Novi Sad'],
+  Turkey: ['Turkiye', 'Istanbul', 'Ankara'],
+  Israel: ['Tel Aviv', 'Jerusalem'],
+  'United Arab Emirates': ['UAE', 'Dubai', 'Abu Dhabi'],
+  India: [
+    'Bangalore',
+    'Bengaluru',
+    'Mumbai',
+    'Delhi',
+    'Hyderabad',
+    'Pune',
+    'Chennai',
+  ],
+  Singapore: [],
+  Japan: ['Tokyo'],
+  Australia: ['Sydney', 'Melbourne', 'Brisbane'],
+  'New Zealand': ['Auckland', 'Wellington'],
+  Brazil: ['Brasil', 'Sao Paulo', 'Rio de Janeiro'],
+  Mexico: ['Mexico City', 'Guadalajara'],
+  Argentina: ['Buenos Aires'],
+  Colombia: ['Bogota', 'Medellin'],
+  Chile: ['Santiago'],
+  Philippines: ['Manila'],
+  'South Korea': ['Korea', 'Seoul'],
+  Indonesia: ['Jakarta'],
+  'South Africa': ['Cape Town', 'Johannesburg'],
+  Nigeria: ['Lagos'],
+  Egypt: ['Cairo'],
+};
+
+const EU = [
+  'Poland',
+  'Germany',
+  'Netherlands',
+  'Spain',
+  'Portugal',
+  'Czechia',
+  'Ireland',
+  'France',
+  'Italy',
+  'Austria',
+  'Belgium',
+  'Sweden',
+  'Denmark',
+  'Finland',
+  'Estonia',
+  'Latvia',
+  'Lithuania',
+  'Romania',
+  'Bulgaria',
+  'Croatia',
+  'Slovakia',
+  'Slovenia',
+  'Hungary',
+  'Greece',
+  'Cyprus',
+  'Malta',
+  'Luxembourg',
+];
+const EUROPE = [
+  ...EU,
+  'United Kingdom',
+  'Switzerland',
+  'Norway',
+  'Ukraine',
+  'Serbia',
+];
+const MIDDLE_EAST_AFRICA = [
+  'Turkey',
+  'Israel',
+  'United Arab Emirates',
+  'Egypt',
+  'South Africa',
+  'Nigeria',
+];
+const AMERICAS = [
+  'United States',
+  'Canada',
+  'Mexico',
+  'Brazil',
+  'Argentina',
+  'Colombia',
+  'Chile',
+];
+const APAC = [
+  'India',
+  'Singapore',
+  'Japan',
+  'Australia',
+  'New Zealand',
+  'Philippines',
+  'South Korea',
+  'Indonesia',
+];
+const EVERYWHERE = Object.keys(COUNTRIES);
+
+// Region → its spellings and the countries it covers. A time zone a posting
+// asks for ("CET") counts as the region of that zone.
+const REGIONS: { names: string[]; countries: string[] }[] = [
+  { names: ['EU', 'European Union'], countries: EU },
+  {
+    names: [
+      'Europe',
+      'European',
+      'CET',
+      'CEST',
+      'Central Europe',
+      'Eastern Europe',
+      'Western Europe',
+    ],
+    countries: EUROPE,
+  },
+  { names: ['EMEA'], countries: [...EUROPE, ...MIDDLE_EAST_AFRICA] },
+  { names: ['DACH'], countries: ['Germany', 'Austria', 'Switzerland'] },
+  {
+    names: ['Nordics', 'Scandinavia'],
+    countries: ['Sweden', 'Denmark', 'Norway', 'Finland'],
+  },
+  { names: ['Baltics'], countries: ['Estonia', 'Latvia', 'Lithuania'] },
+  { names: ['Benelux'], countries: ['Belgium', 'Netherlands', 'Luxembourg'] },
+  {
+    names: ['North America'],
+    countries: ['United States', 'Canada', 'Mexico'],
+  },
+  { names: ['Americas', 'AMER', 'AMERS'], countries: AMERICAS },
+  {
+    names: ['LATAM', 'Latin America', 'South America'],
+    countries: ['Mexico', 'Brazil', 'Argentina', 'Colombia', 'Chile'],
+  },
+  { names: ['APAC', 'Asia', 'Asia Pacific'], countries: APAC },
+  {
+    names: ['Worldwide', 'Anywhere', 'Global', 'Globally', 'Any location'],
+    countries: EVERYWHERE,
+  },
+];
+
+// Spellings that are also ordinary words or other things when written in
+// lower case: matched only as written here, in capitals ("US", not "us")
+const CASE_SENSITIVE = new Set([
+  'US',
+  'SF',
+  'UK',
+  'EU',
+  'UAE',
+  'CET',
+  'CEST',
+  'DACH',
+  'APAC',
+  'EMEA',
+  'LATAM',
+  'NYC',
+  'AMER',
+  'AMERS',
+]);
+
+// Accents off and lower case, so "Kraków", "KRAKOW" and "krakow" are one.
+// Letters with no decomposition are mapped by hand: "Łódź" is "lodz".
+const LETTERS: Record<string, string> = { ł: 'l', ø: 'o', ß: 'ss', đ: 'd' };
+const fold = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[łøßđ]/g, (c) => LETTERS[c]);
+
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+type Place = { countries: string[]; region: boolean };
+
+// One pattern for every spelling, longest first, so "United States of
+// America" wins over "America" and "Cluj-Napoca" over "Cluj"
+const SPELLINGS = new Map<string, Place>();
+const add = (spelling: string, place: Place) => {
+  const key = CASE_SENSITIVE.has(spelling) ? spelling : fold(spelling);
+  SPELLINGS.set(key, place);
+};
+for (const [country, others] of Object.entries(COUNTRIES)) {
+  for (const s of [country, ...others])
+    add(s, { countries: [country], region: false });
+}
+for (const { names, countries } of REGIONS) {
+  for (const s of names) add(s, { countries, region: true });
+}
+const alternatives = [...SPELLINGS.keys()]
+  .sort((a, b) => b.length - a.length)
+  .map(escape)
+  .join('|');
+// A spelling between non-letters: "US" in "Remote (US)", not in "Austin"
+const PATTERN = new RegExp(
+  `(?<![\\p{L}\\p{N}])(${alternatives})(?![\\p{L}\\p{N}])`,
+  'gu',
+);
+
+// The places a location line names. Two passes over one pattern: as written
+// for the capital-only spellings, then folded for the rest.
+export function placesIn(raw: string): Place[] {
+  const found: Place[] = [];
+  for (const [text, caseSensitive] of [
+    [raw, true],
+    [fold(raw), false],
+  ] as const) {
+    for (const m of text.matchAll(PATTERN)) {
+      const key = m[1];
+      if (CASE_SENSITIVE.has(key) !== caseSensitive) continue;
+      const place = SPELLINGS.get(key);
+      if (place) found.push(place);
+    }
+  }
+  return found;
+}
+
+export type LocationFit = 'fits' | 'no' | 'unclear';
+
+// fits: the line names one of my countries, or a region that covers one.
+// no: it names places, none of them mine. unclear: it names none ("Remote",
+// an empty line, a city the list doesn't know). Null when I haven't said
+// where I can work: there is nothing to compare with.
+export function locationFit(
+  raw: string | null,
+  myCountries: string[],
+): LocationFit | null {
+  if (!myCountries.length) return null;
+  const places = raw ? placesIn(raw) : [];
+  if (!places.length) return 'unclear';
+  const mine = new Set(myCountries);
+  return places.some((p) => p.countries.some((c) => mine.has(c)))
+    ? 'fits'
+    : 'no';
+}
+
+export type WorkMode = 'remote' | 'hybrid' | 'office';
+
+// The work format a posting states in its title or location line, or null
+// when it says nothing. Hybrid first: "Remote or hybrid" is not fully remote.
+export function workModeOf(...texts: (string | null)[]): WorkMode | null {
+  const text = fold(texts.filter(Boolean).join(' '));
+  if (/\bhybrid\b/.test(text)) return 'hybrid';
+  if (/\b(remote|anywhere|distributed|work from home|wfh)\b/.test(text))
+    return 'remote';
+  if (/\b(on-?site|in[- ]office|office[- ]based|in person)\b/.test(text))
+    return 'office';
+  return null;
+}
