@@ -3,6 +3,8 @@
 // Adds the demo job boards (demo-sources.ts) to the database in
 // DATABASE_URL. Only rows: it reads no board and starts no sync, so it is
 // safe next to a running API. Press "Sync all now" on Sources afterwards.
+// A development tool: it runs through tsx and needs the devDependencies
+// (dotenv); the copy nest build leaves in dist is not meant to be run.
 import { config } from 'dotenv';
 import { expand } from 'dotenv-expand';
 import { drizzle } from 'drizzle-orm/node-postgres';
