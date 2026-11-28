@@ -6,8 +6,11 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # services/ai, and the repo root above it: found from this file, so the .env
 # files are read wherever the service is started from
-SERVICE_DIR = Path(__file__).resolve().parents[2]
-REPO_DIR = SERVICE_DIR.parents[1]
+# (a missing file is skipped). Installed outside the repo, as in an image,
+# only the environment counts
+_PARENTS = Path(__file__).resolve().parents
+SERVICE_DIR = _PARENTS[2]
+REPO_DIR = _PARENTS[4] if len(_PARENTS) > 4 else SERVICE_DIR
 
 
 class Settings(BaseSettings):
