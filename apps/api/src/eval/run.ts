@@ -4,6 +4,7 @@
 // apps/api/eval/jobs.jsonl, prints the accuracy per field and saves the
 // run to eval/runs/, so later runs (a better rule, the model) compare with
 // it. Reads files only: no database, no network.
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { MATCHER_VERSION } from '../matching/score.js';
@@ -44,6 +45,17 @@ console.table({
 });
 
 const at = new Date().toISOString();
+// The commit the reader came from: the baseline's own rules (roleOf,
+// levelOf) aren't covered by MATCHER_VERSION
+const commit = (() => {
+  try {
+    return execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      encoding: 'utf8',
+    }).trim();
+  } catch {
+    return null;
+  }
+})();
 mkdirSync(resolve(dir, 'runs'), { recursive: true });
 // Date and time, so a second run the same day doesn't replace the first
 const file = resolve(
@@ -58,6 +70,7 @@ writeFileSync(
       at,
       reader: 'baseline',
       matcherVersion: MATCHER_VERSION,
+      commit,
       postings: jobs.length,
       fields,
       jobs: results,
