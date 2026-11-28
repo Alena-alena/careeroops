@@ -463,9 +463,9 @@ export function AddSources() {
               {addedCount > 0 && `. Added ${addedCount}.`}
             </span>
             <Button disabled={busy || chosen.length === 0} onClick={() => add.mutate(chosen)}>
-              {/* Room for a spinner and a two-digit count, so ticking rows
+              {/* Room for a spinner and a three-digit count, so ticking rows
                   doesn't resize the button */}
-              <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Add 88 sources</>]}>
+              <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Add 888 sources</>]}>
                 {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
                 {chosen.length === 0 && addedCount > 0
                   ? 'Added'
