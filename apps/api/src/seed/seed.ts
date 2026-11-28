@@ -1,0 +1,33 @@
+// pnpm --filter @careeroops/api db:seed
+//
+// Adds the demo job boards (demo-sources.ts) to the database in
+// DATABASE_URL. Only rows: it reads no board and starts no sync, so it is
+// safe next to a running API. Press "Sync all now" on Sources afterwards.
+import { config } from 'dotenv';
+import { expand } from 'dotenv-expand';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { validateEnv } from '../config/env.js';
+import { createPool } from '../db/db.module.js';
+import * as schema from '../db/schema.js';
+import { SourcesRepository } from '../sources/sources.repository.js';
+import { seedDemoSources } from './demo-sources.js';
+
+// The root .env, as drizzle.config.ts reads it: variables already set win
+expand(config({ path: '../../.env', quiet: true }));
+const env = validateEnv(process.env);
+const pool = createPool(env.DATABASE_URL);
+try {
+  const db = drizzle({ client: pool, schema, casing: 'snake_case' });
+  const { added, existing } = await seedDemoSources(new SourcesRepository(db));
+  console.log(
+    added.length
+      ? `Added ${added.length} demo sources: ${added.join(', ')}.`
+      : 'No demo sources added.',
+  );
+  if (existing.length) console.log(`Already there: ${existing.join(', ')}.`);
+  if (added.length) {
+    console.log('Open Sources and press "Sync all now" to load their jobs.');
+  }
+} finally {
+  await pool.end();
+}

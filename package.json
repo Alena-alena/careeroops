@@ -19,6 +19,7 @@
     "db:logs": "docker compose -f infra/docker-compose.yml --env-file .env logs -f db",
     "db:psql": "docker compose -f infra/docker-compose.yml --env-file .env exec db sh -c 'psql -U \"$POSTGRES_USER\" -d \"$POSTGRES_DB\" \"$@\"' psql",
     "db:generate": "pnpm --filter @careeroops/api db:generate",
-    "db:migrate": "pnpm --filter @careeroops/api db:migrate"
+    "db:migrate": "pnpm --filter @careeroops/api db:migrate",
+    "db:seed": "pnpm --filter @careeroops/api db:seed"
   }
 }

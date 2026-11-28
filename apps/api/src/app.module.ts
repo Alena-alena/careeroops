@@ -4,7 +4,9 @@ import { LocksModule } from '@nestjs/locks';
 import { ResilienceModule } from '@nestjs/resilience';
 import { ScheduleModule } from '@nestjs/schedule';
 import { LocalDisk, StorageModule } from '@nestjs/storage';
+import { LoggerModule } from 'nestjs-pino';
 import { resolve } from 'node:path';
+import { loggerParams } from './common/logger.js';
 import { type Env, validateEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
 import { HealthModule } from './health/health.module.js';
@@ -26,6 +28,15 @@ import { SourcesModule } from './sources/sources.module.js';
       envFilePath: '../../.env',
       expandVariables: true,
       validate: validateEnv,
+    }),
+    // Structured logs: a line per request with its id (common/logger.ts)
+    LoggerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) =>
+        loggerParams({
+          LOG_LEVEL: config.get('LOG_LEVEL', { infer: true }),
+          LOG_FORMAT: config.get('LOG_FORMAT', { infer: true }),
+        }),
     }),
     DbModule,
     // Each registered once, here: a second forRoot() would run every

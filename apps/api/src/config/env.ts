@@ -26,9 +26,22 @@ export const envSchema = z.object({
   // Where uploaded files (my CVs) are kept: a folder, relative to apps/api
   // unless absolute. A deploy without a lasting disk will need S3 instead.
   FILES_DIR: z.string().min(1).default('storage'),
+  // pino's level; silent unless asked for while tests run
+  LOG_LEVEL: z
+    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+    .optional(),
+  // pretty: one readable line per entry (development); json: one JSON
+  // object per line, for a log collector (everywhere else)
+  LOG_FORMAT: z.enum(['pretty', 'json']).optional(),
 });
 
-export type Env = z.infer<typeof envSchema>;
+export type Env = Omit<
+  z.infer<typeof envSchema>,
+  'LOG_LEVEL' | 'LOG_FORMAT'
+> & {
+  LOG_LEVEL: NonNullable<z.infer<typeof envSchema>['LOG_LEVEL']>;
+  LOG_FORMAT: NonNullable<z.infer<typeof envSchema>['LOG_FORMAT']>;
+};
 
 export function validateEnv(config: Record<string, unknown>): Env {
   const result = envSchema.safeParse(config);
@@ -38,7 +51,13 @@ export function validateEnv(config: Record<string, unknown>): Env {
       .join('\n');
     throw new Error(`Invalid environment variables:\n${problems}`);
   }
-  return result.data;
+  const env = result.data;
+  return {
+    ...env,
+    LOG_LEVEL: env.LOG_LEVEL ?? (env.NODE_ENV === 'test' ? 'silent' : 'info'),
+    LOG_FORMAT:
+      env.LOG_FORMAT ?? (env.NODE_ENV === 'development' ? 'pretty' : 'json'),
+  };
 }
 
 function isTimeZone(zone: string): boolean {

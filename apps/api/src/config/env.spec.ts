@@ -22,9 +22,27 @@ describe('validateEnv', () => {
     );
   });
 
+  it('logs readable lines while developing, JSON elsewhere, nothing in tests', () => {
+    expect(validateEnv(valid)).toMatchObject({
+      LOG_LEVEL: 'info',
+      LOG_FORMAT: 'pretty',
+    });
+    expect(validateEnv({ ...valid, NODE_ENV: 'production' })).toMatchObject({
+      LOG_LEVEL: 'info',
+      LOG_FORMAT: 'json',
+    });
+    expect(validateEnv({ ...valid, NODE_ENV: 'test' }).LOG_LEVEL).toBe(
+      'silent',
+    );
+    expect(
+      validateEnv({ ...valid, LOG_LEVEL: 'debug', LOG_FORMAT: 'json' }),
+    ).toMatchObject({ LOG_LEVEL: 'debug', LOG_FORMAT: 'json' });
+  });
+
   it.each([
     ['a cron that is not one', { INGEST_CRON: 'every morning' }, /INGEST_CRON/],
     ['an unknown time zone', { INGEST_TZ: 'Mars/Olympus' }, /INGEST_TZ/],
+    ['an unknown log level', { LOG_LEVEL: 'loud' }, /LOG_LEVEL/],
   ])('rejects %s', (_, extra, message) => {
     expect(() => validateEnv({ ...valid, ...extra })).toThrow(message);
   });
