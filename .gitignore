@@ -24,6 +24,9 @@ pnpm-debug.log*
 .vscode/*
 !.vscode/extensions.json
 
-# Python (services/ai arrives in M3)
+# Python (services/ai)
 __pycache__/
 .venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
