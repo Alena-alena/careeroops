@@ -16,6 +16,9 @@ export type LabelledJob = Posting & {
     where: string[];
     mustHave: string[];
     note?: string;
+    // Who labelled it: "olena" by hand, or "claude" when the model drafted
+    // it (then the set measures agreement with that reading, not truth)
+    labelledBy?: string;
   };
 };
 
