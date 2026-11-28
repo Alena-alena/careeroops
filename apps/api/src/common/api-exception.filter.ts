@@ -44,9 +44,10 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const requestId = ctx.getRequest<Request>().requestId;
     const [status, body] = toBody(exception, requestId);
     if (status >= 500 && !(exception instanceof HttpException)) {
-      // Unexpected: the details stay in the log, under the same requestId
+      // Unexpected: the details stay in the log, whose line carries the
+      // request's id (common/logger.ts)
       this.logger.error(
-        `${requestId} ${String(exception)}`,
+        String(exception),
         exception instanceof Error ? exception.stack : undefined,
       );
     }

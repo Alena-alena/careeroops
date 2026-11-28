@@ -26,6 +26,7 @@ Node 24 (see `.nvmrc`), Docker, and pnpm in the version pinned in `package.json`
 cp .env.example .env            # then set your own POSTGRES_PASSWORD
 pnpm install
 pnpm db:up && pnpm db:migrate   # start Postgres and apply the migrations
+pnpm db:seed                    # optional: six demo job boards to start with
 pnpm dev                        # then open http://localhost:5173
 ```
 
@@ -81,6 +82,7 @@ The schema lives in `apps/api/src/db/schema.ts`; drizzle-kit turns changes in it
 
 ```bash
 pnpm db:migrate    # apply new migrations; run after db:up and after every pull
+pnpm db:seed       # add the demo job boards (only rows, no sync); safe to run again
 pnpm db:generate   # after editing schema.ts: write the next migration, then commit it
 ```
 

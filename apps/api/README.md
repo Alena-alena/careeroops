@@ -108,6 +108,18 @@ My CVs are kept as files, unread until the analysis in M7 ([decision 007](../../
 - **Failures.** Each source is synced on its own: one failing board makes the run `partial`, not `failed`; `failed` means every source failed. A board call is retried up to 3 times with jittered backoff (`@nestjs/resilience`, preset `jobBoard`), but only for timeouts, network errors, 429 and 5xx. "Sync now" on one source tries once, so it answers after one timeout. A source being synced by hand at that moment is skipped, not failed. A run cut short (the API stopping) is `failed`, so the next start catches it up.
 - Every run is a row in `radar_runs`.
 
+## Logs
+
+Logs go through pino (`nestjs-pino`, `src/common/logger.ts`): one line per request (method, URL, status, time) and every `Logger` call, each with the request's id under `req.id`.
+
+- **One id per request.** It is the `x-request-id` the response and any error body carry (`requestId()` makes it first), so the id a user quotes finds every line of that request.
+- **What is logged.** Method, URL and status; never headers, cookies or bodies. 4xx is `warn`, 5xx `error`; the health check the web app polls is not logged.
+- **Settings.** `LOG_LEVEL` (default `info`, `silent` in tests) and `LOG_FORMAT` (`pretty` while developing, `json` elsewhere, for a log collector).
+
+## Demo sources
+
+`pnpm db:seed` adds six public job boards (Vercel, GitLab, Elastic on Greenhouse; PostHog, Supabase on Ashby; Spotify on Lever: `src/seed/demo-sources.ts`). It writes rows only, so it is safe next to a running API; a board already there is skipped. "Sync all now" on Sources then loads their jobs.
+
 ## Errors
 
 Every error has one shape, from `ApiExceptionFilter` (`src/common/api-exception.filter.ts`):
@@ -119,5 +131,5 @@ Every error has one shape, from `ApiExceptionFilter` (`src/common/api-exception.
 - `code` is stable and machine-readable: `validation_failed`, `not_found`, `conflict`, `unprocessable`, `bad_gateway`, `invalid_cursor`, `internal_error`… The web app branches on it, not on the text.
 - `message` is for people. `details` lists each validation problem.
 - Fields a handler adds stay in the body, such as `sourceId` on a duplicate or `runId` on a failed sync.
-- `requestId` is also in the `x-request-id` response header and in the log line of an unexpected error. A caller may send its own `x-request-id` (up to 64 letters, digits, `.`, `_` or `-`); otherwise the API makes one.
+- `requestId` is also in the `x-request-id` response header and in every log line of that request (see Logs). A caller may send its own `x-request-id` (up to 64 letters, digits, `.`, `_` or `-`); otherwise the API makes one.
 - An unexpected error answers 500 `internal_error` with no details: the cause goes only to the log.
