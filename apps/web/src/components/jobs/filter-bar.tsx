@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Link } from 'react-router'
+import { StableLabel } from '@/components/stable-label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { activeCount, BLANK, type FeedFilters } from '@/lib/feed-filters'
 import { LOCATIONS, POSTED, STATUSES, type Facets } from '@/lib/jobs'
@@ -266,11 +267,23 @@ function Quick({
           : 'border-dashed border-faint bg-transparent text-muted-foreground hover:border-solid hover:text-foreground',
       )}
     >
-      {on && '✓ '}
-      {children}
-      {count !== undefined && (
-        <span className={cn('ml-1 tabular-nums', on ? 'opacity-80' : 'text-faint')}>{count}</span>
-      )}
+      {/* Turned on, the label gets a ✓ and bold type; that width is kept
+          while off too, so the search box beside it doesn't shrink and grow */}
+      <StableLabel
+        className="gap-0"
+        variants={[
+          <span key="on" className="font-semibold">
+            ✓ {children}
+            {count !== undefined && <span className="ml-1 tabular-nums">{count}</span>}
+          </span>,
+        ]}
+      >
+        {on && '✓ '}
+        {children}
+        {count !== undefined && (
+          <span className={cn('ml-1 tabular-nums', on ? 'opacity-80' : 'text-faint')}>{count}</span>
+        )}
+      </StableLabel>
     </button>
   )
 }

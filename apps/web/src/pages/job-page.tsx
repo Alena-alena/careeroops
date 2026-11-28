@@ -336,7 +336,9 @@ function NoteCard({ job }: { job: JobDetail }) {
         onBlur={flush}
         placeholder="For example: ask about the share of time on site vs remote"
       />
-      <p className="-mt-1.5 text-[12.5px] text-faint" aria-live="polite">
+      {/* min-h: the line is kept while empty, so the card doesn't grow and
+          shrink as you type and it saves */}
+      <p className="-mt-1.5 min-h-[1lh] text-[12.5px] text-faint" aria-live="polite">
         {save.isPending ? 'Saving…' : save.isError ? '' : dirty ? 'Not saved yet' : saved ? 'Saved' : ''}
       </p>
       {save.isError && (

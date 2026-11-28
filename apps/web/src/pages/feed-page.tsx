@@ -5,6 +5,7 @@ import { FilterBar } from '@/components/jobs/filter-bar'
 import { JobCard } from '@/components/jobs/job-card'
 import { PageTitle } from '@/components/page-title'
 import { RadarBanner } from '@/components/radar-banner'
+import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFeedFilters } from '@/hooks/use-feed-filters'
@@ -64,8 +65,10 @@ export function FeedPage() {
           </p>
         </div>
         <Button disabled={watched.length === 0 || radar.running} onClick={() => radar.start.mutate()}>
-          {radar.running && <Loader2 className="animate-spin" aria-hidden />}
-          {radar.running ? 'Syncing…' : 'Sync now'}
+          <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Syncing…</>, 'Sync now']}>
+            {radar.running && <Loader2 className="animate-spin" aria-hidden />}
+            {radar.running ? 'Syncing…' : 'Sync now'}
+          </StableLabel>
         </Button>
       </div>
 
@@ -120,8 +123,10 @@ export function FeedPage() {
               {feed.hasNextPage && (
                 <div className="flex justify-center pt-1">
                   <Button variant="outline" disabled={feed.isFetchingNextPage} onClick={() => feed.fetchNextPage()}>
-                    {feed.isFetchingNextPage && <Loader2 className="animate-spin" aria-hidden />}
-                    Show more
+                    <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Show more</>]}>
+                      {feed.isFetchingNextPage && <Loader2 className="animate-spin" aria-hidden />}
+                      Show more
+                    </StableLabel>
                   </Button>
                 </div>
               )}

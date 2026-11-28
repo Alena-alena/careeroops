@@ -204,7 +204,7 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
             {source.paused ? 'Paused' : 'On'}
           </label>
         </TableCell>
-        <TableCell>
+        <TableCell className={ACTIONS}>
           <div className="flex gap-1.5">
             <Button
               size="sm"
@@ -216,7 +216,9 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
               }}
               aria-label={`Sync ${name} now`}
             >
-              {sync.isPending ? 'Syncing…' : 'Sync'}
+              {/* Stays "Sync" while it runs: Last sync already says Syncing, and
+                  a longer label would push Delete out of its column */}
+              Sync
             </Button>
             <Button size="sm" variant="outline" onClick={() => setConfirming(true)} aria-label={`Delete ${name}`}>
               Delete
@@ -273,6 +275,11 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
   )
 }
 
+// The actions column: pinned to the right edge while the table scrolls
+// sideways (its own background hides the cells passing under it), and padded
+// on the right like a card, so Delete doesn't sit on the table's border
+const ACTIONS = 'sticky right-0 bg-card pr-5'
+
 type TableProps = { sources: Source[]; syncingAll: boolean }
 
 export function SourcesTable({ sources, syncingAll }: TableProps) {
@@ -284,22 +291,27 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
     <div className="overflow-hidden rounded-lg border bg-card">
       {/* table-fixed: columns take the widths below, not their content's, so
           pausing a source ("Paused", a longer last-sync line) moves nothing.
-          Source takes the rest. min-w is the content area at the app's 1024px
-          viewport with the sidebar open, so Sync and Delete stay in view. */}
-      <Table className="min-w-[700px] table-fixed">
+          Board takes the rest: a search's label ("typescript · PL · Senior")
+          is the longest text here, a company name is short. Below min-w the
+          table scrolls in its own box, as the prototype's does, and the
+          actions column stays pinned on the right, so Sync and Delete are
+          always in view. At min-w Board is still 112px, and at the app's
+          1024px viewport with the sidebar open the pinned column leaves the
+          Watching switch uncovered. */}
+      <Table className="min-w-[800px] table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead>Source</TableHead>
-            <TableHead className="w-[124px]">Board</TableHead>
+            <TableHead className="w-[160px]">Source</TableHead>
+            <TableHead>Board</TableHead>
             <TableHead className="w-[84px] text-right">Open jobs</TableHead>
             {/* pl-6: room between the right-aligned numbers and this column */}
             <TableHead className="w-[176px] pl-6">Last sync</TableHead>
-            <TableHead className="w-[104px]">
+            <TableHead className="w-[116px]">
               <HeadTip tip="Turn off to pause: the radar skips the source and its jobs stay in the feed as they were. A source that fails 3 days in a row gets a hint; it is never paused automatically.">
                 Watching
               </HeadTip>
             </TableHead>
-            <TableHead className="w-[136px]">
+            <TableHead className={cn(ACTIONS, 'w-[152px] bg-muted')}>
               <span className="sr-only">Actions</span>
             </TableHead>
           </TableRow>

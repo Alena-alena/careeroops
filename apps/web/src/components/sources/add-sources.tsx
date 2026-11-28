@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
@@ -321,8 +322,10 @@ export function AddSources() {
           disabled={busy || lines.length === 0 || lines.length > BACKGROUND_MAX}
           onClick={runCheck}
         >
-          {(check.isPending || background) && <Loader2 className="animate-spin" aria-hidden />}
-          {check.isPending || background ? 'Checking…' : results ? 'Check again' : 'Check'}
+          <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Checking…</>, 'Check again', 'Check']}>
+            {(check.isPending || background) && <Loader2 className="animate-spin" aria-hidden />}
+            {check.isPending || background ? 'Checking…' : results ? 'Check again' : 'Check'}
+          </StableLabel>
         </Button>
       </div>
       <p className="text-[12.5px] text-faint">
@@ -460,10 +463,14 @@ export function AddSources() {
               {addedCount > 0 && `. Added ${addedCount}.`}
             </span>
             <Button disabled={busy || chosen.length === 0} onClick={() => add.mutate(chosen)}>
-              {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
-              {chosen.length === 0 && addedCount > 0
-                ? 'Added'
-                : `Add ${chosen.length} ${chosen.length === 1 ? 'source' : 'sources'}`}
+              {/* Room for a spinner and a two-digit count, so ticking rows
+                  doesn't resize the button */}
+              <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Add 88 sources</>]}>
+                {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
+                {chosen.length === 0 && addedCount > 0
+                  ? 'Added'
+                  : `Add ${chosen.length} ${chosen.length === 1 ? 'source' : 'sources'}`}
+              </StableLabel>
             </Button>
           </div>
         </>
