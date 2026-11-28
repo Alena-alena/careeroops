@@ -13,8 +13,16 @@ import { score, type LabelledJob } from './metrics.js';
 const dir = resolve(import.meta.dirname, '../../eval');
 const jobs: LabelledJob[] = readFileSync(resolve(dir, 'jobs.jsonl'), 'utf8')
   .split('\n')
-  .filter((line) => line.trim())
-  .map((line) => JSON.parse(line) as LabelledJob);
+  // Line numbers count blank lines too, as an editor does
+  .map((line) => line.trim())
+  .flatMap((line, i) => (line ? [{ line, i }] : []))
+  .map(({ line, i }) => {
+    try {
+      return JSON.parse(line) as LabelledJob;
+    } catch (err) {
+      throw new Error(`eval/jobs.jsonl, line ${i + 1}: ${String(err)}`);
+    }
+  });
 
 if (!jobs.length) {
   console.log('No labelled postings in eval/jobs.jsonl yet.');
@@ -37,7 +45,12 @@ console.table({
 
 const at = new Date().toISOString();
 mkdirSync(resolve(dir, 'runs'), { recursive: true });
-const file = resolve(dir, 'runs', `${at.slice(0, 10)}-baseline.json`);
+// Date and time, so a second run the same day doesn't replace the first
+const file = resolve(
+  dir,
+  'runs',
+  `${at.slice(0, 16).replace(':', '-')}-baseline.json`,
+);
 writeFileSync(
   file,
   `${JSON.stringify(
