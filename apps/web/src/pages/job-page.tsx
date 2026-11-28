@@ -10,6 +10,7 @@ import { useSaveApplication } from '@/hooks/use-save-application'
 import { ApiError } from '@/lib/api'
 import { daysAgo, formatDate, safeUrl, shortLocation } from '@/lib/format'
 import { aggregatorOf, fetchJob, jobsKey, type JobDetail } from '@/lib/jobs'
+import { fetchProfile, profileKey } from '@/lib/profile'
 import { boardLabel, PROVIDER_NAME } from '@/lib/sources'
 import { BTN, BTN_PLAIN, BTN_SM, CARD, CARD_LOW, INPUT, LINK_BTN, PILL } from '@/lib/styles'
 import { describeDiff, diffPosting } from '@/lib/posting-diff'
@@ -32,6 +33,9 @@ export function JobPage() {
     // A 404 will not turn into a job by asking again
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 2,
   })
+  // To name my country in the location pill, as the prototype's "Poland: fits"
+  const profile = useQuery({ queryKey: profileKey, queryFn: fetchProfile })
+  const countries = profile.data?.countries ?? []
 
   const back = (
     // The prototype's back link: accent, no underline
@@ -212,7 +216,9 @@ export function JobPage() {
             <div className="flex flex-wrap items-center gap-2">
               <FitScore match={j.match} />
               {j.match.location === 'fits' ? (
-                <span className={cn(PILL, 'bg-ok-bg text-ok')}>Location fits</span>
+                <span className={cn(PILL, 'bg-ok-bg text-ok')}>
+                  {countries.length === 1 ? `${countries[0]}: fits` : 'Location fits'}
+                </span>
               ) : (
                 <LocationPill match={j.match} />
               )}

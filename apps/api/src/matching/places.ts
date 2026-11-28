@@ -51,7 +51,6 @@ const COUNTRIES: Record<string, string[]> = {
     'U.K.',
     'Great Britain',
     'Britain',
-    'England',
     'Scotland',
     'Wales',
     'London',
