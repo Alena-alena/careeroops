@@ -110,12 +110,18 @@ My CVs are kept as files, unread until the analysis in M7 ([decision 007](../../
 
 ## Eval set
 
-`eval/jobs.jsonl` holds postings labelled by hand: one JSON object per line, the posting as it was (`id`, `company`, `title`, `location`, `text`) and `label` (`role`, `level`, `workMode`, `where`, `mustHave`, `note`). They are labelled before any model reads them, so the labels measure correctness, not agreement with a model.
+`eval/jobs.jsonl` holds postings labelled by hand: one JSON object per line, the posting as it was (`id`, `company`, `title`, `location`, `text`) and `label` (`role`, `level`, `workMode`, `where`, `mustHave`, `niceToHave`, `note`, `labelledBy`). They are labelled before any model reads them, so the labels measure correctness, not agreement with a model.
 
 `pnpm --filter @careeroops/api eval` reads them with the baseline without AI (`src/eval/baseline.ts`: the role and level from title words, the work format and countries by the fit score's rules, must-haves by the skill dictionary), prints the accuracy per field (`src/eval/metrics.ts`: exact match for role, level and work format; exact and overlapping country sets; precision, recall and F1 for must-haves) and saves the run in `eval/runs/`. The AI reader will be measured the same way.
 
-- **Who labelled them.** The first 20 were drafted by Claude from the posting text (`labelledBy: "claude"`, with a note on each judgement call), not by hand. Until a person checks them, the numbers measure agreement with that reading. When the AI assessment is measured, check or relabel them first: a model judged against another model's labels measures agreement, not accuracy. Labels corrected on the labelling page don't reach `eval/jobs.jsonl` by themselves: export them into it, then run the eval again. Each run records the matcher version and the commit it was run from.
+- **Who labelled them.** The first 20 were drafted by Claude from the posting text, then checked by Olena (`labelledBy: "olena"`), so the numbers measure correctness. Labels corrected on the labelling page don't reach `eval/jobs.jsonl` by themselves: export them into it, then run the eval again. Each run records the matcher version and the commit it was run from.
+- **Labelling rules** (agreed 2026-11-28):
+  - **Level** from the title first (Junior, Middle, Senior, Staff, Principal, Lead); a range stays a range (`"mid|senior"` for "Middle/Senior"), and the reader has to name the same set. Only a title without a level is read from the years asked.
+  - **Must-haves** come from the requirements list only, not from the duties: the set prepares for interviews. Skills marked as a plus (nice to have, preferred, bonus) go to `niceToHave`, not scored yet. A posting whose only list is "Preferred" counts it as required.
+  - **Alternatives** are one entry: `"React | Vue"` is found when any of them is, and a found alternative is never an extra.
+  - **Where from:** the text wins over the location line when it is narrower ("Baltic and Polish citizens" over 150 countries). Only "Remote" with nothing else is `"Not stated"`.
 - **First run** (2026-11-28, `eval/runs/2026-11-28T10-00-baseline.json`): role 85%, level 50%, work format 100%, where from 75% exact / 88% overlap, must-haves precision 54%, recall 73%. The misses are the baseline's known blind spots: it can't tell must-haves from nice-to-haves (precision), it misses skills outside the dictionary (.NET, TDD, DDD, marketing and recruiting skills), it reads the level from the title only ("3+ years" is mid), and it trusts long location lists that the text narrows ("Baltic and Polish citizens").
+- **Checked labels** (2026-11-28, `eval/runs/2026-11-28T17-42-baseline.json`, after the rules above): role 90%, level 55%, work format 100%, where from 80% exact / 93% overlap, must-haves precision 58%, recall 72%, F1 64%. Must-haves without the duties and with alternatives raise precision; level is still the weakest field, since years and ranges are beyond title words. This is the number the model has to beat.
 
 ## Logs
 

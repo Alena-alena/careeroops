@@ -28,6 +28,7 @@ export const LEVELS = [
   'mid',
   'senior',
   'staff',
+  'principal',
   'lead',
   'unstated',
 ] as const;
@@ -85,7 +86,8 @@ export function roleOf(title: string): Role {
 
 const LEVEL_RULES: [Level, RegExp][] = [
   ['lead', /\b(lead|head|manager|director)\b/],
-  ['staff', /\b(staff|principal)\b/],
+  ['principal', /\bprincipal\b/],
+  ['staff', /\bstaff\b/],
   ['senior', /\b(senior|sr\.?)\b/],
   ['mid', /\b(mid|middle|intermediate|regular)\b/],
   ['junior', /\b(junior|jr\.?|entry|graduate|intern)\b/],

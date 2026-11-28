@@ -67,6 +67,29 @@ describe('score', () => {
       skills: { missed: ['TypeScript'], extra: ['Go'] },
     });
   });
+
+  it('counts an alternative group as found when any of them is', () => {
+    const { fields, jobs } = score(
+      [job({ mustHave: ['React | Vue', 'AWS | Azure'] })],
+      () => reading({ mustHave: ['Vue', 'Go'] }),
+    );
+    expect(fields.skills).toMatchObject({ precision: 0.5, recall: 0.5 });
+    expect(jobs[0].skills).toEqual({ missed: ['AWS | Azure'], extra: ['Go'] });
+  });
+
+  it('takes both alternatives found as right, not as an extra', () => {
+    const { fields } = score([job({ mustHave: ['React | Vue'] })], () =>
+      reading({ mustHave: ['React', 'Vue'] }),
+    );
+    expect(fields.skills).toMatchObject({ precision: 1, recall: 1 });
+  });
+
+  it('wants the same set of levels for a range in the title', () => {
+    const range = job({ level: 'mid|senior' });
+    expect(score([range], () => reading({ level: 'senior' })).fields.level).toBe(0);
+    expect(score([job({ level: 'mid | senior' })], () => reading()).fields.level).toBe(0);
+    expect(score([job({ level: 'senior' })], () => reading()).fields.level).toBe(1);
+  });
 });
 
 describe('labelledCountries', () => {
