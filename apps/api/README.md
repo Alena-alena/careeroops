@@ -108,6 +108,12 @@ My CVs are kept as files, unread until the analysis in M7 ([decision 007](../../
 - **Failures.** Each source is synced on its own: one failing board makes the run `partial`, not `failed`; `failed` means every source failed. A board call is retried up to 3 times with jittered backoff (`@nestjs/resilience`, preset `jobBoard`), but only for timeouts, network errors, 429 and 5xx. "Sync now" on one source tries once, so it answers after one timeout. A source being synced by hand at that moment is skipped, not failed. A run cut short (the API stopping) is `failed`, so the next start catches it up.
 - Every run is a row in `radar_runs`.
 
+## Eval set
+
+`eval/jobs.jsonl` holds postings labelled by hand: one JSON object per line, the posting as it was (`id`, `company`, `title`, `location`, `text`) and `label` (`role`, `level`, `workMode`, `where`, `mustHave`, `note`). They are labelled before any model reads them, so the labels measure correctness, not agreement with a model.
+
+`pnpm --filter @careeroops/api eval` reads them with the baseline without AI (`src/eval/baseline.ts`: the role and level from title words, the work format and countries by the fit score's rules, must-haves by the skill dictionary), prints the accuracy per field (`src/eval/metrics.ts`: exact match for role, level and work format; exact and overlapping country sets; precision, recall and F1 for must-haves) and saves the run in `eval/runs/`. The AI reader will be measured the same way.
+
 ## Logs
 
 Logs go through pino (`nestjs-pino`, `src/common/logger.ts`): one line per request (method, URL, status, time) and every `Logger` call, each with the request's id under `req.id`.
