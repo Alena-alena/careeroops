@@ -21,7 +21,8 @@ describe('roleOf', () => {
 describe('levelOf', () => {
   it.each([
     ['Senior .Net Developer', 'senior'],
-    ['Principal Engineer', 'staff'],
+    ['Principal Engineer', 'principal'],
+    ['Senior Staff Engineer', 'staff'],
     ['Senior Frontend Developer / Tech Lead', 'lead'],
     ['React Native Developer (Middle/Senior)', 'senior'],
     ['Full Stack Engineer', 'unstated'],

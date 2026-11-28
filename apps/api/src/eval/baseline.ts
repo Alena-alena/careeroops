@@ -28,6 +28,7 @@ export const LEVELS = [
   'mid',
   'senior',
   'staff',
+  'principal',
   'lead',
   'unstated',
 ] as const;
@@ -35,7 +36,8 @@ export type Level = (typeof LEVELS)[number];
 
 export type Reading = {
   role: Role;
-  level: Level;
+  // One level, or a range a title gives ("mid|senior")
+  level: Level | `${Level}|${Level}`;
   workMode: 'remote' | 'hybrid' | 'office' | 'unstated';
   // Every country the posting allows, regions expanded
   where: string[];
@@ -85,7 +87,8 @@ export function roleOf(title: string): Role {
 
 const LEVEL_RULES: [Level, RegExp][] = [
   ['lead', /\b(lead|head|manager|director)\b/],
-  ['staff', /\b(staff|principal)\b/],
+  ['principal', /\bprincipal\b/],
+  ['staff', /\bstaff\b/],
   ['senior', /\b(senior|sr\.?)\b/],
   ['mid', /\b(mid|middle|intermediate|regular)\b/],
   ['junior', /\b(junior|jr\.?|entry|graduate|intern)\b/],
