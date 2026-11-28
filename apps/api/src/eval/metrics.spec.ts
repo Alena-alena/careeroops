@@ -86,9 +86,17 @@ describe('score', () => {
 
   it('wants the same set of levels for a range in the title', () => {
     const range = job({ level: 'mid|senior' });
-    expect(score([range], () => reading({ level: 'senior' })).fields.level).toBe(0);
-    expect(score([job({ level: 'mid | senior' })], () => reading()).fields.level).toBe(0);
-    expect(score([job({ level: 'senior' })], () => reading()).fields.level).toBe(1);
+    expect(
+      score([range], () => reading({ level: 'senior' })).fields.level,
+    ).toBe(0);
+    const spaced = job({ level: 'mid | senior' });
+    expect(
+      score([spaced], () => reading({ level: 'mid|senior' as never })).fields
+        .level,
+    ).toBe(1);
+    expect(
+      score([job({ level: 'senior' })], () => reading()).fields.level,
+    ).toBe(1);
   });
 });
 

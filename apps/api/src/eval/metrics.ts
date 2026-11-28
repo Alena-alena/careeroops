@@ -71,7 +71,7 @@ const levels = (level: string) => level.split('|').map((l) => l.trim());
 const key = (skill: string) => skillKey(normalizeSkill(skill.trim()));
 
 // A labelled skill entry → the dictionary keys of its alternatives
-export const alternatives = (entry: string) => entry.split('|').map(key);
+const alternatives = (entry: string) => entry.split('|').map(key);
 
 // The labelled countries, regions expanded the way the reader expands them
 export function labelledCountries(where: string[]): string[] {
@@ -84,7 +84,9 @@ export function score(
 ): { fields: FieldScores; jobs: JobResult[] } {
   const results: JobResult[] = [];
   // Precision counts found skills that the label asks for (as any
-  // alternative); recall counts label entries with any alternative found
+  // alternative); recall counts label entries with any alternative found.
+  // Every alternative found counts as right, so naming all of a group
+  // costs nothing: the posting accepts each of them
   let correct = 0;
   let found = 0;
   let hit = 0;
