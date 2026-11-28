@@ -38,8 +38,12 @@ class Strict(BaseModel):
 
 
 class Salary(Strict):
-    min: float | None = Field(description="Lowest pay in the range, or null")
-    max: float | None = Field(description="Highest pay in the range, or null")
+    min: float | None = Field(
+        ge=0, allow_inf_nan=False, description="Lowest pay in the range, or null"
+    )
+    max: float | None = Field(
+        ge=0, allow_inf_nan=False, description="Highest pay in the range, or null"
+    )
     currency: str = Field(
         pattern=r"^[A-Z]{3}$", description="ISO 4217 code, e.g. USD, EUR, PLN"
     )

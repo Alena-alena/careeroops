@@ -85,6 +85,9 @@ def test_every_field_is_required_even_when_null() -> None:
         {"min": 200, "max": 100, "currency": "USD", "period": "year"},
         {"min": 100, "max": 200, "currency": "usd", "period": "year"},
         {"min": 100, "max": 200, "currency": "USD", "period": "week"},
+        {"min": -1, "max": 200, "currency": "USD", "period": "year"},
+        {"min": float("nan"), "max": 200, "currency": "USD", "period": "year"},
+        {"min": 100, "max": float("inf"), "currency": "USD", "period": "year"},
     ],
 )
 def test_refuses_a_broken_salary(salary: dict[str, Any]) -> None:

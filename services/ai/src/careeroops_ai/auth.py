@@ -17,7 +17,7 @@ def require_internal_token(
     """
     expected = settings.internal_token.get_secret_value().encode()
     given = (x_internal_token or "").encode()
-    if not hmac.compare_digest(given, expected):
+    if not given or not hmac.compare_digest(given, expected):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"code": "UNAUTHORIZED", "message": "Missing or wrong token"},
