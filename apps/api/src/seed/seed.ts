@@ -8,14 +8,21 @@
 import { config } from 'dotenv';
 import { expand } from 'dotenv-expand';
 import { drizzle } from 'drizzle-orm/node-postgres';
+import { resolve } from 'node:path';
 import { validateEnv } from '../config/env.js';
 import { createPool } from '../db/db.module.js';
 import * as schema from '../db/schema.js';
 import { SourcesRepository } from '../sources/sources.repository.js';
 import { seedDemoSources } from './demo-sources.js';
 
-// The root .env, as drizzle.config.ts reads it: variables already set win
-expand(config({ path: '../../.env', quiet: true }));
+// The repo's .env, found from this file so any working directory works;
+// variables already set win
+expand(
+  config({
+    path: resolve(import.meta.dirname, '../../../../.env'),
+    quiet: true,
+  }),
+);
 const env = validateEnv(process.env);
 const pool = createPool(env.DATABASE_URL);
 try {
