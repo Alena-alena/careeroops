@@ -91,8 +91,7 @@ describe('score', () => {
     ).toBe(0);
     const spaced = job({ level: 'mid | senior' });
     expect(
-      score([spaced], () => reading({ level: 'mid|senior' as never })).fields
-        .level,
+      score([spaced], () => reading({ level: 'mid|senior' })).fields.level,
     ).toBe(1);
     expect(
       score([job({ level: 'senior' })], () => reading()).fields.level,
