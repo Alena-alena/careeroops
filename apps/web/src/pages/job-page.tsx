@@ -237,7 +237,7 @@ export function JobPage() {
       {/* The prototype's .cols: the posting, and a 300px column for my notes */}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-4">
-        <AsksFor job={j} skills={profile.data?.skills ?? []} />
+        <AsksFor job={j} />
         <section className={CARD}>
           <h2 className="text-[17px]">The posting</h2>
           {/* Above the text, not under it: a posting is long, and this is

@@ -1,23 +1,14 @@
 import { PayLine } from '@/components/jobs/fit'
 import { formatDate } from '@/lib/format'
-import { LEVEL_NAMES, ROLE_FAMILIES, WORK_MODE_NAMES, type JobDetail, type Reading } from '@/lib/jobs'
-import type { Skill } from '@/lib/profile'
+import { LEVEL_NAMES, ROLE_FAMILIES, WORK_MODE_NAMES, type JobDetail, type Reading, type SkillLevel } from '@/lib/jobs'
 import { CARD, CHIP } from '@/lib/styles'
 import { cn } from '@/lib/utils'
-
-// A skill name as two spellings are compared: "React.js", "react js" and
-// "React" are one, "Node.js" and "Node" too
-const key = (name: string) =>
-  name
-    .toLowerCase()
-    .replace(/\.?js$/, '')
-    .replace(/[^a-z0-9+#]/g, '')
 
 // The prototype's "What the job asks for": what the model read out of the
 // posting (M6), marked as such. Each requirement is a group of
 // alternatives ("React or Vue"); the one I have is green, so a group I can
 // meet shows at a glance.
-export function AsksFor({ job, skills }: { job: JobDetail; skills: Skill[] }) {
+export function AsksFor({ job }: { job: JobDetail }) {
   const reading = job.reading
   if (!reading) {
     return (
@@ -30,7 +21,7 @@ export function AsksFor({ job, skills }: { job: JobDetail; skills: Skill[] }) {
     )
   }
   const d = reading.data
-  const mine = new Map(skills.map((s) => [key(s.name), s.level]))
+  const mine = reading.myLevels ?? {}
   const name = <T extends string>(names: [T, string][], v: T) => names.find(([n]) => n === v)?.[1] ?? v
   const facts = [
     name(ROLE_FAMILIES, d.role_family),
@@ -69,13 +60,13 @@ function Groups({
 }: {
   title: string
   groups: string[][]
-  mine: Map<string, Skill['level']>
+  mine: Record<string, SkillLevel>
   empty?: string
 }) {
   // Met: any alternative I know at "some" or better. Learning is a gap, as
   // in the fit score
   const knows = (s: string) => {
-    const level = mine.get(key(s))
+    const level = mine[s]
     return level === 'strong' || level === 'some'
   }
   const met = groups.filter((g) => g.some(knows)).length
@@ -92,7 +83,7 @@ function Groups({
           {groups.map((group) => (
             <span key={group.join('|')} className={cn(CHIP, 'gap-1')}>
               {group.map((skill, i) => {
-                const level = mine.get(key(skill))
+                const level = mine[skill]
                 return (
                   <span key={skill} className="inline-flex items-center gap-1">
                     {i > 0 && <span className="text-faint">or</span>}

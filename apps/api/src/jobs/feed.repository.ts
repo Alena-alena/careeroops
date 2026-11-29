@@ -26,9 +26,11 @@ import {
   jobSnapshots,
   jobs,
   profile,
+  profileSkills,
   sources,
   targetRoles,
 } from '../db/schema.js';
+import { normalizeSkill, skillKey } from '../profile/skills.js';
 import type { StoredSalary } from '../matching/salary.js';
 import type { Level, Role } from '../eval/baseline.js';
 import { LEVELS, ROLES } from '../eval/baseline.js';
@@ -116,6 +118,10 @@ export type JobDetail = JobListItem & {
     model: string;
     promptVersion: string;
     extractedAt: Date;
+    // My level of each skill the reading names, as written there, when my
+    // profile has it: matched through the skill dictionary, so "Postgres"
+    // finds my PostgreSQL. A skill I don't have is left out
+    myLevels: Record<string, 'strong' | 'some' | 'learning'>;
   } | null;
   // The posting as I applied to it, when it has changed since; null if it
   // hasn't or I haven't applied
@@ -588,6 +594,7 @@ export class FeedRepository {
             model: readingModel,
             promptVersion: readingPromptVersion,
             extractedAt: readingAt,
+            myLevels: await this.myLevels(readingData),
           }
         : null;
     // Shown only when the posting differs from what I applied to. Hashes,
@@ -606,6 +613,24 @@ export class FeedRepository {
           }
         : null;
     return { ...withApplication(job), copies, reading, appliedVersion };
+  }
+
+  private async myLevels(
+    data: JobExtraction,
+  ): Promise<Record<string, 'strong' | 'some' | 'learning'>> {
+    const key = (s: string) => skillKey(normalizeSkill(s));
+    const mine = new Map(
+      (await this.db.select().from(profileSkills)).map((s) => [
+        key(s.name),
+        s.level,
+      ]),
+    );
+    const levels: Record<string, 'strong' | 'some' | 'learning'> = {};
+    for (const skill of [...data.must_have, ...data.nice_to_have].flat()) {
+      const level = mine.get(key(skill));
+      if (level) levels[skill] = level;
+    }
+    return levels;
   }
 
   async exists(id: number): Promise<boolean> {

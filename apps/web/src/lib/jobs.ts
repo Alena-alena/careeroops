@@ -89,6 +89,10 @@ export type Reading = {
   model: string
   promptVersion: string
   extractedAt: string
+  // My level of each skill it names, as written there, when I have it:
+  // matched by the API through the skill dictionary ("Postgres" finds my
+  // PostgreSQL). Optional: an older API leaves it out
+  myLevels?: Record<string, SkillLevel>
 }
 
 export type JobListItem = {

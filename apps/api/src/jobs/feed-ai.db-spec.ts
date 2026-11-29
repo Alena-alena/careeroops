@@ -11,6 +11,7 @@ import {
   jobMatches,
   jobs,
   profile,
+  profileSkills,
   sources,
   targetRoles,
 } from '../db/schema.js';
@@ -203,6 +204,25 @@ describe('FeedRepository, filters on the model reading (database)', () => {
       model: 'test',
       promptVersion: 'extract_job/v1',
       data: { role_family: 'frontend', level: ['senior'] },
+    });
+    // Matched through the dictionary: Postgres finds my PostgreSQL
+    await db.insert(profileSkills).values([
+      { name: 'PostgreSQL', level: 'strong' },
+      { name: 'TypeScript', level: 'learning' },
+    ]);
+    await db
+      .update(jobExtractions)
+      .set({
+        data: {
+          ...(example.data as JobExtraction),
+          must_have: [['Postgres'], ['TS'], ['Elixir']],
+          nice_to_have: [],
+        },
+      })
+      .where(sql`${jobExtractions.jobId} = ${first.id}`);
+    expect((await repo.findById(first.id))?.reading?.myLevels).toEqual({
+      Postgres: 'strong',
+      TS: 'learning',
     });
     const [unread] = await repo.feed(
       { ...all, workMode: 'office' },
