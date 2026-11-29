@@ -86,18 +86,19 @@ const CREDIT: Record<SkillLevel, number> = {
 const UNKNOWN = 0.5;
 
 // The countries the model's reading allows, in the names the profile uses:
-// a country it wrote another way ("Polska", "USA") is looked up, one we
-// don't know stays as written (it can't be mine, but it still restricts
-// the job); a region is expanded, and one we don't know is left out
+// a country written another way ("Polska", "USA") or a region is looked up
+// and expanded. A name we don't know is left out: it may be a stray word
+// ("Remote", "EMEA time zones") as much as a country, and hiding a job on
+// a guess is worse than showing it. Nothing known left: the location line
+// decides.
 function countriesOf(facts: JobFacts): string[] {
-  const countries = facts.allowedCountries.flatMap((c) => {
-    const found = placesIn(c).flatMap((p) => p.countries);
-    return found.length ? found : [c];
-  });
-  const regions = facts.allowedRegions.flatMap((r) =>
-    placesIn(r).flatMap((p) => p.countries),
-  );
-  return [...new Set([...countries, ...regions])];
+  return [
+    ...new Set(
+      [...facts.allowedCountries, ...facts.allowedRegions].flatMap((name) =>
+        placesIn(name).flatMap((p) => p.countries),
+      ),
+    ),
+  ];
 }
 
 // Builds the scorer once for a profile; it then scores any number of jobs

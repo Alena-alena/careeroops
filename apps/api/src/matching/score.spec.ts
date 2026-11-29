@@ -122,14 +122,30 @@ describe('matcher with the model reading', () => {
     ).toBe('fits');
   });
 
-  it('reads a country written another way and keeps an unknown one as a limit', () => {
+  it('reads a country written another way, and a region put among countries', () => {
     expect(
       score({ ...job(), facts: facts({ allowedCountries: ['Polska'] }) })
         .location,
     ).toBe('fits');
     expect(
-      score({ ...job(), facts: facts({ allowedCountries: ['Atlantis'] }) })
-        .location,
+      score({
+        ...job({ locationRaw: 'Remote' }),
+        facts: facts({ allowedCountries: ['Europe'] }),
+      }).location,
+    ).toBe('fits');
+  });
+
+  it('never hides a job on a name it does not know', () => {
+    // A stray word: the location line decides
+    expect(
+      score({ ...job(), facts: facts({ allowedCountries: ['Remote'] }) }),
+    ).toMatchObject({ location: 'fits', filteredBy: null });
+    // Known names decide, unknown ones are left out
+    expect(
+      score({
+        ...job(),
+        facts: facts({ allowedCountries: ['Atlantis', 'Germany'] }),
+      }).location,
     ).toBe('no');
   });
 
