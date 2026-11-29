@@ -1,7 +1,6 @@
 """The extract-job task: one posting in, a checked JobExtraction out."""
 
 import json
-import re
 from functools import cache
 from importlib.resources import files
 
@@ -41,15 +40,15 @@ class ExtractJobResponse(BaseModel):
     attempts: int
 
 
-# Our delimiter, taken out of the posting so its text can't close the data
-# block early and pass what follows as instructions
-_TAG = re.compile(r"</?\s*posting\s*>", re.IGNORECASE)
+def clean(text: str) -> str:
+    """Angle brackets escaped, so the posting can't form our <posting>
+    delimiter in any spelling, close the data block early and pass what
+    follows as instructions. Stripping tags would miss nested or odd forms
+    (`</pos</posting>ting>`, `< /posting>`); with no `<` there is no tag."""
+    return text.replace("<", "&lt;").replace(">", "&gt;")
 
 
 def user_message(posting: Posting) -> str:
-    def clean(text: str) -> str:
-        return _TAG.sub("", text)
-
     return (
         "<posting>\n"
         f"Title: {clean(posting.title)}\n"

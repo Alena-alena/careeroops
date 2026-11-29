@@ -118,6 +118,8 @@ def test_an_unexpected_adapter_error_still_gets_the_typed_shape() -> None:
     with pytest.raises(LLMProviderError) as caught:
         complete(FakeAdapter(broken))
     assert "RuntimeError" in caught.value.message
+    # The exception's own text stays in the service's log, out of the body
+    assert "bug in the adapter" not in caught.value.message
     assert caught.value.usage is not None
 
 

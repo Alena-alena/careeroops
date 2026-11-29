@@ -6,11 +6,14 @@ match. Each provider is an adapter that only turns messages into raw text and
 token counts (decision 009): the fake one now, OpenAI at the end of M6.
 """
 
+import logging
 import time
 from dataclasses import dataclass
 from typing import Any, Literal, Protocol, TypedDict
 
 from pydantic import BaseModel, ValidationError
+
+log = logging.getLogger(__name__)
 
 
 class Message(TypedDict):
@@ -146,9 +149,12 @@ class LLMClient:
                 raise
             except Exception as err:
                 # An adapter should raise LLMProviderError; anything it let
-                # through (an SDK error, a bug) still gets the typed shape
+                # through (an SDK error, a bug) still gets the typed shape.
+                # Its text stays in this log: SDK messages can carry request
+                # details or part of a key, and the body goes to NestJS
+                log.exception("Adapter %s failed", self.adapter.model)
                 raise LLMProviderError(
-                    f"{type(err).__name__}: {err}", usage(attempt)
+                    f"The provider failed ({type(err).__name__})", usage(attempt)
                 ) from err
             input_tokens += answer.input_tokens
             output_tokens += answer.output_tokens
