@@ -65,6 +65,27 @@ describe('RatesService (database)', () => {
     expect((await stored()).USD).toEqual([1.1, '2026-11-28']);
   });
 
+  it('fetches at startup only when the stored rates are a day old', async () => {
+    fetch.mockResolvedValue(new Response(xml('2026-11-27', '1.09')));
+    await service().refreshIfOld();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    await service().refreshIfOld();
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('never rejects at startup, even when the database fails', async () => {
+    const broken = new RatesService(
+      {
+        select: () => {
+          throw new Error('relation "exchange_rates" does not exist');
+        },
+      } as unknown as Db,
+      { get: () => 'off' } as unknown as ConfigService<Env, true>,
+      {} as SchedulerRegistry,
+    );
+    await expect(broken.refreshIfOld()).resolves.toBeUndefined();
+  });
+
   it('keeps the last good rates when the ECB fails', async () => {
     fetch.mockResolvedValue(new Response(xml('2026-11-27', '1.09')));
     await service().refresh();

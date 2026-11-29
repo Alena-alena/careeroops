@@ -79,12 +79,18 @@ export class RatesService implements OnApplicationBootstrap {
       });
   }
 
-  private async refreshIfOld(): Promise<void> {
-    const [row] = await this.db
-      .select({
-        fresh: sql<boolean>`max(${exchangeRates.fetchedAt}) > now() - interval '1 day'`,
-      })
-      .from(exchangeRates);
-    if (!row?.fresh) await this.refresh();
+  // Never rejects: it runs in the background at startup, where a rejection
+  // nobody awaits would end the process (a database not migrated yet)
+  async refreshIfOld(): Promise<void> {
+    try {
+      const [row] = await this.db
+        .select({
+          fresh: sql<boolean>`max(${exchangeRates.fetchedAt}) > now() - interval '1 day'`,
+        })
+        .from(exchangeRates);
+      if (!row?.fresh) await this.refresh();
+    } catch (err) {
+      this.logger.warn(`Exchange rates not checked: ${String(err)}`);
+    }
   }
 }
