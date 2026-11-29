@@ -1,0 +1,3256 @@
+{
+  "at": "2026-11-29T15:24:27.559Z",
+  "reader": "model",
+  "matcherVersion": 2,
+  "commit": "d6151a3",
+  "postings": 20,
+  "model": "gpt-6-luna",
+  "promptVersion": "extract_job/v2",
+  "costUsd": 0.007397909999999999,
+  "inputTokens": 50481,
+  "outputTokens": 10134,
+  "medianLatencyMs": 3657,
+  "failures": [],
+  "baseline": {
+    "role": 0.9,
+    "level": 0.55,
+    "workMode": 1,
+    "whereExact": 0.8,
+    "whereOverlap": 0.931888146610093,
+    "skills": {
+      "precision": 0.5827814569536424,
+      "recall": 0.7184466019417476,
+      "f1": 0.6435418519616563
+    }
+  },
+  "fields": {
+    "role": 0.95,
+    "level": 1,
+    "workMode": 0.95,
+    "whereExact": 0.85,
+    "whereOverlap": 0.957915447482595,
+    "skills": {
+      "precision": 0.5043478260869565,
+      "recall": 0.912621359223301,
+      "f1": 0.6496663489037178
+    }
+  },
+  "jobs": [
+    {
+      "id": 3985,
+      "title": "Senior .Net Developer",
+      "role": [
+        "backend",
+        "backend"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Poland"
+        ],
+        "got": [
+          "Poland"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": [
+          "Object-oriented programming",
+          "Distributed architecture",
+          "Event buses",
+          "Message queues",
+          "Client-server architecture",
+          "Asynchronous programming",
+          "SQL",
+          "NoSQL",
+          "React",
+          "HTML",
+          "CSS",
+          "JavaScript",
+          "jQuery",
+          "CI/CD",
+          "Jenkins",
+          "Application performance monitoring"
+        ]
+      },
+      "answer": {
+        "role_family": "backend",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "Poland"
+        ],
+        "allowed_regions": [],
+        "salary": null,
+        "must_have": [
+          [
+            ".NET"
+          ],
+          [
+            "Object-oriented programming"
+          ],
+          [
+            "TDD"
+          ],
+          [
+            "Testing"
+          ],
+          [
+            "Microservices"
+          ],
+          [
+            "Distributed architecture"
+          ],
+          [
+            "GraphQL"
+          ],
+          [
+            "REST"
+          ],
+          [
+            "Event buses"
+          ],
+          [
+            "Message queues"
+          ],
+          [
+            "DDD"
+          ],
+          [
+            "Client-server architecture"
+          ],
+          [
+            "Asynchronous programming"
+          ],
+          [
+            "SQL"
+          ],
+          [
+            "NoSQL"
+          ],
+          [
+            "MS SQL Server"
+          ],
+          [
+            "MongoDB"
+          ],
+          [
+            "Docker"
+          ],
+          [
+            "AWS",
+            "Azure"
+          ],
+          [
+            "React"
+          ],
+          [
+            "HTML"
+          ],
+          [
+            "CSS"
+          ],
+          [
+            "JavaScript"
+          ],
+          [
+            "jQuery"
+          ],
+          [
+            "CI/CD"
+          ],
+          [
+            "Jenkins"
+          ],
+          [
+            "Application performance monitoring"
+          ]
+        ],
+        "nice_to_have": [],
+        "summary": "OneOcean builds digital products for maritime operations, compliance, learning, and other areas. The Senior .Net Developer will develop, maintain, test, and improve software applications for digital education."
+      }
+    },
+    {
+      "id": 3822,
+      "title": "Full Stack Engineer",
+      "role": [
+        "fullstack",
+        "fullstack"
+      ],
+      "level": [
+        "mid",
+        "mid"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Poland"
+        ],
+        "got": [
+          "Poland"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": [
+          "Data modeling",
+          "AWS CodePipeline",
+          "Jenkins"
+        ]
+      },
+      "answer": {
+        "role_family": "fullstack",
+        "level": [
+          "mid"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "Poland"
+        ],
+        "allowed_regions": [],
+        "salary": {
+          "min": 22000,
+          "max": 33000,
+          "currency": "PLN",
+          "period": "month"
+        },
+        "must_have": [
+          [
+            "Data modeling"
+          ],
+          [
+            "CI/CD"
+          ],
+          [
+            "GitHub Actions",
+            "AWS CodePipeline",
+            "Jenkins"
+          ]
+        ],
+        "nice_to_have": [
+          [
+            "Insurance"
+          ],
+          [
+            "JavaScript",
+            "TypeScript"
+          ],
+          [
+            "HTML"
+          ],
+          [
+            "CSS",
+            "SCSS"
+          ],
+          [
+            "Angular"
+          ],
+          [
+            "React"
+          ],
+          [
+            "Bootstrap"
+          ],
+          [
+            "Node.js"
+          ],
+          [
+            "Docker",
+            "Kubernetes"
+          ]
+        ],
+        "summary": "Ledgebrook builds technology for specialty insurance. The engineer will develop frontend and backend features, APIs, and tests, and explore LLMs to improve underwriter productivity."
+      }
+    },
+    {
+      "id": 3666,
+      "title": "Senior Software Engineer, Fullstack (International)",
+      "role": [
+        "fullstack",
+        "fullstack"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Poland"
+        ],
+        "got": [
+          "Poland"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": []
+      },
+      "answer": {
+        "role_family": "fullstack",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "Poland"
+        ],
+        "allowed_regions": [],
+        "salary": {
+          "min": 308000,
+          "max": 428000,
+          "currency": "PLN",
+          "period": "year"
+        },
+        "must_have": [
+          [
+            "Python"
+          ],
+          [
+            "Kotlin"
+          ],
+          [
+            "AWS"
+          ],
+          [
+            "MySQL"
+          ],
+          [
+            "Kubernetes"
+          ],
+          [
+            "React",
+            "Vue"
+          ]
+        ],
+        "nice_to_have": [],
+        "summary": "The International Accelerator Engineering team builds and operates consumer-facing financial products, including the Affirm App, for international markets. The Senior Software Engineer will lead delivery of team goals and full-stack systems, support operations, and guide engineering quality and talent."
+      }
+    },
+    {
+      "id": 3760,
+      "title": "Senior Backend Product Engineer (Elixir)",
+      "role": [
+        "backend",
+        "backend"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "hybrid"
+      ],
+      "where": {
+        "expected": [
+          "Germany",
+          "Netherlands",
+          "Poland"
+        ],
+        "got": [
+          "Germany",
+          "Netherlands",
+          "Poland"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": [
+          "TypeScript",
+          "Mastra"
+        ]
+      },
+      "answer": {
+        "role_family": "backend",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "hybrid",
+        "allowed_countries": [
+          "Germany",
+          "Netherlands",
+          "Poland"
+        ],
+        "allowed_regions": [],
+        "salary": null,
+        "must_have": [
+          [
+            "Elixir",
+            "Ruby on Rails",
+            "Python",
+            "Java",
+            "PHP"
+          ],
+          [
+            "TypeScript"
+          ],
+          [
+            "Mastra"
+          ]
+        ],
+        "nice_to_have": [
+          [
+            "LLM"
+          ]
+        ],
+        "summary": "The Intelligence team builds AI capabilities across Tellent’s talent management suite. This backend-heavy product engineer will build and own AI-powered features, working across the stack when needed."
+      }
+    },
+    {
+      "id": 3911,
+      "title": "Golang Engineer – Senior",
+      "role": [
+        "backend",
+        "backend"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Poland",
+          "Serbia"
+        ],
+        "got": [
+          "Poland",
+          "Serbia"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": []
+      },
+      "answer": {
+        "role_family": "backend",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "Georgia",
+          "Poland",
+          "Serbia"
+        ],
+        "allowed_regions": [],
+        "salary": null,
+        "must_have": [
+          [
+            "Go"
+          ],
+          [
+            "SQL"
+          ],
+          [
+            "Linux"
+          ],
+          [
+            "Docker"
+          ],
+          [
+            "Unit testing"
+          ],
+          [
+            "Kafka"
+          ],
+          [
+            "Kubernetes"
+          ]
+        ],
+        "nice_to_have": [
+          [
+            "Finance"
+          ],
+          [
+            "Distributed systems"
+          ],
+          [
+            "Microservices"
+          ],
+          [
+            "DDD",
+            "Clean Architecture",
+            "Hexagonal Architecture"
+          ],
+          [
+            "PostgreSQL"
+          ],
+          [
+            "ClickHouse"
+          ]
+        ],
+        "summary": "The Sportsbook team builds software for launching and managing online sports betting businesses. The Senior Go Engineer will design and build backend solutions, contribute to architecture and strategic decisions, and support code quality through reviews and testing."
+      }
+    },
+    {
+      "id": 3925,
+      "title": "Solutions Architect (Java/Node/.NET)",
+      "role": [
+        "architect",
+        "architect"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Poland"
+        ],
+        "got": [
+          "Poland"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": [
+          "Software architecture"
+        ]
+      },
+      "answer": {
+        "role_family": "architect",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "Poland"
+        ],
+        "allowed_regions": [],
+        "salary": {
+          "min": 150,
+          "max": 220,
+          "currency": "PLN",
+          "period": "hour"
+        },
+        "must_have": [
+          [
+            "Java",
+            "Node.js",
+            ".NET"
+          ],
+          [
+            "Software architecture"
+          ],
+          [
+            "AWS",
+            "Azure",
+            "GCP"
+          ],
+          [
+            "GitHub Copilot",
+            "Cursor",
+            "Claude Code"
+          ]
+        ],
+        "nice_to_have": [
+          [
+            "React",
+            "TypeScript",
+            "Angular"
+          ],
+          [
+            "Prompt engineering"
+          ],
+          [
+            "LLM"
+          ],
+          [
+            "OpenAI API",
+            "Azure OpenAI",
+            "Anthropic"
+          ],
+          [
+            "AI-assisted development tools"
+          ]
+        ],
+        "summary": "The architect represents Future Processing as a technical expert and consultant, designing systems and advising clients and development teams. They also build software with Generative AI tools and support AI adoption in teams and processes."
+      }
+    },
+    {
+      "id": 3739,
+      "title": "Senior Frontend Engineer",
+      "role": [
+        "frontend",
+        "frontend"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "Ireland",
+          "Italy",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Netherlands",
+          "Norway",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Ukraine",
+          "United Kingdom"
+        ],
+        "got": [
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "Ireland",
+          "Italy",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Netherlands",
+          "Norway",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Ukraine",
+          "United Kingdom"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [
+          "SEO"
+        ],
+        "extra": [
+          "similar web technologies",
+          "SEO/SEM"
+        ]
+      },
+      "answer": {
+        "role_family": "frontend",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "Albania",
+          "Andorra",
+          "Austria",
+          "Belarus",
+          "Belgium",
+          "Bosnia and Herzegovina",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Estonia",
+          "Faroe Islands",
+          "Finland",
+          "France",
+          "Germany",
+          "Gibraltar",
+          "Greece",
+          "Guernsey",
+          "Holy See (Vatican City State)",
+          "Hungary",
+          "Iceland",
+          "Ireland",
+          "Isle of Man",
+          "Italy",
+          "Jersey",
+          "Kosovo",
+          "Latvia",
+          "Liechtenstein",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Moldova",
+          "Monaco",
+          "Montenegro",
+          "Netherlands",
+          "North Macedonia",
+          "Norway",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "San Marino",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "Spain",
+          "Svalbard and Jan Mayen",
+          "Sweden",
+          "Switzerland",
+          "Ukraine",
+          "United Kingdom",
+          "Åland Islands"
+        ],
+        "allowed_regions": [],
+        "salary": null,
+        "must_have": [
+          [
+            "React",
+            "similar web technologies"
+          ],
+          [
+            "JavaScript",
+            "TypeScript"
+          ],
+          [
+            "SEO/SEM"
+          ],
+          [
+            "Web performance"
+          ]
+        ],
+        "nice_to_have": [],
+        "summary": "The company is building a journalism platform with a mobile app and a React-based web app. The Senior Frontend Engineer will help build a fast, high-performing web experience and work with designers on UX."
+      }
+    },
+    {
+      "id": 3676,
+      "title": "Senior Angular Developer",
+      "role": [
+        "frontend",
+        "frontend"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "Ireland",
+          "Italy",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Netherlands",
+          "Norway",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Ukraine",
+          "United Kingdom"
+        ],
+        "got": [
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "Ireland",
+          "Italy",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Netherlands",
+          "Norway",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Ukraine",
+          "United Kingdom"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": [
+          "Integration testing"
+        ]
+      },
+      "answer": {
+        "role_family": "frontend",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "Albania",
+          "Andorra",
+          "Austria",
+          "Belarus",
+          "Belgium",
+          "Bosnia and Herzegovina",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Estonia",
+          "Faroe Islands",
+          "Finland",
+          "France",
+          "Germany",
+          "Gibraltar",
+          "Greece",
+          "Guernsey",
+          "Holy See (Vatican City State)",
+          "Hungary",
+          "Iceland",
+          "Ireland",
+          "Isle of Man",
+          "Italy",
+          "Jersey",
+          "Kosovo",
+          "Latvia",
+          "Liechtenstein",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Moldova",
+          "Monaco",
+          "Montenegro",
+          "Netherlands",
+          "North Macedonia",
+          "Norway",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "San Marino",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "Spain",
+          "Svalbard and Jan Mayen",
+          "Sweden",
+          "Switzerland",
+          "Ukraine",
+          "United Kingdom",
+          "Åland Islands"
+        ],
+        "allowed_regions": [
+          "Europe"
+        ],
+        "salary": null,
+        "must_have": [
+          [
+            "Angular"
+          ],
+          [
+            "AngularJS"
+          ],
+          [
+            "Unit testing",
+            "Integration testing"
+          ],
+          [
+            "Git"
+          ]
+        ],
+        "nice_to_have": [
+          [
+            "Node.js"
+          ],
+          [
+            "React"
+          ],
+          [
+            "Vue.js"
+          ]
+        ],
+        "summary": "The team builds a financial solution that automates monthly and quarterly reporting for SMBs. The Senior Angular Developer will design and implement the web application's architecture, develop features and APIs, and maintain and optimize the application."
+      }
+    },
+    {
+      "id": 3743,
+      "title": "Senior React Developer",
+      "role": [
+        "frontend",
+        "frontend"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Estonia",
+          "Latvia",
+          "Lithuania",
+          "Poland"
+        ],
+        "got": [
+          "Estonia",
+          "Latvia",
+          "Lithuania",
+          "Poland"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [
+          "Micro frontends",
+          "Web performance"
+        ],
+        "extra": [
+          "Micro Frontend architecture",
+          "Component-based architecture",
+          "State management",
+          "Frontend performance optimization"
+        ]
+      },
+      "answer": {
+        "role_family": "frontend",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "Poland"
+        ],
+        "allowed_regions": [
+          "Baltic States"
+        ],
+        "salary": {
+          "min": 35,
+          "max": 45,
+          "currency": "EUR",
+          "period": "hour"
+        },
+        "must_have": [
+          [
+            "React"
+          ],
+          [
+            "TypeScript"
+          ],
+          [
+            "JavaScript"
+          ],
+          [
+            "Micro Frontend architecture"
+          ],
+          [
+            "Component-based architecture"
+          ],
+          [
+            "HTML"
+          ],
+          [
+            "CSS"
+          ],
+          [
+            "REST"
+          ],
+          [
+            "State management"
+          ],
+          [
+            "Automated testing"
+          ],
+          [
+            "Frontend performance optimization"
+          ],
+          [
+            "Git"
+          ],
+          [
+            "CI/CD"
+          ]
+        ],
+        "nice_to_have": [
+          [
+            "Micro Frontends across multiple independently developed applications or teams"
+          ],
+          [
+            "Design systems"
+          ],
+          [
+            "Shared component libraries"
+          ],
+          [
+            "Accessibility"
+          ],
+          [
+            "Cross-browser compatibility"
+          ],
+          [
+            "Frontend build tooling"
+          ],
+          [
+            "Frontend application security"
+          ],
+          [
+            "Containerized development environments"
+          ],
+          [
+            "Cloud-based development environments"
+          ]
+        ],
+        "summary": "The role supports a banking client developing frontend applications with React and Micro Frontend architecture. The developer will contribute to frontend design and implementation, integrations, testing, and delivery."
+      }
+    },
+    {
+      "id": 3659,
+      "title": "React Native Developer (Middle/Senior)",
+      "role": [
+        "mobile",
+        "mobile"
+      ],
+      "level": [
+        "mid|senior",
+        "mid|senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "Ireland",
+          "Italy",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Netherlands",
+          "Norway",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Ukraine",
+          "United Kingdom"
+        ],
+        "got": [
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "Ireland",
+          "Italy",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Netherlands",
+          "Norway",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Ukraine",
+          "United Kingdom"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": [
+          "Styled components",
+          "Svn"
+        ]
+      },
+      "answer": {
+        "role_family": "mobile",
+        "level": [
+          "mid",
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "Albania",
+          "Andorra",
+          "Austria",
+          "Belarus",
+          "Belgium",
+          "Bosnia and Herzegovina",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Estonia",
+          "Faroe Islands",
+          "Finland",
+          "France",
+          "Germany",
+          "Gibraltar",
+          "Greece",
+          "Guernsey",
+          "Holy See (Vatican City State)",
+          "Hungary",
+          "Iceland",
+          "Ireland",
+          "Isle of Man",
+          "Italy",
+          "Jersey",
+          "Kosovo",
+          "Latvia",
+          "Liechtenstein",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Moldova",
+          "Monaco",
+          "Montenegro",
+          "Netherlands",
+          "North Macedonia",
+          "Norway",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "San Marino",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "Spain",
+          "Svalbard and Jan Mayen",
+          "Sweden",
+          "Switzerland",
+          "Ukraine",
+          "United Kingdom",
+          "Åland Islands"
+        ],
+        "allowed_regions": [
+          "Europe"
+        ],
+        "salary": null,
+        "must_have": [
+          [
+            "JavaScript"
+          ],
+          [
+            "TypeScript"
+          ],
+          [
+            "React Native"
+          ],
+          [
+            "HTML 5"
+          ],
+          [
+            "CSS 3"
+          ],
+          [
+            "Styled components"
+          ],
+          [
+            "Svn",
+            "Git"
+          ],
+          [
+            "Photoshop",
+            "Adobe XD"
+          ]
+        ],
+        "nice_to_have": [],
+        "summary": "OGD Solutions provides outsourcing, outstaffing, and custom product development services. The developer will work on React Native projects, with project assignments and working conditions that can be chosen."
+      }
+    },
+    {
+      "id": 3697,
+      "title": "Front-End Developer (Flex-Time) (Remote/Global)",
+      "role": [
+        "frontend",
+        "frontend"
+      ],
+      "level": [
+        "mid",
+        "mid"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Argentina",
+          "Australia",
+          "Austria",
+          "Belgium",
+          "Brazil",
+          "Bulgaria",
+          "Canada",
+          "Chile",
+          "Colombia",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "India",
+          "Indonesia",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Mexico",
+          "Netherlands",
+          "New Zealand",
+          "Nigeria",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Singapore",
+          "Slovakia",
+          "Slovenia",
+          "South Africa",
+          "South Korea",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Turkey",
+          "Ukraine",
+          "United Arab Emirates",
+          "United Kingdom",
+          "United States"
+        ],
+        "got": [
+          "Argentina",
+          "Australia",
+          "Austria",
+          "Belgium",
+          "Brazil",
+          "Bulgaria",
+          "Canada",
+          "Chile",
+          "Colombia",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "India",
+          "Indonesia",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Mexico",
+          "Netherlands",
+          "New Zealand",
+          "Nigeria",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Singapore",
+          "Slovakia",
+          "Slovenia",
+          "South Africa",
+          "South Korea",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Turkey",
+          "Ukraine",
+          "United Arab Emirates",
+          "United Kingdom",
+          "United States"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": [
+          "Object-oriented programming",
+          "Responsive design",
+          "Emotion",
+          "Axios",
+          "Containerized development",
+          "Symfony"
+        ]
+      },
+      "answer": {
+        "role_family": "frontend",
+        "level": [
+          "mid"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [],
+        "allowed_regions": [
+          "Worldwide"
+        ],
+        "salary": {
+          "min": 35,
+          "max": 50,
+          "currency": "USD",
+          "period": "hour"
+        },
+        "must_have": [
+          [
+            "PHP"
+          ],
+          [
+            "Object-oriented programming"
+          ],
+          [
+            "React"
+          ],
+          [
+            "TypeScript"
+          ],
+          [
+            "JavaScript"
+          ],
+          [
+            "Responsive design"
+          ],
+          [
+            "Emotion"
+          ],
+          [
+            "REST"
+          ],
+          [
+            "Axios"
+          ],
+          [
+            "Git"
+          ],
+          [
+            "Containerized development"
+          ],
+          [
+            "Vite"
+          ],
+          [
+            "Symfony"
+          ]
+        ],
+        "nice_to_have": [],
+        "summary": "The team builds custom applications with React and PHP/Symfony for a variety of clients. The developer will build and maintain React interfaces, collaborate on full-stack features, integrate APIs, and handle basic back-end tasks."
+      }
+    },
+    {
+      "id": 3810,
+      "title": "Software Engineer (Electron.js)",
+      "role": [
+        "other_tech",
+        "other_tech"
+      ],
+      "level": [
+        "mid",
+        "mid"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Argentina",
+          "Australia",
+          "Austria",
+          "Belgium",
+          "Brazil",
+          "Bulgaria",
+          "Canada",
+          "Chile",
+          "Colombia",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "India",
+          "Indonesia",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Mexico",
+          "Netherlands",
+          "New Zealand",
+          "Nigeria",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Singapore",
+          "Slovakia",
+          "Slovenia",
+          "South Africa",
+          "South Korea",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Turkey",
+          "Ukraine",
+          "United Arab Emirates",
+          "United Kingdom",
+          "United States"
+        ],
+        "got": [
+          "Argentina",
+          "Australia",
+          "Austria",
+          "Belgium",
+          "Brazil",
+          "Bulgaria",
+          "Canada",
+          "Chile",
+          "Colombia",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "India",
+          "Indonesia",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Mexico",
+          "Netherlands",
+          "New Zealand",
+          "Nigeria",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Singapore",
+          "Slovakia",
+          "Slovenia",
+          "South Africa",
+          "South Korea",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Turkey",
+          "Ukraine",
+          "United Arab Emirates",
+          "United Kingdom",
+          "United States"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": [
+          "MacOS",
+          "Windows",
+          "Real-time tracking",
+          "Event streams",
+          "Activity monitoring",
+          "OS-level APIs",
+          "Performance optimization"
+        ]
+      },
+      "answer": {
+        "role_family": "other_tech",
+        "level": [
+          "mid"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [],
+        "allowed_regions": [
+          "Worldwide"
+        ],
+        "salary": {
+          "min": 130000,
+          "max": 160000,
+          "currency": "USD",
+          "period": "year"
+        },
+        "must_have": [
+          [
+            "Electron"
+          ],
+          [
+            "JavaScript",
+            "TypeScript"
+          ],
+          [
+            "Node.js"
+          ],
+          [
+            "MacOS",
+            "Windows"
+          ],
+          [
+            "Real-time tracking",
+            "Event streams",
+            "Activity monitoring"
+          ],
+          [
+            "OS-level APIs"
+          ],
+          [
+            "Performance optimization"
+          ]
+        ],
+        "nice_to_have": [
+          [
+            "Productivity applications",
+            "Monitoring applications",
+            "Telemetry-driven applications"
+          ],
+          [
+            "Native OS integrations"
+          ],
+          [
+            "Security"
+          ],
+          [
+            "Privacy"
+          ],
+          [
+            "Electron auto-update systems"
+          ],
+          [
+            "Release management"
+          ]
+        ],
+        "summary": "The team builds a cross-platform time intelligence application for desktop. The engineer will develop its Electron agent, real-time tracking, OS-level signal collection, offline-first data pipelines, and integrations with backend services."
+      }
+    },
+    {
+      "id": 3956,
+      "title": "Senior Mobile Developer",
+      "role": [
+        "mobile",
+        "mobile"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Argentina",
+          "Australia",
+          "Austria",
+          "Belgium",
+          "Brazil",
+          "Bulgaria",
+          "Canada",
+          "Chile",
+          "Colombia",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "India",
+          "Indonesia",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Mexico",
+          "Netherlands",
+          "New Zealand",
+          "Nigeria",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Singapore",
+          "Slovakia",
+          "Slovenia",
+          "South Africa",
+          "South Korea",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Turkey",
+          "Ukraine",
+          "United Arab Emirates",
+          "United Kingdom",
+          "United States"
+        ],
+        "got": [
+          "Argentina",
+          "Australia",
+          "Austria",
+          "Belgium",
+          "Brazil",
+          "Bulgaria",
+          "Canada",
+          "Chile",
+          "Colombia",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "India",
+          "Indonesia",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Mexico",
+          "Netherlands",
+          "New Zealand",
+          "Nigeria",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Singapore",
+          "Slovakia",
+          "Slovenia",
+          "South Africa",
+          "South Korea",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Turkey",
+          "Ukraine",
+          "United Arab Emirates",
+          "United Kingdom",
+          "United States"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": [
+          "TypeScript",
+          "JavaScript",
+          "Dart",
+          "SwiftUI",
+          "UIKit",
+          "Jetpack Compose",
+          "Android View system",
+          "Mobile application architecture",
+          "State management",
+          "Asynchronous programming",
+          "Application lifecycle"
+        ]
+      },
+      "answer": {
+        "role_family": "mobile",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [],
+        "allowed_regions": [
+          "Worldwide"
+        ],
+        "salary": null,
+        "must_have": [
+          [
+            "TypeScript",
+            "JavaScript",
+            "Dart",
+            "Swift",
+            "Kotlin"
+          ],
+          [
+            "React Native",
+            "Flutter",
+            "SwiftUI",
+            "UIKit",
+            "Jetpack Compose",
+            "Android View system"
+          ],
+          [
+            "Mobile application architecture"
+          ],
+          [
+            "State management"
+          ],
+          [
+            "Asynchronous programming"
+          ],
+          [
+            "Application lifecycle"
+          ]
+        ],
+        "nice_to_have": [],
+        "summary": "The team creates reinforcement learning environments to evaluate AI models on mobile software engineering problems. The contractor will design challenging tasks, build reproducible environments and deterministic verifiers, and provide reference solutions."
+      }
+    },
+    {
+      "id": 3992,
+      "title": "Senior Full-Stack AI Engineer – DeepLaw",
+      "role": [
+        "ai",
+        "ai"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Australia",
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "India",
+          "Indonesia",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Netherlands",
+          "New Zealand",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Singapore",
+          "Slovakia",
+          "Slovenia",
+          "South Korea",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Turkey",
+          "Ukraine",
+          "United Arab Emirates",
+          "United Kingdom"
+        ],
+        "got": [
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "India",
+          "Indonesia",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Netherlands",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Singapore",
+          "Slovakia",
+          "Slovenia",
+          "South Korea",
+          "Spain",
+          "Sweden",
+          "Switzerland"
+        ],
+        "overlap": 0.8636363636363636
+      },
+      "skills": {
+        "missed": [
+          "AI agents",
+          "Vector databases"
+        ],
+        "extra": [
+          "similar agent framework",
+          "Agent-based architectures",
+          "Web apps",
+          "APIs",
+          "Vector stores",
+          "Fine-tuning"
+        ]
+      },
+      "answer": {
+        "role_family": "ai",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "Afghanistan",
+          "Albania",
+          "Andorra",
+          "Armenia",
+          "Austria",
+          "Azerbaijan",
+          "Bahrain",
+          "Bangladesh",
+          "Belarus",
+          "Belgium",
+          "Bhutan",
+          "Bosnia and Herzegovina",
+          "Brunei Darussalam",
+          "Bulgaria",
+          "Cambodia",
+          "China",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Faroe Islands",
+          "Finland",
+          "France",
+          "Georgia",
+          "Germany",
+          "Gibraltar",
+          "Greece",
+          "Guernsey",
+          "Holy See (Vatican City State)",
+          "Hong Kong",
+          "Hungary",
+          "Iceland",
+          "India",
+          "Indonesia",
+          "Iran",
+          "Iraq",
+          "Ireland",
+          "Isle of Man",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Jersey",
+          "Jordan",
+          "Kazakhstan",
+          "Kosovo",
+          "Kuwait",
+          "Kyrgyzstan",
+          "Lao People's Democratic Republic",
+          "Latvia",
+          "Lebanon",
+          "Liechtenstein",
+          "Lithuania",
+          "Luxembourg",
+          "Macao",
+          "Malaysia",
+          "Maldives",
+          "Malta",
+          "Moldova",
+          "Monaco",
+          "Mongolia",
+          "Montenegro",
+          "Myanmar",
+          "Nepal",
+          "Netherlands",
+          "North Macedonia",
+          "Norway",
+          "Oman",
+          "Pakistan",
+          "Palestine, State of",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Qatar",
+          "Romania",
+          "Russian Federation",
+          "San Marino",
+          "Saudi Arabia",
+          "Serbia",
+          "Singapore",
+          "Slovakia",
+          "Slovenia",
+          "South Korea",
+          "Spain",
+          "Sri Lanka",
+          "Svalbard and Jan Mayen",
+          "Sweden",
+          "Switzerland",
+          "Syrian Arab Republic",
+          "Taiwan"
+        ],
+        "allowed_regions": [],
+        "salary": null,
+        "must_have": [
+          [
+            "LLM"
+          ],
+          [
+            "Prompt engineering"
+          ],
+          [
+            "LangChain",
+            "AutoGen",
+            "similar agent framework"
+          ],
+          [
+            "Agent-based architectures"
+          ],
+          [
+            "RAG"
+          ],
+          [
+            "Web apps"
+          ],
+          [
+            "APIs"
+          ],
+          [
+            "Vector stores"
+          ],
+          [
+            "Fine-tuning"
+          ]
+        ],
+        "nice_to_have": [
+          [
+            "Legal tech"
+          ],
+          [
+            "Contract work"
+          ],
+          [
+            "Reasoning-focused AI"
+          ]
+        ],
+        "summary": "DeepLaw is building an AI agent that reviews contracts for legal risk, business implications, assumptions, trade-offs, and alignment with user goals. The engineer will lead development of the agent pipeline, UI, data and model infrastructure, MVP features, and prototype deployment."
+      }
+    },
+    {
+      "id": 3961,
+      "title": "AI Engineer",
+      "role": [
+        "ai",
+        "ai"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Argentina",
+          "Australia",
+          "Austria",
+          "Belgium",
+          "Brazil",
+          "Bulgaria",
+          "Canada",
+          "Chile",
+          "Colombia",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "India",
+          "Indonesia",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Mexico",
+          "Netherlands",
+          "New Zealand",
+          "Nigeria",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Singapore",
+          "Slovakia",
+          "Slovenia",
+          "South Africa",
+          "South Korea",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Turkey",
+          "Ukraine",
+          "United Arab Emirates",
+          "United Kingdom",
+          "United States"
+        ],
+        "got": [
+          "Argentina",
+          "Australia",
+          "Austria",
+          "Belgium",
+          "Brazil",
+          "Bulgaria",
+          "Canada",
+          "Chile",
+          "Colombia",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "India",
+          "Indonesia",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Mexico",
+          "Netherlands",
+          "New Zealand",
+          "Nigeria",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Singapore",
+          "Slovakia",
+          "Slovenia",
+          "South Africa",
+          "South Korea",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Turkey",
+          "Ukraine",
+          "United Arab Emirates",
+          "United Kingdom",
+          "United States"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": [
+          "R",
+          "Data integration",
+          "LLM",
+          "Generative AI"
+        ]
+      },
+      "answer": {
+        "role_family": "ai",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [],
+        "allowed_regions": [
+          "Worldwide"
+        ],
+        "salary": null,
+        "must_have": [
+          [
+            "TypeScript"
+          ],
+          [
+            "React"
+          ],
+          [
+            "Python"
+          ],
+          [
+            "R",
+            "SQL"
+          ],
+          [
+            "PostgreSQL",
+            "MySQL"
+          ],
+          [
+            "Data engineering"
+          ],
+          [
+            "Data integration"
+          ],
+          [
+            "AWS",
+            "GCP",
+            "Azure"
+          ],
+          [
+            "LLM"
+          ],
+          [
+            "Generative AI"
+          ]
+        ],
+        "nice_to_have": [],
+        "summary": "The Agency Fund builds technology and AI projects with partner NGOs to support social impact. The engineer will develop tools and reference codebases, advise NGOs on generative AI, integrate data, and support experiments and technical capacity-building."
+      }
+    },
+    {
+      "id": 3647,
+      "title": "Principal Engineer",
+      "role": [
+        "architect",
+        "other_tech"
+      ],
+      "level": [
+        "principal",
+        "principal"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "Ireland",
+          "Italy",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Netherlands",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Ukraine",
+          "United Kingdom",
+          "United States"
+        ],
+        "got": [
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "Ireland",
+          "Italy",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Netherlands",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Ukraine",
+          "United Kingdom",
+          "United States"
+        ],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [],
+        "extra": [
+          "Distributed systems",
+          "Data-intensive applications",
+          "Modern front-end patterns",
+          "Performance optimization",
+          "Data visualization",
+          "Data architecture",
+          "Transactional data modeling",
+          "Analytical data modeling",
+          "Caching",
+          "Micro-frontends",
+          "Modular architecture",
+          "Build tooling",
+          "Technical debt management",
+          "Decision engines",
+          "Model monitoring",
+          "Model evaluation",
+          "Feedback loops",
+          "Live data migration",
+          "Technical leadership"
+        ]
+      },
+      "answer": {
+        "role_family": "other_tech",
+        "level": [
+          "principal"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "United States",
+          "Philippines",
+          "Costa Rica"
+        ],
+        "allowed_regions": [
+          "Europe"
+        ],
+        "salary": null,
+        "must_have": [
+          [
+            "Distributed systems",
+            "Data-intensive applications",
+            "Modern front-end patterns",
+            "Performance optimization",
+            "Data visualization",
+            "Data architecture",
+            "Transactional data modeling",
+            "Analytical data modeling"
+          ],
+          [
+            "REST"
+          ],
+          [
+            "Caching"
+          ],
+          [
+            "Micro-frontends",
+            "Modular architecture"
+          ],
+          [
+            "Build tooling"
+          ],
+          [
+            "Technical debt management"
+          ],
+          [
+            "Machine learning"
+          ],
+          [
+            "Decision engines"
+          ],
+          [
+            "Model monitoring"
+          ],
+          [
+            "Model evaluation"
+          ],
+          [
+            "Feedback loops"
+          ],
+          [
+            "Live data migration"
+          ],
+          [
+            "AWS"
+          ],
+          [
+            "Kubernetes"
+          ],
+          [
+            "CI/CD"
+          ],
+          [
+            "Technical leadership"
+          ]
+        ],
+        "nice_to_have": [
+          [
+            "Legacy system re-architecture"
+          ],
+          [
+            "Design systems"
+          ],
+          [
+            "Platform engineering"
+          ],
+          [
+            "Developer enablement"
+          ],
+          [
+            "Performance budgets"
+          ],
+          [
+            "Observability"
+          ],
+          [
+            "Logistics"
+          ],
+          [
+            "Supply chain"
+          ],
+          [
+            "Fintech"
+          ],
+          [
+            "Event-driven architecture"
+          ]
+        ],
+        "summary": "Trax is rebuilding its freight audit and transportation spend management platform while keeping enterprise customers live. The Principal Engineer will guide technical direction across squads, modernize the platform and lead machine-learning initiatives."
+      }
+    },
+    {
+      "id": 3656,
+      "title": "Design Engineer",
+      "role": [
+        "design",
+        "design"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Argentina",
+          "Australia",
+          "Austria",
+          "Belgium",
+          "Brazil",
+          "Bulgaria",
+          "Canada",
+          "Chile",
+          "Colombia",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "India",
+          "Indonesia",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Japan",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Mexico",
+          "Netherlands",
+          "New Zealand",
+          "Nigeria",
+          "Norway",
+          "Philippines",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Singapore",
+          "Slovakia",
+          "Slovenia",
+          "South Africa",
+          "South Korea",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Turkey",
+          "Ukraine",
+          "United Arab Emirates",
+          "United Kingdom",
+          "United States"
+        ],
+        "got": [
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Netherlands",
+          "Nigeria",
+          "Norway",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "South Africa",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Turkey",
+          "Ukraine",
+          "United Arab Emirates",
+          "United Kingdom",
+          "United States"
+        ],
+        "overlap": 0.7358490566037735
+      },
+      "skills": {
+        "missed": [
+          "Canvas"
+        ],
+        "extra": [
+          "Canvas animations",
+          "Shaders",
+          "AI coding tools",
+          "Responsive layouts",
+          "Visual design",
+          "Interaction design"
+        ]
+      },
+      "answer": {
+        "role_family": "design",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "Afghanistan",
+          "Albania",
+          "Algeria",
+          "Andorra",
+          "Angola",
+          "Antarctica",
+          "Armenia",
+          "Austria",
+          "Azerbaijan",
+          "Bahrain",
+          "Belarus",
+          "Belgium",
+          "Benin",
+          "Bosnia and Herzegovina",
+          "Botswana",
+          "Bouvet Island",
+          "Bulgaria",
+          "Burkina Faso",
+          "Burundi",
+          "Cabo Verde",
+          "Cameroon",
+          "Central African Republic",
+          "Chad",
+          "Comoros",
+          "Congo",
+          "Congo, The Democratic Republic of the",
+          "Cook Islands",
+          "Croatia",
+          "Curaçao",
+          "Cyprus",
+          "Czechia",
+          "Côte d'Ivoire",
+          "Denmark",
+          "Djibouti",
+          "Egypt",
+          "Equatorial Guinea",
+          "Eritrea",
+          "Estonia",
+          "Eswatini",
+          "Ethiopia",
+          "Faroe Islands",
+          "Finland",
+          "France",
+          "French Guiana",
+          "French Southern Territories",
+          "Gabon",
+          "Gambia",
+          "Georgia",
+          "Germany",
+          "Ghana",
+          "Gibraltar",
+          "Greece",
+          "Greenland",
+          "Guadeloupe",
+          "Guernsey",
+          "Guinea",
+          "Guinea-Bissau",
+          "Heard Island and McDonald Islands",
+          "Holy See (Vatican City State)",
+          "Hungary",
+          "Iceland",
+          "Iran",
+          "Iraq",
+          "Ireland",
+          "Isle of Man",
+          "Israel",
+          "Italy",
+          "Jersey",
+          "Jordan",
+          "Kazakhstan",
+          "Kenya",
+          "Kosovo",
+          "Kuwait",
+          "Kyrgyzstan",
+          "Latvia",
+          "Lebanon",
+          "Lesotho",
+          "Liberia",
+          "Libya",
+          "Liechtenstein",
+          "Lithuania",
+          "Luxembourg",
+          "Madagascar",
+          "Malawi",
+          "Mali",
+          "Malta",
+          "Martinique",
+          "Mauritania"
+        ],
+        "allowed_regions": [
+          "United States",
+          "EMEA"
+        ],
+        "salary": {
+          "min": 103000,
+          "max": 180000,
+          "currency": "USD",
+          "period": "year"
+        },
+        "must_have": [
+          [
+            "HTML"
+          ],
+          [
+            "CSS"
+          ],
+          [
+            "JavaScript"
+          ],
+          [
+            "TypeScript"
+          ],
+          [
+            "React"
+          ],
+          [
+            "Astro"
+          ],
+          [
+            "Canvas animations"
+          ],
+          [
+            "Shaders"
+          ],
+          [
+            "Figma"
+          ],
+          [
+            "AI coding tools"
+          ],
+          [
+            "Web performance"
+          ],
+          [
+            "Accessibility"
+          ],
+          [
+            "Responsive layouts"
+          ],
+          [
+            "Visual design"
+          ],
+          [
+            "Interaction design"
+          ]
+        ],
+        "nice_to_have": [
+          [
+            "WebGL"
+          ],
+          [
+            "motion.dev"
+          ],
+          [
+            "Blender"
+          ],
+          [
+            "3D animation"
+          ],
+          [
+            "Technical B2B product experience"
+          ],
+          [
+            "Interactive data visualization"
+          ]
+        ],
+        "summary": "The website engineering pod builds Fingerprint’s public website to explain its device intelligence platform to developers and prospective customers. The Design Engineer owns the site’s visual direction and designs, implements, and improves its experiences and reusable components."
+      }
+    },
+    {
+      "id": 2670,
+      "title": "Senior Staff Data Scientist",
+      "role": [
+        "data",
+        "data"
+      ],
+      "level": [
+        "staff",
+        "staff"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [],
+        "got": [],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [
+          "Statistics"
+        ],
+        "extra": [
+          "Growth analytics",
+          "Data science",
+          "Product-led growth",
+          "Study design",
+          "Statistical reasoning",
+          "Metrics layers",
+          "Monitoring frameworks",
+          "Semantic models",
+          "AI tools"
+        ]
+      },
+      "answer": {
+        "role_family": "data",
+        "level": [
+          "staff"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [],
+        "allowed_regions": [],
+        "salary": {
+          "min": 204000,
+          "max": 275000,
+          "currency": "USD",
+          "period": "year"
+        },
+        "must_have": [
+          [
+            "Product analytics"
+          ],
+          [
+            "Growth analytics"
+          ],
+          [
+            "Data science"
+          ],
+          [
+            "Product-led growth"
+          ],
+          [
+            "Experimentation"
+          ],
+          [
+            "Study design"
+          ],
+          [
+            "Statistical reasoning"
+          ],
+          [
+            "Causal inference"
+          ],
+          [
+            "Metrics layers"
+          ],
+          [
+            "Monitoring frameworks"
+          ],
+          [
+            "Semantic models"
+          ],
+          [
+            "AI tools"
+          ]
+        ],
+        "nice_to_have": [],
+        "summary": "Netlify’s Data team analyzes the product-led growth journey and partners with Product, Engineering, and Growth. The Senior Staff Data Scientist will identify opportunities, lead experiments, build analytical systems, and use evidence to influence product and investment decisions."
+      }
+    },
+    {
+      "id": 2669,
+      "title": "Senior Demand Generation Marketing Manager",
+      "role": [
+        "non_tech",
+        "non_tech"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [],
+        "got": [],
+        "overlap": 1
+      },
+      "skills": {
+        "missed": [
+          "Marketing attribution"
+        ],
+        "extra": [
+          "Demand generation",
+          "Performance marketing",
+          "B2B SaaS",
+          "Product-led growth",
+          "Agency management",
+          "Attribution",
+          "Marketing measurement"
+        ]
+      },
+      "answer": {
+        "role_family": "non_tech",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [],
+        "allowed_regions": [],
+        "salary": {
+          "min": 150000,
+          "max": 200000,
+          "currency": "USD",
+          "period": "year"
+        },
+        "must_have": [
+          [
+            "Demand generation"
+          ],
+          [
+            "Performance marketing"
+          ],
+          [
+            "Paid search"
+          ],
+          [
+            "Paid social"
+          ],
+          [
+            "Retargeting"
+          ],
+          [
+            "B2B SaaS"
+          ],
+          [
+            "Product-led growth"
+          ],
+          [
+            "Agency management"
+          ],
+          [
+            "Attribution"
+          ],
+          [
+            "Marketing measurement"
+          ]
+        ],
+        "nice_to_have": [],
+        "summary": "Netlify’s marketing team is building a paid acquisition program alongside its established organic funnel. This role will own paid strategy, channels, budget, measurement, agency partnerships, and coordination with teams responsible for tracking and user activation."
+      }
+    },
+    {
+      "id": 3813,
+      "title": "Senior Talent Acquisition Manager",
+      "role": [
+        "non_tech",
+        "non_tech"
+      ],
+      "level": [
+        "senior",
+        "senior"
+      ],
+      "workMode": [
+        "remote",
+        "remote"
+      ],
+      "where": {
+        "expected": [
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "Ireland",
+          "Italy",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta",
+          "Netherlands",
+          "Norway",
+          "Poland",
+          "Portugal",
+          "Romania",
+          "Serbia",
+          "Slovakia",
+          "Slovenia",
+          "Spain",
+          "Sweden",
+          "Switzerland",
+          "Ukraine",
+          "United Kingdom"
+        ],
+        "got": [
+          "Austria",
+          "Belgium",
+          "Bulgaria",
+          "Croatia",
+          "Cyprus",
+          "Czechia",
+          "Denmark",
+          "Egypt",
+          "Estonia",
+          "Finland",
+          "France",
+          "Germany",
+          "Greece",
+          "Hungary",
+          "Ireland",
+          "Israel",
+          "Italy",
+          "Latvia",
+          "Lithuania",
+          "Luxembourg",
+          "Malta"
+        ],
+        "overlap": 0.5588235294117647
+      },
+      "skills": {
+        "missed": [
+          "Recruiting"
+        ],
+        "extra": [
+          "Recruitment",
+          "Backend",
+          "Frontend",
+          "Cloud",
+          "Data",
+          "DevOps",
+          "Sourcing platforms",
+          "Analytics"
+        ]
+      },
+      "answer": {
+        "role_family": "non_tech",
+        "level": [
+          "senior"
+        ],
+        "work_mode": "remote",
+        "allowed_countries": [
+          "Afghanistan",
+          "Albania",
+          "Algeria",
+          "Andorra",
+          "Angola",
+          "Antarctica",
+          "Armenia",
+          "Austria",
+          "Azerbaijan",
+          "Bahrain",
+          "Belarus",
+          "Belgium",
+          "Benin",
+          "Bosnia and Herzegovina",
+          "Botswana",
+          "Bouvet Island",
+          "Bulgaria",
+          "Burkina Faso",
+          "Burundi",
+          "Cabo Verde",
+          "Cameroon",
+          "Central African Republic",
+          "Chad",
+          "Comoros",
+          "Congo",
+          "Congo, The Democratic Republic of the",
+          "Cook Islands",
+          "Croatia",
+          "Curaçao",
+          "Cyprus",
+          "Czechia",
+          "Côte d'Ivoire",
+          "Denmark",
+          "Djibouti",
+          "Egypt",
+          "Equatorial Guinea",
+          "Eritrea",
+          "Estonia",
+          "Eswatini",
+          "Ethiopia",
+          "Faroe Islands",
+          "Finland",
+          "France",
+          "French Guiana",
+          "French Southern Territories",
+          "Gabon",
+          "Gambia",
+          "Georgia",
+          "Germany",
+          "Ghana",
+          "Gibraltar",
+          "Greece",
+          "Greenland",
+          "Guadeloupe",
+          "Guernsey",
+          "Guinea",
+          "Guinea-Bissau",
+          "Heard Island and McDonald Islands",
+          "Holy See (Vatican City State)",
+          "Hungary",
+          "Iceland",
+          "Iran",
+          "Iraq",
+          "Ireland",
+          "Isle of Man",
+          "Israel",
+          "Italy",
+          "Jersey",
+          "Jordan",
+          "Kazakhstan",
+          "Kenya",
+          "Kosovo",
+          "Kuwait",
+          "Kyrgyzstan",
+          "Latvia",
+          "Lebanon",
+          "Lesotho",
+          "Liberia",
+          "Libya",
+          "Liechtenstein",
+          "Lithuania",
+          "Luxembourg",
+          "Madagascar",
+          "Malawi",
+          "Mali",
+          "Malta",
+          "Martinique",
+          "Mauritania"
+        ],
+        "allowed_regions": [],
+        "salary": null,
+        "must_have": [
+          [
+            "Recruitment"
+          ],
+          [
+            "Backend"
+          ],
+          [
+            "Frontend"
+          ],
+          [
+            "Cloud"
+          ],
+          [
+            "Data"
+          ],
+          [
+            "DevOps"
+          ],
+          [
+            "ATS"
+          ],
+          [
+            "Sourcing platforms"
+          ],
+          [
+            "Analytics"
+          ]
+        ],
+        "nice_to_have": [],
+        "summary": "Konkret recruits technical talent for internal projects in cloud computing, blockchain, and AI. The manager will lead technical recruitment, partner with hiring teams, source and assess candidates, improve recruiting processes and tools, and contribute to talent acquisition strategy."
+      }
+    }
+  ]
+}

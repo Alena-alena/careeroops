@@ -11,7 +11,7 @@ from careeroops_ai.schemas import JobExtraction
 
 # Bump with a new prompts/extract_job/vN.md: every result carries it, so a
 # stored extraction says which prompt made it and the eval can compare them
-PROMPT_VERSION = "extract_job/v1"
+PROMPT_VERSION = "extract_job/v2"
 
 
 @cache

@@ -224,7 +224,10 @@ const REGIONS: { names: string[]; countries: string[] }[] = [
     names: ['Nordics', 'Scandinavia'],
     countries: ['Sweden', 'Denmark', 'Norway', 'Finland'],
   },
-  { names: ['Baltics'], countries: ['Estonia', 'Latvia', 'Lithuania'] },
+  {
+    names: ['Baltics', 'Baltic States', 'Baltic countries', 'Baltic region'],
+    countries: ['Estonia', 'Latvia', 'Lithuania'],
+  },
   { names: ['Benelux'], countries: ['Belgium', 'Netherlands', 'Luxembourg'] },
   {
     names: ['North America'],

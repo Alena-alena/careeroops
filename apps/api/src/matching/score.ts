@@ -60,7 +60,8 @@ export type MatchJob = {
 // Raised whenever the counting changes (weights, places, the skill or role
 // rules): every row counted by an older version is counted again
 // 2: the model's reading refines the location, work format and pay (M6)
-export const MATCHER_VERSION = 2;
+// 3: "Baltic States" and "Baltic countries" read as the Baltics
+export const MATCHER_VERSION = 3;
 
 const WEIGHT = { skills: 70, location: 15, workMode: 15 };
 

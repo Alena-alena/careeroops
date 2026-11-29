@@ -43,4 +43,4 @@ Spending is capped twice: a separate OpenAI project with its own key and a month
 
 - Easier: no new billing, and the pipeline is built and tested for free on the fake adapter. Switching provider is one new adapter.
 - Harder: the strict-schema rules are OpenAI's (every field required, no extra keys), so `JobExtraction` is shaped to them. Another provider may need its own schema translation in its adapter.
-- Revisit if extraction accuracy on the eval set is below the baseline, or if the monthly cost goes over budget. The eval run with the model (next step) is the first check of the choice.
+- Revisit if extraction accuracy on the eval set is below the baseline, or if the monthly cost goes over budget. The first eval run (2026-11-29, prompt v2) kept the choice: gpt-6-luna beats the baseline on level (100% vs 55%), where from and must-have recall at $0.00035 a posting; a bigger model isn't needed yet.

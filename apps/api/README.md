@@ -119,7 +119,7 @@ My CVs are kept as files, unread until the analysis in M7 ([decision 007](../../
 
 `eval/jobs.jsonl` holds postings labelled by hand: one JSON object per line, the posting as it was (`id`, `company`, `title`, `location`, `text`) and `label` (`role`, `level`, `workMode`, `where`, `mustHave`, `niceToHave`, `note`, `labelledBy`). They are labelled before any model reads them, so the labels measure correctness, not agreement with a model.
 
-`pnpm --filter @careeroops/api eval` reads them with the baseline without AI (`src/eval/baseline.ts`: the role and level from title words, the work format and countries by the fit score's rules, must-haves by the skill dictionary), prints the accuracy per field (`src/eval/metrics.ts`: exact match for role, level and work format; exact and overlapping country sets; precision, recall and F1 for must-haves) and saves the run in `eval/runs/`. The AI reader will be measured the same way.
+`pnpm --filter @careeroops/api eval` reads them with the baseline without AI (`src/eval/baseline.ts`: the role and level from title words, the work format and countries by the fit score's rules, must-haves by the skill dictionary), prints the accuracy per field (`src/eval/metrics.ts`: exact match for role, level and work format; exact and overlapping country sets; precision, recall and F1 for must-haves) and saves the run in `eval/runs/`. `pnpm --filter @careeroops/api eval --model` reads them with the model too, through the AI service (start it with `pnpm dev:ai`; `AI_URL` and `AI_INTERNAL_TOKEN` come from the root `.env`), and prints the two side by side, with the cost, the tokens and the median time. The run file keeps every answer next to its scores, to see why a field missed. These calls don't go through `AiService`, so they aren't in `llm_calls`: the run file records their cost (about a cent for 20 postings).
 
 - **Who labelled them.** The first 20 were drafted by Claude from the posting text, then checked by Olena (`labelledBy: "olena"`), so the numbers measure correctness. `eval/jobs.jsonl` is the source of truth: the labelling page still holds the first draft (no `niceToHave`, no ranges or alternatives), so don't export from it over the file. Edit the file, then run the eval again. Each run records the matcher version and the commit it was run from.
 - **Labelling rules** (agreed 2026-11-28):
@@ -129,6 +129,19 @@ My CVs are kept as files, unread until the analysis in M7 ([decision 007](../../
   - **Where from:** the text wins over the location line when it is narrower ("Baltic and Polish citizens" over 150 countries). Only "Remote" with nothing else is `"Not stated"`.
 - **First run** (2026-11-28, `eval/runs/2026-11-28T10-00-baseline.json`): role 85%, level 50%, work format 100%, where from 75% exact / 88% overlap, must-haves precision 54%, recall 73%. The misses are the baseline's known blind spots: it can't tell must-haves from nice-to-haves (precision), it misses skills outside the dictionary (.NET, TDD, DDD, marketing and recruiting skills), it reads the level from the title only ("3+ years" is mid), and it trusts long location lists that the text narrows ("Baltic and Polish citizens").
 - **Checked labels** (2026-11-28, `eval/runs/2026-11-28T17-45-baseline.json`, after the rules above): role 90%, level 55%, work format 100%, where from 80% exact / 93% overlap, must-haves precision 58%, recall 72%, F1 64%. Must-haves without the duties and with alternatives raise precision; level is still the weakest field, since years and ranges are beyond title words. This is the number the model has to beat.
+- **The model** (2026-11-29, gpt-6-luna, effort low; about $0.007 for the 20, $0.00035 a posting, 4 s each):
+
+  | | Baseline | Prompt v1 | Prompt v2 |
+  |---|---|---|---|
+  | Role | 90% | 90% | 95% |
+  | Level | 55% | 90% | **100%** |
+  | Work format | 100% | 100% | 95% |
+  | Where from, exact / overlap | 80% / 93% | 80% / 92% | 85% / 96% |
+  | Must-haves precision / recall | 58% / 72% | 40% / 81% | 50% / **91%** |
+  | Must-haves F1 | 64% | 54% | 65% |
+
+  Runs: `eval/runs/2026-11-29T15-22-model.json` (v1), `…15-24-model.json` (v2). v1 lost on must-have precision through naming ("Test-Driven Development" for TDD, "REST APIs" for REST, each counted as both a miss and an extra), spoken languages and generic qualities ("maintainable code"), and on labelling rules the prompt didn't have (a "Senior … Manager" is senior, "Senior Staff" is staff, a "Full-Stack AI Engineer" is ai). v2 states them; it also showed the place list lacked "Baltic States", now added for the fit too.
+- **Limits of these numbers.** The prompt was tuned on the same 20 postings it is measured on, so v2's figures are optimistic: a new set of labelled postings should check it before the next prompt change. Most of v2's remaining must-have "extras" are synonyms the exact match can't see ("Recruitment" for Recruiting, "Vector stores" for Vector databases, "Statistical reasoning" for Statistics) or requirements the label put under nice to have; a synonym-aware match (or a model judging each pair) would measure them fairly.
 
 ## Model calls
 
