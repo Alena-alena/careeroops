@@ -135,12 +135,12 @@ My CVs are kept as files, unread until the analysis in M7 ([decision 007](../../
   |---|---|---|---|
   | Role | 90% | 90% | 95% |
   | Level | 55% | 90% | **100%** |
-  | Work format | 100% | 100% | 95% |
+  | Work format | 100% | 100% | 100% (95% in the other run) |
   | Where from, exact / overlap | 80% / 93% | 80% / 92% | 85% / 96% |
-  | Must-haves precision / recall | 58% / 72% | 40% / 81% | 50% / **91%** |
-  | Must-haves F1 | 64% | 54% | 65% |
+  | Must-haves precision / recall | 58% / 72% | 40% / 81% | 49% / **89%** (50% / 91%) |
+  | Must-haves F1 | 64% | 54% | 63% (65%) |
 
-  Runs: `eval/runs/2026-11-29T15-22-model.json` (v1), `…15-24-model.json` (v2). v1 lost on must-have precision through naming ("Test-Driven Development" for TDD, "REST APIs" for REST, each counted as both a miss and an extra), spoken languages and generic qualities ("maintainable code"), and on labelling rules the prompt didn't have (a "Senior … Manager" is senior, "Senior Staff" is staff, a "Full-Stack AI Engineer" is ai). v2 states them; it also showed the place list lacked "Baltic States", now added for the fit too.
+  Runs: `eval/runs/2026-11-29T15-27-model.json` is v2 run from this branch's commit (reproducible); `…15-22` (v1) and `…15-24` (v2) were run before the commit, so their `commit` field names main without the eval code. The two v2 runs differ by a posting here and there: the model isn't deterministic, and on 20 postings one posting is 5 points. So a gap under about 5 points between two prompts says nothing; level (+45) and must-have recall (+17) are real, must-have F1 is a tie with the baseline. v1 lost on must-have precision through naming ("Test-Driven Development" for TDD, "REST APIs" for REST, each counted as both a miss and an extra), spoken languages and generic qualities ("maintainable code"), and on labelling rules the prompt didn't have (a "Senior … Manager" is senior, "Senior Staff" is staff, a "Full-Stack AI Engineer" is ai). v2 states them; it also showed the place list lacked "Baltic States", now added for the fit too.
 - **Limits of these numbers.** The prompt was tuned on the same 20 postings it is measured on, so v2's figures are optimistic: a new set of labelled postings should check it before the next prompt change. Most of v2's remaining must-have "extras" are synonyms the exact match can't see ("Recruitment" for Recruiting, "Vector stores" for Vector databases, "Statistical reasoning" for Statistics) or requirements the label put under nice to have; a synonym-aware match (or a model judging each pair) would measure them fairly.
 
 ## Model calls
