@@ -1,3 +1,4 @@
+import { formatDate, formatRange } from '@/lib/format'
 import type { JobListItem, Match } from '@/lib/jobs'
 import { CHIP, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
@@ -115,5 +116,56 @@ function Funnel() {
     >
       <path d="M3 5h18l-7 8v6l-4 2v-8z" />
     </svg>
+  )
+}
+
+// The pay as the posting writes it, then per year in my currency at the
+// latest ECB rate, when that says something new (another currency or
+// period). The rate's day is in the tooltip: amounts move with it.
+export function PayLine({ match }: { match: Match }) {
+  const s = match.salary
+  if (!s) return null
+  const written = formatRange(s.min, s.max, s.currency, s.period)
+  const mine = s.inMyCurrency
+  const converted =
+    mine && (mine.currency !== s.currency || s.period !== 'year')
+      ? `≈ ${formatRange(mine.min, mine.max, mine.currency, 'year')}`
+      : null
+  return (
+    <span className="text-[13.5px] text-foreground">
+      <b className="font-semibold">{written}</b>
+      {converted && (
+        <span
+          className="text-muted-foreground"
+          title={
+            mine?.rateDate
+              ? `Per year, at the European Central Bank rate of ${formatDate(mine.rateDate)}`
+              : 'Per year: 220 working days of 8 hours'
+          }
+        >
+          {' · '}
+          {converted}
+        </span>
+      )}
+      {!mine && (
+        <span className="text-faint" title="The European Central Bank publishes no rate for this currency">
+          {' · '}no exchange rate
+        </span>
+      )}
+    </span>
+  )
+}
+
+// Exceptions only: a pill when even the top of the pay is below my minimum
+// for the role the title matched
+export function BelowMinPill({ match }: { match: Match }) {
+  if (!match.belowMin) return null
+  return (
+    <span
+      className={cn(PILL, 'bg-warn-bg text-warn')}
+      title="Even the top of the range, in your currency at today’s rate, is under the minimum of this target role in your profile"
+    >
+      Below your minimum
+    </span>
   )
 }

@@ -1,4 +1,4 @@
-import type { ApplicationStatus, LocationFit, Posted, Sort } from '@/lib/jobs'
+import type { ApplicationStatus, Level, LocationFit, PayFilter, Posted, RoleFamily, Sort, WorkMode } from '@/lib/jobs'
 
 // What the feed shows. Kept in the page URL (shareable, survives reload, the
 // Back button undoes a filter) and remembered in localStorage (opening the
@@ -16,6 +16,11 @@ export type FeedFilters = {
   hideSkipped: boolean
   // The location label against my countries
   location: LocationFit | null
+  // From the model's reading (M6)
+  role: RoleFamily[]
+  level: Level[]
+  workMode: WorkMode | null
+  pay: PayFilter | null
   // Not a filter: Reset all keeps it
   sort: Sort
 }
@@ -29,12 +34,34 @@ export const BLANK: FeedFilters = {
   closed: false,
   hideSkipped: true,
   location: null,
+  role: [],
+  level: [],
+  workMode: null,
+  pay: null,
   sort: 'new',
 }
 
 const STATUS_VALUES = ['interested', 'not_interested', 'applied', 'interview', 'none'] as const
 const POSTED_VALUES = ['1d', '7d', '30d'] as const
 const LOCATION_VALUES = ['fits', 'unclear', 'no'] as const
+const ROLE_VALUES = [
+  'frontend',
+  'backend',
+  'fullstack',
+  'mobile',
+  'ai',
+  'data',
+  'devops',
+  'architect',
+  'solutions',
+  'design',
+  'management',
+  'other_tech',
+  'non_tech',
+] as const
+const LEVEL_VALUES = ['junior', 'mid', 'senior', 'staff', 'principal', 'lead', 'unstated'] as const
+const MODE_VALUES = ['remote', 'hybrid', 'office'] as const
+const PAY_VALUES = ['stated', 'not_below'] as const
 
 // The page URL: short names, only what differs from BLANK
 export function toSearch(f: FeedFilters): URLSearchParams {
@@ -47,6 +74,10 @@ export function toSearch(f: FeedFilters): URLSearchParams {
   if (f.closed) p.set('closed', '1')
   if (!f.hideSkipped) p.set('skipped', 'show')
   if (f.location) p.set('location', f.location)
+  for (const r of f.role) p.append('role', r)
+  for (const l of f.level) p.append('level', l)
+  if (f.workMode) p.set('mode', f.workMode)
+  if (f.pay) p.set('pay', f.pay)
   if (f.sort === 'fit') p.set('sort', 'fit')
   return p
 }
@@ -66,6 +97,10 @@ export function fromSearch(p: URLSearchParams): FeedFilters {
     closed: p.get('closed') === '1',
     hideSkipped: p.get('skipped') !== 'show',
     location: pick(LOCATION_VALUES, p.get('location')),
+    role: [...new Set(p.getAll('role'))].filter((v): v is RoleFamily => ROLE_VALUES.includes(v as RoleFamily)),
+    level: [...new Set(p.getAll('level'))].filter((v): v is Level => LEVEL_VALUES.includes(v as Level)),
+    workMode: pick(MODE_VALUES, p.get('mode')),
+    pay: pick(PAY_VALUES, p.get('pay')),
     sort: p.get('sort') === 'fit' ? 'fit' : 'new',
   }
 }
@@ -81,6 +116,10 @@ export function toApiParams(f: FeedFilters): URLSearchParams {
   if (f.closed) p.set('closed', 'include')
   if (f.hideSkipped) p.set('notInterested', 'hide')
   if (f.location) p.set('location', f.location)
+  for (const r of f.role) p.append('role', r)
+  for (const l of f.level) p.append('level', l)
+  if (f.workMode) p.set('workMode', f.workMode)
+  if (f.pay) p.set('pay', f.pay)
   // The facets ignore it
   if (f.sort === 'fit') p.set('sort', 'fit')
   return p
@@ -96,7 +135,11 @@ export function activeCount(f: FeedFilters): number {
     (f.fresh ? 1 : 0) +
     (f.closed ? 1 : 0) +
     (f.hideSkipped ? 0 : 1) +
-    (f.location ? 1 : 0)
+    (f.location ? 1 : 0) +
+    f.role.length +
+    f.level.length +
+    (f.workMode ? 1 : 0) +
+    (f.pay ? 1 : 0)
   )
 }
 
