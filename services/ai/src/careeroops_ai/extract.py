@@ -1,0 +1,84 @@
+"""The extract-job task: one posting in, a checked JobExtraction out."""
+
+import json
+from functools import cache
+from importlib.resources import files
+
+from pydantic import BaseModel, Field
+
+from careeroops_ai.llm import Completion, LLMClient, Message
+from careeroops_ai.schemas import JobExtraction
+
+# Bump with a new prompts/extract_job/vN.md: every result carries it, so a
+# stored extraction says which prompt made it and the eval can compare them
+PROMPT_VERSION = "extract_job/v1"
+
+
+@cache
+def prompt(version: str = PROMPT_VERSION) -> str:
+    task, name = version.split("/")
+    return (files("careeroops_ai") / "prompts" / task / f"{name}.md").read_text()
+
+
+class Posting(BaseModel):
+    """What NestJS sends: the posting as stored, nothing about the user."""
+
+    title: str = Field(min_length=1, max_length=300)
+    location: str | None = Field(default=None, max_length=1000)
+    # A long posting is about 20 000 characters; the cap keeps one call cheap
+    text: str = Field(min_length=1, max_length=40_000)
+
+
+class ExtractJobResponse(BaseModel):
+    data: JobExtraction
+    model: str
+    prompt_version: str
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+    latency_ms: int
+    attempts: int
+
+
+def user_message(posting: Posting) -> str:
+    return (
+        "<posting>\n"
+        f"Title: {posting.title}\n"
+        f"Location: {posting.location or 'not given'}\n\n"
+        f"{posting.text}\n"
+        "</posting>"
+    )
+
+
+async def extract_job(client: LLMClient, posting: Posting) -> ExtractJobResponse:
+    result: Completion[JobExtraction] = await client.complete(
+        prompt(), user_message(posting), JobExtraction
+    )
+    return ExtractJobResponse(
+        data=result.data,
+        model=result.model,
+        prompt_version=PROMPT_VERSION,
+        input_tokens=result.usage.input_tokens,
+        output_tokens=result.usage.output_tokens,
+        cost_usd=result.usage.cost_usd,
+        latency_ms=result.usage.latency_ms,
+        attempts=result.usage.attempts,
+    )
+
+
+def placeholder_extraction(_: list[Message]) -> str:
+    """The fake provider's answer in development: valid, and plainly not a
+    reading of the posting, so nobody mistakes it for one."""
+    return json.dumps(
+        {
+            "role_family": "other_tech",
+            "level": ["unstated"],
+            "work_mode": "unstated",
+            "allowed_countries": [],
+            "allowed_regions": [],
+            "salary": None,
+            "must_have": [],
+            "nice_to_have": [],
+            "summary": "Placeholder from the fake provider: no model read it.",
+        }
+    )
