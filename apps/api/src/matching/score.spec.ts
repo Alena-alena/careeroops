@@ -1,4 +1,4 @@
-import { matcher, type MatchProfile } from './score.js';
+import { type JobFacts, matcher, type MatchProfile } from './score.js';
 
 const profile: MatchProfile = {
   skills: [
@@ -88,5 +88,93 @@ describe('matcher', () => {
       filteredBy: null,
       role: null,
     });
+  });
+});
+
+describe('matcher with the model reading', () => {
+  const facts = (over: Partial<JobFacts> = {}): JobFacts => ({
+    allowedCountries: [],
+    allowedRegions: [],
+    workMode: 'unstated',
+    salary: null,
+    ...over,
+  });
+  const score = matcher(profile);
+
+  it('takes the countries the text allows over a wider location line', () => {
+    // The line says Poland; the text says Baltic citizens only
+    expect(
+      score({
+        ...job(),
+        facts: facts({ allowedRegions: ['Baltics'] }),
+      }),
+    ).toMatchObject({ location: 'no', filteredBy: 'location' });
+    // The line names nothing; the text allows the EU
+    expect(
+      score({
+        ...job({ locationRaw: 'Remote' }),
+        facts: facts({ allowedRegions: ['EU'] }),
+      }).location,
+    ).toBe('fits');
+  });
+
+  it('reads a country written another way, and a region put among countries', () => {
+    expect(
+      score({ ...job(), facts: facts({ allowedCountries: ['Polska'] }) })
+        .location,
+    ).toBe('fits');
+    expect(
+      score({
+        ...job({ locationRaw: 'Remote' }),
+        facts: facts({ allowedCountries: ['Europe'] }),
+      }).location,
+    ).toBe('fits');
+  });
+
+  it('never hides a job on a name it does not know', () => {
+    // A stray word: the location line decides
+    expect(
+      score({ ...job(), facts: facts({ allowedCountries: ['Remote'] }) }),
+    ).toMatchObject({ location: 'fits', filteredBy: null });
+    // Known names decide, unknown ones are left out
+    expect(
+      score({
+        ...job(),
+        facts: facts({ allowedCountries: ['Atlantis', 'Germany'] }),
+      }).location,
+    ).toBe('no');
+  });
+
+  it('falls back to the location line when the reading names no place', () => {
+    expect(score({ ...job(), facts: facts() }).location).toBe('fits');
+  });
+
+  it('takes the work format it read, unless it says unstated', () => {
+    expect(
+      score({ ...job(), facts: facts({ workMode: 'hybrid' }) }).workMode,
+    ).toBe('hybrid');
+    expect(score({ ...job(), facts: facts() }).workMode).toBe('remote');
+  });
+
+  it('keeps the pay as written, per year in its own currency', () => {
+    const m = score({
+      ...job(),
+      facts: facts({
+        salary: { min: 2000, max: 3000, currency: 'PLN', period: 'month' },
+      }),
+    });
+    expect(m.salary).toEqual({
+      min: 2000,
+      max: 3000,
+      currency: 'PLN',
+      period: 'month',
+      yearlyMin: 24_000,
+      yearlyMax: 36_000,
+    });
+  });
+
+  it('is the old count without a reading', () => {
+    expect(score({ ...job(), facts: null })).toEqual(score(job()));
+    expect(score(job()).salary).toBeNull();
   });
 });

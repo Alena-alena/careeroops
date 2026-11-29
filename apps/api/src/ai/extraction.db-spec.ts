@@ -40,9 +40,8 @@ const config = (values: Partial<Env> = {}) =>
   }) as unknown as ConfigService<Env, true>;
 
 // The fit's startup refresh, which the startup run waits for
-const matching = {
-  refresh: vi.fn(async () => undefined),
-} as unknown as MatchingService;
+const fitRefresh = vi.fn(async () => undefined);
+const matching = { refresh: fitRefresh } as unknown as MatchingService;
 
 describe('ExtractionService (database)', () => {
   let db: Db;
@@ -384,7 +383,38 @@ describe('ExtractionService (database)', () => {
       config(),
     );
     s.onApplicationBootstrap();
-    await vi.waitFor(() => expect(order).toEqual(['fit', 'read after fit']));
+    // The fit first, then the reading, then the fit again with what it read
+    await vi.waitFor(() =>
+      expect(order).toEqual(['fit', 'read after fit', 'fit']),
+    );
+  });
+
+  it('recounts the fit once it read something, not when it read nothing', async () => {
+    const fit = fitRefresh;
+    fit.mockClear();
+    expect(await service().refresh()).toEqual({
+      extracted: 0,
+      failed: 0,
+      stoppedBy: null,
+    });
+    expect(fit).not.toHaveBeenCalled();
+    await addJob('job');
+    await service().refresh();
+    expect(fit).toHaveBeenCalledTimes(1);
+  });
+
+  it('still recounts the fit when the run breaks off after reading some', async () => {
+    const now = Date.now();
+    await addJob('first', { postedAt: new Date(now) });
+    await addJob('second', { postedAt: new Date(now - DAY) });
+    answer = async (p) => {
+      if (p.title === 'second') throw new Error('connection lost');
+      return example as ExtractJobResponse;
+    };
+    fitRefresh.mockClear();
+    // The broken run is logged, and resolves to null
+    expect(await service({ AI_CONCURRENCY: 1 }).refresh()).toBeNull();
+    expect(fitRefresh).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing without the AI service', async () => {

@@ -6,8 +6,8 @@ import { matcher } from './score.js';
 // Jobs scored per database round trip
 const PAGE = 500;
 
-// Keeps job_matches up to date: after a profile save, after a sync and at
-// startup. Counting is code only, so it is free to redo; it redoes only the
+// Keeps job_matches up to date: after a profile save, after a sync, after
+// the model read new jobs, and at startup. Counting is code only, so it is free to redo; it redoes only the
 // rows whose profile version or job content changed.
 @Injectable()
 export class MatchingService implements OnApplicationBootstrap {

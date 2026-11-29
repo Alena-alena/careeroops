@@ -14,6 +14,8 @@ export default defineConfig({
       DATABASE_URL: 'postgres://test:test@localhost:5432/test',
       // No scheduled radar in tests
       INGEST_CRON: 'off',
+      // No exchange rate fetch either: no network in tests
+      RATES_CRON: 'off',
     },
   },
 });

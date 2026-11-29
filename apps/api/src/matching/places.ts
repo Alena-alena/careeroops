@@ -330,10 +330,21 @@ export function locationFit(
   if (!myCountries.length) return null;
   const places = raw ? placesIn(raw) : [];
   if (!places.length) return 'unclear';
+  return countriesFit(
+    places.flatMap((p) => p.countries),
+    myCountries,
+  );
+}
+
+// The label for a list of countries a job allows (the model's reading)
+export function countriesFit(
+  allowed: string[],
+  myCountries: string[],
+): LocationFit | null {
+  if (!myCountries.length) return null;
+  if (!allowed.length) return 'unclear';
   const mine = new Set(myCountries);
-  return places.some((p) => p.countries.some((c) => mine.has(c)))
-    ? 'fits'
-    : 'no';
+  return allowed.some((c) => mine.has(c)) ? 'fits' : 'no';
 }
 
 export type WorkMode = 'remote' | 'hybrid' | 'office';

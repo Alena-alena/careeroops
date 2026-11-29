@@ -1,8 +1,17 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import example from '../ai/extract-job.example.json' with { type: 'json' };
+import type { JobExtraction } from '../ai/extraction.js';
 import type { Pool } from 'pg';
 import { connectTestDb, resetTestDb } from '../../test/test-db.js';
 import type { Db } from '../db/db.module.js';
-import { companies, jobMatches, jobs, sources } from '../db/schema.js';
+import {
+  companies,
+  exchangeRates,
+  jobExtractions,
+  jobMatches,
+  jobs,
+  sources,
+} from '../db/schema.js';
 import { FeedRepository } from '../jobs/feed.repository.js';
 import type { FeedFilters } from '../jobs/feed.js';
 import {
@@ -171,6 +180,217 @@ describe('MatchingService (database)', () => {
     });
   });
 
+  it('recounts with the model reading, and again when it changes', async () => {
+    const id = await addJob('a');
+    await profiles.save(
+      {
+        ...input,
+        roles: [{ ...input.roles[0], minSalary: 60_000 }],
+      },
+      0,
+    );
+    await service.refresh();
+    expect(await matchOf(id)).toMatchObject({
+      location: 'fits',
+      extractedAt: null,
+      salary: null,
+    });
+
+    const read = (data: Partial<JobExtraction>) =>
+      db
+        .insert(jobExtractions)
+        .values({
+          jobId: id,
+          contentHash: 'a',
+          model: 'test',
+          promptVersion: 'extract_job/v1',
+          data: { ...(example.data as JobExtraction), ...data },
+        })
+        .onConflictDoUpdate({
+          target: jobExtractions.jobId,
+          set: {
+            data: { ...(example.data as JobExtraction), ...data },
+            extractedAt: sql`now()`,
+          },
+        });
+
+    // Baltic citizens only, and too little pay
+    await read({
+      allowed_countries: [],
+      allowed_regions: ['Baltics'],
+      salary: { min: 2000, max: 3000, currency: 'EUR', period: 'month' },
+    });
+    await service.refresh();
+    const first = await matchOf(id);
+    expect(first).toMatchObject({ location: 'no', filteredBy: 'location' });
+    expect(first.extractedAt).not.toBeNull();
+    // Stored as written, per year in its own currency: nothing converted
+    expect(first.salary).toMatchObject({
+      currency: 'EUR',
+      yearlyMin: 24_000,
+      yearlyMax: 36_000,
+    });
+
+    // Counted once: a refresh with nothing new leaves the row alone, the
+    // microseconds of extracted_at included
+    await service.refresh();
+    expect((await matchOf(id)).computedAt).toEqual(first.computedAt);
+
+    // A new reading is counted again
+    await read({ allowed_countries: ['Poland'], allowed_regions: [] });
+    await service.refresh();
+    expect(await matchOf(id)).toMatchObject({ location: 'fits' });
+
+    // The feed shows it
+    const [card] = await feed.feed(all, undefined, 1);
+    expect(card.match).toMatchObject({ readByAi: true, belowMin: false });
+  });
+
+  describe('pay in my currency, at read time', () => {
+    // A job read with this pay, my profile in `currency` with a 60k minimum
+    const setUp = async (
+      salary: JobExtraction['salary'],
+      currency: 'EUR' | 'USD' = 'EUR',
+    ) => {
+      const id = await addJob('pay');
+      await db.insert(jobExtractions).values({
+        jobId: id,
+        contentHash: 'pay',
+        model: 'test',
+        promptVersion: 'extract_job/v1',
+        data: { ...(example.data as JobExtraction), salary },
+      });
+      await profiles.save(
+        {
+          ...input,
+          currency,
+          roles: [{ ...input.roles[0], minSalary: 60_000 }],
+        },
+        0,
+      );
+      await service.refresh();
+    };
+    const rates = (date: string, perEur: Record<string, number>) =>
+      db
+        .insert(exchangeRates)
+        .values(
+          Object.entries(perEur).map(([currency, rate]) => ({
+            currency,
+            perEur: rate,
+            rateDate: date,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: exchangeRates.currency,
+          set: {
+            perEur: sql`excluded.per_eur`,
+            rateDate: sql`excluded.rate_date`,
+          },
+        });
+    const card = async () => (await feed.feed(all, undefined, 1))[0].match;
+
+    it('shows the pay as written and converts it by the latest rate', async () => {
+      await setUp({
+        min: 15_000,
+        max: 20_000,
+        currency: 'PLN',
+        period: 'month',
+      });
+      await rates('2026-11-27', { EUR: 1, PLN: 4 });
+
+      expect((await card())?.salary).toEqual({
+        min: 15_000,
+        max: 20_000,
+        currency: 'PLN',
+        period: 'month',
+        yearlyMin: 180_000,
+        yearlyMax: 240_000,
+        inMyCurrency: {
+          min: 45_000,
+          max: 60_000,
+          currency: 'EUR',
+          rateDate: '2026-11-27',
+        },
+      });
+      // Even the top is not under 60k
+      expect((await card())?.belowMin).toBe(false);
+
+      // The złoty falls: the same posting is below my minimum the next day,
+      // with no recount of anything
+      await rates('2026-11-28', { PLN: 4.5 });
+      const next = await card();
+      expect(next?.salary?.inMyCurrency).toMatchObject({
+        max: Math.round(240_000 / 4.5),
+        rateDate: '2026-11-28',
+      });
+      expect(next?.belowMin).toBe(true);
+    });
+
+    it('needs no rate for my own currency', async () => {
+      await setUp({
+        min: 50_000,
+        max: 55_000,
+        currency: 'EUR',
+        period: 'year',
+      });
+      expect(await card()).toMatchObject({
+        salary: {
+          inMyCurrency: {
+            min: 50_000,
+            max: 55_000,
+            currency: 'EUR',
+            rateDate: null,
+          },
+        },
+        belowMin: true,
+      });
+    });
+
+    it('converts between two currencies through the euro', async () => {
+      await setUp(
+        { min: 100_000, max: null, currency: 'GBP', period: 'year' },
+        'USD',
+      );
+      await rates('2026-11-27', { EUR: 1, GBP: 0.8, USD: 1.1 });
+      expect((await card())?.salary?.inMyCurrency).toEqual({
+        min: Math.round((100_000 / 0.8) * 1.1),
+        max: null,
+        currency: 'USD',
+        rateDate: '2026-11-27',
+      });
+    });
+
+    it('shows the pay as written only, when there is no rate for it', async () => {
+      await setUp({ min: 100, max: 200, currency: 'UAH', period: 'hour' });
+      await rates('2026-11-27', { EUR: 1, USD: 1.1 });
+      const match = await card();
+      expect(match?.salary).toMatchObject({ currency: 'UAH', min: 100 });
+      expect(match?.salary?.inMyCurrency).toBeNull();
+      expect(match?.belowMin).toBeNull();
+    });
+  });
+
+  it('ignores a reading of older content', async () => {
+    const id = await addJob('a');
+    await db.insert(jobExtractions).values({
+      jobId: id,
+      contentHash: 'older',
+      model: 'test',
+      promptVersion: 'extract_job/v1',
+      data: {
+        ...(example.data as JobExtraction),
+        allowed_regions: ['Baltics'],
+        allowed_countries: [],
+      },
+    });
+    await profiles.save(input, 0);
+    await service.refresh();
+    expect(await matchOf(id)).toMatchObject({
+      location: 'fits',
+      extractedAt: null,
+    });
+  });
+
   it('never replaces a row counted from a newer profile with an older one', async () => {
     const id = await addJob('a');
     await profiles.save(input, 0);
@@ -182,6 +402,8 @@ describe('MatchingService (database)', () => {
       locationRaw: null,
       descriptionText: null,
       contentHash: 'a',
+      facts: null,
+      extractedAt: null,
     };
 
     await matches.save(1, [
@@ -194,6 +416,7 @@ describe('MatchingService (database)', () => {
           skills: [],
           role: null,
           filteredBy: null,
+          salary: null,
         },
       },
     ]);
@@ -209,6 +432,8 @@ describe('MatchingService (database)', () => {
       locationRaw: null,
       descriptionText: null,
       contentHash: 'a',
+      facts: null,
+      extractedAt: null,
     };
     await matches.save(1, [
       {
@@ -220,6 +445,7 @@ describe('MatchingService (database)', () => {
           skills: [],
           role: null,
           filteredBy: null,
+          salary: null,
         },
       },
     ]);
@@ -256,6 +482,9 @@ describe('MatchingService (database)', () => {
         skills: [{ name: 'Go', level: null }],
         role: 'Frontend Engineer',
         filteredBy: null,
+        salary: null,
+        belowMin: null,
+        readByAi: false,
       });
     });
 

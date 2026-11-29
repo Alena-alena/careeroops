@@ -1,11 +1,14 @@
 import {
+  countriesFit,
   locationFit,
+  placesIn,
   workModeOf,
   type LocationFit,
   type WorkMode,
 } from './places.js';
 import { postingSkillFinder } from './posting-skills.js';
 import { matchRole } from './roles.js';
+import { perYear, type PostingSalary, type StoredSalary } from './salary.js';
 
 export type SkillLevel = 'strong' | 'some' | 'learning';
 
@@ -23,6 +26,20 @@ export type Match = {
   // Why a rule set the job aside: it is outside my countries, or the title
   // is none of my target roles. Null when no rule did.
   filteredBy: 'location' | 'role' | null;
+  // From the model's reading (M6), null without one or when it gave none:
+  // the pay as written and per year in its own currency. The feed converts
+  // it to mine and compares it with my minimum at read time, by the day's
+  // rates
+  salary: StoredSalary | null;
+};
+
+// What the model read out of the job (job_extractions), as far as the fit
+// uses it
+export type JobFacts = {
+  allowedCountries: string[];
+  allowedRegions: string[];
+  workMode: WorkMode | 'unstated';
+  salary: PostingSalary | null;
 };
 
 export type MatchProfile = {
@@ -36,11 +53,14 @@ export type MatchJob = {
   title: string;
   locationRaw: string | null;
   descriptionText: string | null;
+  // The model's reading of this content, when there is one
+  facts?: JobFacts | null;
 };
 
 // Raised whenever the counting changes (weights, places, the skill or role
 // rules): every row counted by an older version is counted again
-export const MATCHER_VERSION = 1;
+// 2: the model's reading refines the location, work format and pay (M6)
+export const MATCHER_VERSION = 2;
 
 const WEIGHT = { skills: 70, location: 15, workMode: 15 };
 
@@ -56,6 +76,22 @@ const CREDIT: Record<SkillLevel, number> = {
 // said, neither helps nor hurts
 const UNKNOWN = 0.5;
 
+// The countries the model's reading allows, in the names the profile uses:
+// a country written another way ("Polska", "USA") or a region is looked up
+// and expanded. A name we don't know is left out: it may be a stray word
+// ("Remote", "EMEA time zones") as much as a country, and hiding a job on
+// a guess is worse than showing it. Nothing known left: the location line
+// decides.
+function countriesOf(facts: JobFacts): string[] {
+  return [
+    ...new Set(
+      [...facts.allowedCountries, ...facts.allowedRegions].flatMap((name) =>
+        placesIn(name).flatMap((p) => p.countries),
+      ),
+    ),
+  ];
+}
+
 // Builds the scorer once for a profile; it then scores any number of jobs
 export function matcher(profile: MatchProfile): (job: MatchJob) => Match {
   const levels = new Map(profile.skills.map((s) => [s.name, s.level]));
@@ -69,9 +105,21 @@ export function matcher(profile: MatchProfile): (job: MatchJob) => Match {
         level: levels.get(name) ?? null,
       }),
     );
-    const location = locationFit(job.locationRaw, profile.countries);
-    const workMode = workModeOf(job.title, job.locationRaw);
+    const facts = job.facts ?? null;
+    // The model's places, when they name any we know: it reads "must be
+    // based in the EU" in the text, which the location line may not say.
+    // Otherwise (none named, "Remote" alone) the location line decides.
+    const aiPlaces = facts ? countriesOf(facts) : [];
+    const placesByAi = aiPlaces.length > 0;
+    const location = placesByAi
+      ? countriesFit(aiPlaces, profile.countries)
+      : locationFit(job.locationRaw, profile.countries);
+    const modeByAi = facts !== null && facts.workMode !== 'unstated';
+    const workMode = modeByAi
+      ? (facts.workMode as WorkMode)
+      : workModeOf(job.title, job.locationRaw);
     const role = matchRole(job.title, profile.roles);
+    const salary = facts?.salary ? perYear(facts.salary) : null;
 
     const skillPart = skills.length
       ? skills.reduce((sum, s) => sum + (s.level ? CREDIT[s.level] : 0), 0) /
@@ -95,6 +143,7 @@ export function matcher(profile: MatchProfile): (job: MatchJob) => Match {
       role: role ?? null,
       filteredBy:
         location === 'no' ? 'location' : role === null ? 'role' : null,
+      salary,
     };
   };
 }
