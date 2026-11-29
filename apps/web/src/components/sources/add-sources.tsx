@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { Loader2, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
@@ -162,7 +162,9 @@ const soFar = (counts: Extract<ImportLatest, { links: string[] }>['counts']) =>
 // What happened to a ticked row when Add ran: added, or the API's reason
 type Outcome = { ok: true } | { ok: false; message: string }
 
-export function AddSources() {
+// onClose: the card's own × (none while the list is empty: adding is then
+// the only thing to do on the page, so the card stays open)
+export function AddSources({ onClose }: { onClose?: () => void }) {
   const queryClient = useQueryClient()
   const [text, setText] = useState('')
   // The lines the results belong to: changing a link hides stale results
@@ -284,8 +286,20 @@ export function AddSources() {
       .filter(([item]) => show === 'all' || (show === 'ready') === (item.status === 'found')) ?? []
 
   return (
-    <section className={CARD}>
-      <h2 className="text-[17px]">Add sources</h2>
+    <section id="add-sources" className={CARD} aria-labelledby="add-sources-title">
+      {/* Closed by its own ×, where the eye is when done, instead of the page's
+          "+ Add sources" turning into "Close" */}
+      <div className="flex items-center justify-between gap-3">
+        <h2 id="add-sources-title" className="text-[17px]">
+          Add sources
+        </h2>
+        {onClose && (
+          <Button variant="ghost" size="sm" className="-my-1 -mr-1.5 text-muted-foreground" aria-label="Close Add sources" onClick={onClose}>
+            <X aria-hidden />
+            Close
+          </Button>
+        )}
+      </div>
       <div className="flex items-center gap-1.5">
         <label htmlFor="links" className="font-semibold">
           Paste one link or a whole list, one per line
@@ -477,7 +491,9 @@ export function AddSources() {
       )}
 
       {/* The prototype's details.explain and .steps */}
-      <details className="flex flex-col gap-1.5 rounded-[10px] bg-muted px-4 py-3 text-muted-foreground">
+      {/* Block, not flex: a flex gap would count the hidden steps' box too and
+          leave more room under the summary than above it while closed */}
+      <details className="rounded-[10px] bg-muted px-4 py-3 text-muted-foreground">
         <summary className="cursor-pointer font-semibold text-foreground">What the check does for each link</summary>
         <ol className="mt-1.5 flex flex-col">
           {STEPS.map(([title, detail], i) => (

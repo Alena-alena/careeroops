@@ -259,20 +259,24 @@ export function JobPage() {
               </div>
             </details>
           )}
+          {/* A long list of allowed countries (an aggregator's remote job):
+              the header shows the count, the whole list is here, open, at the
+              top of the posting in a muted box, apart from its text */}
+          {j.locationRaw && shortLocation(j.locationRaw) !== j.locationRaw && (
+            <section
+              aria-labelledby="work-from-title"
+              className="flex flex-col gap-1 rounded-[9px] bg-muted px-3.5 py-2.5 text-sm"
+            >
+              <h3 id="work-from-title" className="font-semibold text-foreground">{shortLocation(j.locationRaw)}: where you can work from</h3>
+              <p className="text-muted-foreground">{j.locationRaw.split(' · ')[1]}</p>
+            </section>
+          )}
           {shown.descriptionText ? (
             // Plain text from the board: paragraphs and lists kept by the
             // normalizer, shown as text, never as HTML
             <div className="text-muted-foreground whitespace-pre-wrap">{shown.descriptionText}</div>
           ) : (
             <p className="text-muted-foreground">The board sent no description for this job.</p>
-          )}
-          {/* A long list of allowed countries (an aggregator's remote job):
-              the header shows the count, the whole list is here */}
-          {j.locationRaw && shortLocation(j.locationRaw) !== j.locationRaw && (
-            <details className="text-sm text-muted-foreground">
-              <summary className="cursor-pointer text-foreground">{shortLocation(j.locationRaw)}: where you can work from</summary>
-              <p className="mt-1.5">{j.locationRaw.split(' · ')[1]}</p>
-            </details>
           )}
           <p className="text-[12.5px] text-faint">
             {j.source

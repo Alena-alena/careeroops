@@ -291,27 +291,29 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
     <div className="overflow-hidden rounded-lg border bg-card">
       {/* table-fixed: columns take the widths below, not their content's, so
           pausing a source ("Paused", a longer last-sync line) moves nothing.
+          Each width is its content's: Source fits a usual company name (a
+          long one is cut, its title has it), Last sync its longest line ("3
+          new · 1 updated · 2 closed"), Watching the switch and "Paused".
           Board takes the rest: a search's label ("typescript · PL · Senior")
-          is the longest text here, a company name is short. Below min-w the
-          table scrolls in its own box, as the prototype's does, and the
-          actions column stays pinned on the right, so Sync and Delete are
-          always in view. At min-w Board is still 112px, and at the app's
-          1024px viewport with the sidebar open the pinned column leaves the
-          Watching switch uncovered. */}
+          is the longest text here. Below min-w the table scrolls in its own
+          box, as the prototype's does, and the actions column stays pinned
+          on the right, so Sync and Delete are always in view. At min-w Board
+          is still 140px, and at the app's 1024px viewport with the sidebar
+          open the pinned column leaves the Watching switch uncovered. */}
       <Table className="min-w-[800px] table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[160px]">Source</TableHead>
+            <TableHead className="w-[120px]">Source</TableHead>
             <TableHead>Board</TableHead>
-            <TableHead className="w-[84px] text-right">Open jobs</TableHead>
+            <TableHead className="w-[88px] text-right">Open jobs</TableHead>
             {/* pl-6: room between the right-aligned numbers and this column */}
-            <TableHead className="w-[176px] pl-6">Last sync</TableHead>
-            <TableHead className="w-[116px]">
+            <TableHead className="w-[200px] pl-6">Last sync</TableHead>
+            <TableHead className="w-[104px]">
               <HeadTip tip="Turn off to pause: the radar skips the source and its jobs stay in the feed as they were. A source that fails 3 days in a row gets a hint; it is never paused automatically.">
                 Watching
               </HeadTip>
             </TableHead>
-            <TableHead className={cn(ACTIONS, 'w-[152px] bg-muted')}>
+            <TableHead className={cn(ACTIONS, 'w-[148px] bg-muted')}>
               <span className="sr-only">Actions</span>
             </TableHead>
           </TableRow>

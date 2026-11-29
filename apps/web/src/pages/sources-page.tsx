@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { PageTitle } from '@/components/page-title'
@@ -27,6 +27,9 @@ export function SourcesPage() {
       radar.running || query.state.data?.some((s) => s.lastRun?.status === 'running') ? 3_000 : false,
   })
   const [addOpen, setAddOpen] = useState(false)
+  const addButton = useRef<HTMLButtonElement>(null)
+  // Opening lands in the links box; closing returns to the button
+  const focusLinks = () => requestAnimationFrame(() => document.getElementById('links')?.focus())
   const watched = data?.filter((s) => !s.paused) ?? []
   // With no sources, adding is the only thing to do here, so the card opens.
   // It is set in state, not derived: the card stays open (with its results)
@@ -58,14 +61,19 @@ export function SourcesPage() {
         </div>
         {!empty && (
           <div className="flex shrink-0 gap-2.5">
-            {/* The prototype's .btn.on: filled while the form is open */}
+            {/* The prototype turns this into a filled "Close"; that read as a
+                different button. It stays "+ Add sources": the card closes by
+                its own ×, and pressing this while it is open takes you to the
+                links box */}
             <Button
-              variant={addOpen ? 'default' : 'outline'}
-              aria-expanded={addOpen}
-              onClick={() => setAddOpen(!addOpen)}
+              ref={addButton}
+              variant="outline"
+              onClick={() => {
+                setAddOpen(true)
+                focusLinks()
+              }}
             >
-              {/* Both labels' room is kept, so Sync all now doesn't move */}
-              <StableLabel variants={['Close', '+ Add sources']}>{addOpen ? 'Close' : '+ Add sources'}</StableLabel>
+              + Add sources
             </Button>
             <Button
               disabled={!data || watched.length === 0 || radar.running}
@@ -82,7 +90,18 @@ export function SourcesPage() {
 
       {data && !empty && <RadarBanner where="sources" />}
 
-      {addOpen && <AddSources />}
+      {addOpen && (
+        <AddSources
+          onClose={
+            empty
+              ? undefined
+              : () => {
+                  setAddOpen(false)
+                  addButton.current?.focus()
+                }
+          }
+        />
+      )}
 
       {isPending ? (
         <div className={cn(CARD, 'gap-3')} aria-label="Loading sources">
