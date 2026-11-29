@@ -8,6 +8,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { ResilienceService, type ResiliencePolicy } from '@nestjs/resilience';
+import { ExtractionService } from '../ai/extraction.service.js';
 import { MatchingService } from '../matching/matching.service.js';
 import { AdapterRegistry } from '../sources/adapters/adapter-registry.js';
 import { AGGREGATORS } from '../sources/board-link.js';
@@ -34,6 +35,7 @@ export class SyncService implements OnApplicationBootstrap {
     private readonly jobs: JobsRepository,
     private readonly runs: RunsRepository,
     private readonly matching: MatchingService,
+    private readonly extraction: ExtractionService,
     resilience: ResilienceService,
   ) {
     this.boardPolicy = resilience.preset(JOB_BOARD_POLICY);
@@ -120,6 +122,10 @@ export class SyncService implements OnApplicationBootstrap {
         );
       // New and changed jobs get their fit; never fails the sync
       await this.matching.refresh();
+      // Then the model reads the new and changed ones that pass the title
+      // filter. In the background: model calls take seconds each, and the
+      // person waiting on "Sync now" only needs the jobs
+      void this.extraction.refresh();
       return done;
     } catch (err) {
       if (

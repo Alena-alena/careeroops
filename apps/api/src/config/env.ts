@@ -35,6 +35,11 @@ export const envSchema = z.object({
   // Spending cap for model calls per calendar month (UTC), in US dollars:
   // checked before every call against the call log, no top-up
   LLM_MONTHLY_BUDGET_USD: z.coerce.number().nonnegative().default(5),
+  // Reading new and changed jobs: calls at a time, jobs per run (after each
+  // sync), and how old a posting may be to be worth reading
+  AI_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(4),
+  EXTRACT_MAX_PER_RUN: z.coerce.number().int().nonnegative().default(200),
+  EXTRACT_MAX_AGE_DAYS: z.coerce.number().int().positive().default(30),
   // pino's level; silent unless asked for while tests run
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])

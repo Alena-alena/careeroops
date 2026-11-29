@@ -7,6 +7,7 @@ import {
   Put,
 } from '@nestjs/common';
 import { z } from 'zod';
+import { ExtractionService } from '../ai/extraction.service.js';
 import { MatchingService } from '../matching/matching.service.js';
 import {
   ProfileRepository,
@@ -68,6 +69,7 @@ export class ProfileController {
   constructor(
     private readonly profiles: ProfileRepository,
     private readonly matching: MatchingService,
+    private readonly extraction: ExtractionService,
   ) {}
 
   // My profile; version 0 and empty lists before the first save
@@ -104,6 +106,9 @@ export class ProfileController {
       // page goes to next shows scores for this version. Code only, free;
       // a failure is logged and the next refresh catches up.
       await this.matching.refresh();
+      // A new target role can let jobs past the title filter: the model
+      // reads them in the background, the answer doesn't wait
+      void this.extraction.refresh();
       return saved;
     } catch (err) {
       if (err instanceof StaleProfileError) {
