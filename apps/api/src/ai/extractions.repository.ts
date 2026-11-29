@@ -5,9 +5,9 @@ import type { JobToExtract } from './ai.service.js';
 
 // A job whose reading failed this many times on its current content is
 // left alone until the content changes: retrying it every sync would spend
-// the budget on it. Only failures that point at the posting count: the
-// model's answer failed the schema twice, or the call ran out of time. A
-// provider outage or a contract bug says nothing about the job
+// the budget on it and keep it at the head of the queue. Every failure that
+// may come from the posting counts; a refusal before calling, or the service
+// being unreachable, can't come from it and isn't logged against it
 export const MAX_FAILURES = 2;
 
 @Injectable()
@@ -45,7 +45,7 @@ export class ExtractionsRepository {
           select count(*) from llm_calls c
           where c.job_id = j.id
             and c.task = 'extract_job'
-            and c.status in ('invalid_response', 'timeout')
+            and c.status in ('invalid_response', 'provider_error', 'bad_response', 'timeout')
             and c.created_at >= coalesce(j.content_changed_at, j.first_seen_at)
         ) < ${MAX_FAILURES}
       order by coalesce(j.posted_at, j.first_seen_at) desc, j.id desc

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { MatchingModule } from '../matching/matching.module.js';
 import { AiClient } from './ai-client.js';
 import { AiRepository } from './ai.repository.js';
 import { AiService } from './ai.service.js';
@@ -9,6 +10,8 @@ import { ExtractionsRepository } from './extractions.repository.js';
 // monthly budget, the call log, and reading new and changed jobs in batches
 // (IngestionModule starts it after each sync).
 @Module({
+  // The startup run waits for the fit's own startup refresh
+  imports: [MatchingModule],
   providers: [
     AiClient,
     AiRepository,

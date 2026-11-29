@@ -4,6 +4,7 @@ import type { Pool } from 'pg';
 import { connectTestDb, resetTestDb } from '../../test/test-db.js';
 import type { Env } from '../config/env.js';
 import type { Db } from '../db/db.module.js';
+import type { MatchingService } from '../matching/matching.service.js';
 import {
   companies,
   jobExtractions,
@@ -38,6 +39,11 @@ const config = (values: Partial<Env> = {}) =>
     get: (key: keyof Env) => ({ ...settings, ...values })[key as string],
   }) as unknown as ConfigService<Env, true>;
 
+// The fit's startup refresh, which the startup run waits for
+const matching = {
+  refresh: vi.fn(async () => undefined),
+} as unknown as MatchingService;
+
 describe('ExtractionService (database)', () => {
   let db: Db;
   let pool: Pool;
@@ -59,6 +65,7 @@ describe('ExtractionService (database)', () => {
     return new ExtractionService(
       ai,
       new ExtractionsRepository(db),
+      matching,
       config(values),
     );
   };
@@ -258,8 +265,36 @@ describe('ExtractionService (database)', () => {
     expect(again).toHaveLength(6);
   });
 
-  it('stops on a provider outage without holding it against the jobs', async () => {
-    for (let i = 0; i < 4; i++) await addJob(`job ${i}`);
+  it('leaves a posting the provider always refuses after two tries, and reads the rest', async () => {
+    const now = Date.now();
+    // Newest: at the head of the queue every run
+    await addJob('refused', { postedAt: new Date(now) });
+    await addJob('fine', { postedAt: new Date(now - DAY) });
+    answer = async (p) => {
+      if (p.title === 'refused') {
+        throw new AiError('llm_provider_error', 'content filter', {
+          inputTokens: 0,
+          outputTokens: 0,
+          costUsd: 0,
+          attempts: 1,
+        });
+      }
+      return example as ExtractJobResponse;
+    };
+    expect(await service({ AI_CONCURRENCY: 1 }).refresh()).toEqual({
+      extracted: 1,
+      failed: 1,
+      stoppedBy: null,
+    });
+    await service().refresh();
+    calls = [];
+    await service().refresh();
+    // Two strikes: no more calls, no more cost
+    expect(calls).toEqual([]);
+  });
+
+  it('stops an outage after three failures, marking only those jobs', async () => {
+    for (let i = 0; i < 8; i++) await addJob(`job ${i}`);
     answer = async () => {
       throw new AiError('llm_provider_error', 'rate limited', {
         inputTokens: 0,
@@ -268,13 +303,15 @@ describe('ExtractionService (database)', () => {
         attempts: 1,
       });
     };
-    for (let i = 0; i < 3; i++) {
-      expect((await service({ AI_CONCURRENCY: 1 }).refresh())?.stoppedBy).toBe(
-        'llm_provider_error',
-      );
-    }
-    // Three outages later every job is still worth reading
-    expect(await new ExtractionsRepository(db).stale(200, 30)).toHaveLength(4);
+    const run = await service({ AI_CONCURRENCY: 1 }).refresh();
+    expect(run).toEqual({
+      extracted: 0,
+      failed: 3,
+      stoppedBy: 'llm_provider_error',
+    });
+    expect(calls).toHaveLength(3);
+    // The other five weren't touched and are read once it's over
+    expect(await new ExtractionsRepository(db).stale(200, 30)).toHaveLength(8);
   });
 
   it('holds a timeout against the job, and stops after three in one run', async () => {
@@ -319,6 +356,35 @@ describe('ExtractionService (database)', () => {
     const run = await service({ AI_CONCURRENCY: 1 }).refresh();
     expect(run).toEqual({ extracted: 0, failed: 3, stoppedBy: 'ai_timeout' });
     expect(calls).toHaveLength(3);
+  });
+
+  it('waits for the fit at startup before reading', async () => {
+    await addJob('job');
+    let fitDone = false;
+    const order: string[] = [];
+    const slowFit = {
+      refresh: vi.fn(async () => {
+        await new Promise((r) => setTimeout(r, 20));
+        fitDone = true;
+        order.push('fit');
+      }),
+    } as unknown as MatchingService;
+    answer = async () => {
+      order.push(fitDone ? 'read after fit' : 'read before fit');
+      return example as ExtractJobResponse;
+    };
+    const client = {
+      configured: true,
+      extractJob: (p: PostingInput) => answer(p),
+    } as unknown as AiClient;
+    const s = new ExtractionService(
+      new AiService(client, new AiRepository(db), config()),
+      new ExtractionsRepository(db),
+      slowFit,
+      config(),
+    );
+    s.onApplicationBootstrap();
+    await vi.waitFor(() => expect(order).toEqual(['fit', 'read after fit']));
   });
 
   it('does nothing without the AI service', async () => {
