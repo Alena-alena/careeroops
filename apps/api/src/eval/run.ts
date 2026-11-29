@@ -99,6 +99,13 @@ if (!withModel) {
   const env = validateEnv(process.env);
   console.log(`Reading ${jobs.length} labelled postings with the model…`);
   const run = await readWithModel(jobs, env);
+  if (run.model === 'fake') {
+    console.error(
+      'The AI service answers with the fake provider: its placeholders say nothing about a model. ' +
+        'Set AI_PROVIDER=openai and AI_OPENAI_API_KEY in .env and restart `pnpm dev:ai`.',
+    );
+    process.exit(1);
+  }
   const model = score(
     jobs,
     (p) => run.readings.get((p as LabelledJob).id) ?? UNREAD,

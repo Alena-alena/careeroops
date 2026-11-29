@@ -55,6 +55,27 @@ describe('toReading', () => {
   });
 
   it('counts a posting the model failed to read as wrong on every field', () => {
-    expect(UNREAD).toMatchObject({ role: 'non_tech', where: [], mustHave: [] });
+    const job: LabelledJob = {
+      id: 1,
+      company: 'Acme',
+      title: 'Recruiter',
+      location: null,
+      text: '',
+      label: {
+        role: 'non_tech',
+        level: 'unstated',
+        workMode: 'unstated',
+        where: ['Not stated'],
+        mustHave: ['Recruiting'],
+      },
+    };
+    const { fields } = score([job], () => UNREAD);
+    expect(fields).toMatchObject({
+      role: 0,
+      level: 0,
+      workMode: 0,
+      whereExact: 0,
+    });
+    expect(fields.skills.recall).toBe(0);
   });
 });

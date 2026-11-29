@@ -23,12 +23,14 @@ export function toReading(data: JobExtraction): Reading {
 }
 
 // A posting the model failed to read: wrong on every field, so a failure
-// costs accuracy instead of leaving the set
+// costs accuracy instead of leaving the set. Values no label can hold (a
+// real one like non_tech or unstated would match some labels); `where`
+// empty only matches a "Not stated" label, which a failed read can't know
 export const UNREAD: Reading = {
-  role: 'non_tech',
-  level: 'unstated',
-  workMode: 'unstated',
-  where: [],
+  role: '' as Reading['role'],
+  level: '' as Reading['level'],
+  workMode: '' as Reading['workMode'],
+  where: ['(unread)'],
   mustHave: [],
 };
 
