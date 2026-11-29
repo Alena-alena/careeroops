@@ -43,8 +43,8 @@ A 502 also carries `input_tokens`, `output_tokens`, `cost_usd` and `attempts`: a
 
 **Adapters.** An adapter only turns messages into an answer (decision 009). `AI_PROVIDER` picks it:
 
-- `fake` (the only one for now, and the default): free and offline. In development it returns a fixed, valid placeholder that plainly says no model read the posting, so the whole pipeline runs without a key. Its results come with `model: "fake"`, and NestJS must not store those as real extractions: a deploy that forgets `AI_PROVIDER` would otherwise fill the feed with placeholders. Tests give it a script of answers and failures.
-- OpenAI joins at the end of M6.
+- `fake` (the default): free and offline. In development it returns a fixed, valid placeholder that plainly says no model read the posting, so the whole pipeline runs without a key. Its results come with `model: "fake"`, and NestJS must not store those as real extractions: a deploy that forgets `AI_PROVIDER` would otherwise fill the feed with placeholders. Tests give it a script of answers and failures.
+- `openai` (`openai_adapter.py`): the official SDK, the Responses API and strict Structured Outputs, so the model can only answer JSON of the schema's shape. `strict_schema()` drops the keywords strict mode refuses (`maxLength` and the like): Pydantic still checks them. A refusal or a cut-off answer is an `LLMProviderError` that keeps what it cost; the SDK's own error text stays in this service's log. Settings: `AI_OPENAI_API_KEY` (required), `AI_OPENAI_MODEL` (default `gpt-6-luna`; must be in `PRICES`), `AI_OPENAI_EFFORT` (`low`), `AI_OPENAI_TIMEOUT` (25 s per attempt, no SDK retries: two attempts stay under the API's 60 s). Prices and the model choice: decision 009.
 
 **Prompts** live in `src/careeroops_ai/prompts/<task>/vN.md` and ship with the package. `PROMPT_VERSION` (`extract_job/v1`) comes back with every result, so a stored extraction says which prompt made it, and the eval can compare versions. A change to the rules is a new file, not an edit of the old one.
 

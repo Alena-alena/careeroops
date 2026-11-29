@@ -16,6 +16,21 @@ OpenAI is the first provider. The service calls it only through our own thin cli
 - **A fake adapter first:** deterministic answers at zero cost. Tests and development run the whole pipeline (contract, budget, call log, errors) on it without a key or network.
 - **The OpenAI adapter last,** on the official SDK with strict structured output. The concrete model is picked by current prices at that step and recorded here.
 
+### The model (2026-11-29)
+
+`gpt-6-luna`, OpenAI's smallest current tier, through the Responses API with strict Structured Outputs. OpenAI's pricing page (developers.openai.com/api/docs/pricing, checked 2026-11-29), per million tokens:
+
+| Model | Input | Cached input | Output | Note |
+|---|---|---|---|---|
+| **gpt-6-luna** | $0.10 | $0.01 | $0.50 | Chosen: cheapest current model with Structured Outputs |
+| gpt-5-nano | $0.05 | $0.005 | $0.40 | Cheaper, but marked deprecated; OpenAI points to GPT-6 Luna |
+| gpt-5.6-luna / gpt-5.4-nano | $0.20 | $0.02 | $1.20–1.25 | Twice the input price, no gain for extraction |
+| gpt-5.4-mini | $0.75 | $0.075 | $4.50 | The fallback if Luna reads too poorly on the eval set |
+
+**Cost per posting.** About 2,000–3,000 input tokens (the prompt is ~900, the posting the rest) and 300–600 output tokens with `reasoning.effort: low` (reasoning is billed as output): about $0.0003–0.0006. The radar's 200 jobs a day at most is about $2–3.5 a month, inside the $5 budget; the prompt is the same for every call, so OpenAI's prompt cache makes much of the input ten times cheaper.
+
+**Settings.** `AI_OPENAI_MODEL` switches models without code; a model must have its price in `openai_adapter.PRICES` first, or the service refuses to start, since its cost couldn't be counted against the budget. `AI_OPENAI_EFFORT` (default `low`) and the eval set decide whether more thinking is worth it.
+
 Spending is capped twice: a separate OpenAI project with its own key and a monthly limit, and our own `BUDGET_EXCEEDED` check in NestJS before every call, based on the call log.
 
 ## Alternatives considered
@@ -28,4 +43,4 @@ Spending is capped twice: a separate OpenAI project with its own key and a month
 
 - Easier: no new billing, and the pipeline is built and tested for free on the fake adapter. Switching provider is one new adapter.
 - Harder: the strict-schema rules are OpenAI's (every field required, no extra keys), so `JobExtraction` is shaped to them. Another provider may need its own schema translation in its adapter.
-- Revisit if extraction accuracy on the eval set is below the baseline, or if the monthly cost goes over budget.
+- Revisit if extraction accuracy on the eval set is below the baseline, or if the monthly cost goes over budget. The eval run with the model (next step) is the first check of the choice.
