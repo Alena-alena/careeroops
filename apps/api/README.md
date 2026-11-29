@@ -147,6 +147,20 @@ Errors are `AiError` with a `code`:
 
 Without `AI_INTERNAL_TOKEN` the API runs as before: tests and CI need no AI.
 
+### Reading new and changed jobs
+
+`ExtractionService` runs after every sync (in the background: "Sync now" doesn't wait for the model) and at startup. Runs go one at a time; asks that come while one waits join it, so the radar syncing twenty sources queues one more run, not twenty.
+
+A job is read when all of these hold (`ExtractionsRepository.stale`):
+
+- **Open and one card:** not closed, not an aggregator's copy of a job the radar has.
+- **Recent:** posted (or first seen) in the last `EXTRACT_MAX_AGE_DAYS` (30). Older postings aren't worth money, and a first sync of a big board would otherwise read all of them.
+- **Past the title filter (M5):** its fit is counted for this content and the title matches a target role. The location rule doesn't keep a job from the model: reading places is what the model does better. With no profile saved, nothing is read.
+- **New or changed:** no extraction yet, or one of other content.
+- **Not hopeless:** fewer than 2 failed readings (the model's answer, not the service being down) since the content last changed. Without this, a posting the model can't read would cost money on every sync.
+
+The newest `EXTRACT_MAX_PER_RUN` (200) go first, `AI_CONCURRENCY` (4) at a time, each through `AiService`, so the budget is checked before every call. A run stops at the first error that says nothing about the job (`budget_exceeded`, `ai_unavailable`, `ai_timeout`, `ai_not_configured`) instead of waiting on each job; the calls already in flight finish. What is left is read by the next run.
+
 ## Logs
 
 Logs go through pino (`nestjs-pino`, `src/common/logger.ts`): one line per request (method, URL, status, time) and every `Logger` call, each with the request's id under `req.id`.

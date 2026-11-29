@@ -25,6 +25,17 @@ describe('validateEnv', () => {
     ).toBe(0.5);
   });
 
+  it('reads at most 200 recent jobs a run, 4 at a time', () => {
+    expect(validateEnv(valid)).toMatchObject({
+      AI_CONCURRENCY: 4,
+      EXTRACT_MAX_PER_RUN: 200,
+      EXTRACT_MAX_AGE_DAYS: 30,
+    });
+    expect(() => validateEnv({ ...valid, AI_CONCURRENCY: '0' })).toThrow(
+      /AI_CONCURRENCY/,
+    );
+  });
+
   it('refuses a short AI token and a negative budget', () => {
     expect(() => validateEnv({ ...valid, AI_INTERNAL_TOKEN: 'short' })).toThrow(
       /AI_INTERNAL_TOKEN/,

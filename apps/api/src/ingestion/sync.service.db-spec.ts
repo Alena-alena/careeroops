@@ -15,6 +15,7 @@ import type { Pool } from 'pg';
 import { connectTestDb, resetTestDb } from '../../test/test-db.js';
 import type { Db } from '../db/db.module.js';
 import { MatchesRepository } from '../matching/matches.repository.js';
+import type { ExtractionService } from '../ai/extraction.service.js';
 import { MatchingService } from '../matching/matching.service.js';
 import { ProfileRepository } from '../profile/profile.repository.js';
 import {
@@ -54,6 +55,10 @@ describe('SyncService.syncSource (database)', () => {
   let sourcesRepo: SourcesRepository;
   let sourceId: number;
   const fetchJobs = vi.fn<SourceAdapter['fetchJobs']>();
+  // The model's reading runs after the fit; its own tests are in src/ai
+  const extraction = {
+    refresh: vi.fn(async () => null),
+  } as unknown as ExtractionService & { refresh: ReturnType<typeof vi.fn> };
 
   beforeAll(() => {
     ({ db, pool } = connectTestDb());
@@ -73,6 +78,7 @@ describe('SyncService.syncSource (database)', () => {
       new JobsRepository(db),
       new RunsRepository(db),
       new MatchingService(new ProfileRepository(db), new MatchesRepository(db)),
+      extraction,
       { preset: () => policy } as unknown as ResilienceService,
     );
   });
@@ -149,6 +155,8 @@ describe('SyncService.syncSource (database)', () => {
     expect(await db.select().from(jobMatches)).toEqual([
       expect.objectContaining({ profileVersion: 1 }),
     ]);
+    // Then the new jobs go to the model, in the background
+    expect(extraction.refresh).toHaveBeenCalled();
   });
 
   it('saves the jobs and records a succeeded run with the counts', async () => {

@@ -40,6 +40,11 @@ export class AiService {
     this.production = config.get('NODE_ENV', { infer: true }) === 'production';
   }
 
+  // False without AI_INTERNAL_TOKEN: every task would fail, so batches skip
+  get configured(): boolean {
+    return this.client.configured;
+  }
+
   // Read one job with the model and store what it read. Throws AiError.
   async extractJob(job: JobToExtract): Promise<JobExtraction> {
     if (!this.client.configured) {
