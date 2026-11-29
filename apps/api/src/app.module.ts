@@ -6,6 +6,7 @@ import { ScheduleModule } from '@nestjs/schedule';
 import { LocalDisk, StorageModule } from '@nestjs/storage';
 import { LoggerModule } from 'nestjs-pino';
 import { resolve } from 'node:path';
+import { AiModule } from './ai/ai.module.js';
 import { loggerParams } from './common/logger.js';
 import { type Env, validateEnv } from './config/env.js';
 import { DbModule } from './db/db.module.js';
@@ -71,6 +72,7 @@ import { SourcesModule } from './sources/sources.module.js';
     JobsModule,
     RadarModule,
     ProfileModule,
+    AiModule,
   ],
 })
 export class AppModule {}

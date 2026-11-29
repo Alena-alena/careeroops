@@ -1,0 +1,55 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { LEVELS, ROLES } from '../eval/baseline.js';
+import example from './extract-job.example.json' with { type: 'json' };
+import { extractJobResponseSchema, jobExtractionSchema } from './extraction.js';
+
+describe('the contract with the AI service', () => {
+  it('accepts the shared example (services/ai checks the same file)', () => {
+    expect(extractJobResponseSchema.parse(example)).toEqual(example);
+  });
+
+  it('names the same roles and levels as the eval baseline', () => {
+    const shape = jobExtractionSchema.shape;
+    expect(shape.role_family.options).toEqual([...ROLES]);
+    expect(shape.level.element.options).toEqual([...LEVELS]);
+  });
+
+  it('is the file the Python test reads', () => {
+    const python = readFileSync(
+      resolve(
+        import.meta.dirname,
+        '../../../../services/ai/tests/test_contract.py',
+      ),
+      'utf8',
+    );
+    expect(python).toContain('apps/api/src/ai/extract-job.example.json');
+  });
+
+  it('refuses what the AI service never sends', () => {
+    const data = example.data;
+    for (const wrong of [
+      { ...data, level: [] },
+      { ...data, level: ['mid', 'senior', 'staff'] },
+      { ...data, must_have: [[]] },
+      { ...data, salary: { ...data.salary, currency: 'euro' } },
+      { ...data, summary: 'x'.repeat(401) },
+      { ...data, salary: { ...data.salary, min: 50, max: 10 } },
+      { ...data, salary: { ...data.salary, min: null, max: null } },
+      { ...data, extra: true },
+    ]) {
+      expect(jobExtractionSchema.safeParse(wrong).success).toBe(false);
+    }
+    expect(
+      extractJobResponseSchema.safeParse({ ...example, extra: 1 }).success,
+    ).toBe(false);
+    for (const salary of [
+      { ...data.salary, min: null },
+      { ...data.salary, max: null },
+    ]) {
+      expect(jobExtractionSchema.safeParse({ ...data, salary }).success).toBe(
+        true,
+      );
+    }
+  });
+});
