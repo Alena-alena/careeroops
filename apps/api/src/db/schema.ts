@@ -17,6 +17,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import type { JobExtraction } from '../ai/extraction.js';
+import type { SalaryView } from '../matching/salary.js';
 
 // Columns are camelCase here and snake_case in Postgres: `casing` in
 // drizzle.config.ts and in DbModule does the mapping
@@ -445,6 +446,13 @@ export const jobMatches = pgTable('job_matches', {
   role: text(),
   filteredBy: matchFilter(),
   computedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  // From the model's reading (M6): the pay, as written and per year in my
+  // currency, and whether even its top is below my minimum for the role
+  salary: jsonb().$type<SalaryView>(),
+  belowMin: boolean(),
+  // The extraction it was counted with (job_extractions.extracted_at): a
+  // new reading means it is counted again. Null: counted without one
+  extractedAt: timestamp({ withTimezone: true }),
 });
 
 export const llmCallStatus = pgEnum('llm_call_status', [

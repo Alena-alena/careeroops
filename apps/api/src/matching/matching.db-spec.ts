@@ -1,8 +1,16 @@
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
+import example from '../ai/extract-job.example.json' with { type: 'json' };
+import type { JobExtraction } from '../ai/extraction.js';
 import type { Pool } from 'pg';
 import { connectTestDb, resetTestDb } from '../../test/test-db.js';
 import type { Db } from '../db/db.module.js';
-import { companies, jobMatches, jobs, sources } from '../db/schema.js';
+import {
+  companies,
+  jobExtractions,
+  jobMatches,
+  jobs,
+  sources,
+} from '../db/schema.js';
 import { FeedRepository } from '../jobs/feed.repository.js';
 import type { FeedFilters } from '../jobs/feed.js';
 import {
@@ -171,6 +179,96 @@ describe('MatchingService (database)', () => {
     });
   });
 
+  it('recounts with the model reading, and again when it changes', async () => {
+    const id = await addJob('a');
+    await profiles.save(
+      {
+        ...input,
+        roles: [{ ...input.roles[0], minSalary: 60_000 }],
+      },
+      0,
+    );
+    await service.refresh();
+    expect(await matchOf(id)).toMatchObject({
+      location: 'fits',
+      extractedAt: null,
+      salary: null,
+    });
+
+    const read = (data: Partial<JobExtraction>) =>
+      db
+        .insert(jobExtractions)
+        .values({
+          jobId: id,
+          contentHash: 'a',
+          model: 'test',
+          promptVersion: 'extract_job/v1',
+          data: { ...(example.data as JobExtraction), ...data },
+        })
+        .onConflictDoUpdate({
+          target: jobExtractions.jobId,
+          set: {
+            data: { ...(example.data as JobExtraction), ...data },
+            extractedAt: sql`now()`,
+          },
+        });
+
+    // Baltic citizens only, and too little pay
+    await read({
+      allowed_countries: [],
+      allowed_regions: ['Baltics'],
+      salary: { min: 2000, max: 3000, currency: 'EUR', period: 'month' },
+    });
+    await service.refresh();
+    const first = await matchOf(id);
+    expect(first).toMatchObject({
+      location: 'no',
+      filteredBy: 'location',
+      belowMin: true,
+    });
+    expect(first.extractedAt).not.toBeNull();
+    expect(first.salary?.yearly).toEqual({
+      min: 24_000,
+      max: 36_000,
+      currency: 'EUR',
+    });
+
+    // Counted once: a refresh with nothing new leaves the row alone, the
+    // microseconds of extracted_at included
+    await service.refresh();
+    expect((await matchOf(id)).computedAt).toEqual(first.computedAt);
+
+    // A new reading is counted again
+    await read({ allowed_countries: ['Poland'], allowed_regions: [] });
+    await service.refresh();
+    expect(await matchOf(id)).toMatchObject({ location: 'fits' });
+
+    // The feed shows it
+    const [card] = await feed.feed(all, undefined, 1);
+    expect(card.match).toMatchObject({ readByAi: true, belowMin: false });
+  });
+
+  it('ignores a reading of older content', async () => {
+    const id = await addJob('a');
+    await db.insert(jobExtractions).values({
+      jobId: id,
+      contentHash: 'older',
+      model: 'test',
+      promptVersion: 'extract_job/v1',
+      data: {
+        ...(example.data as JobExtraction),
+        allowed_regions: ['Baltics'],
+        allowed_countries: [],
+      },
+    });
+    await profiles.save(input, 0);
+    await service.refresh();
+    expect(await matchOf(id)).toMatchObject({
+      location: 'fits',
+      extractedAt: null,
+    });
+  });
+
   it('never replaces a row counted from a newer profile with an older one', async () => {
     const id = await addJob('a');
     await profiles.save(input, 0);
@@ -182,6 +280,8 @@ describe('MatchingService (database)', () => {
       locationRaw: null,
       descriptionText: null,
       contentHash: 'a',
+      facts: null,
+      extractedAt: null,
     };
 
     await matches.save(1, [
@@ -194,6 +294,8 @@ describe('MatchingService (database)', () => {
           skills: [],
           role: null,
           filteredBy: null,
+          salary: null,
+          belowMin: null,
         },
       },
     ]);
@@ -209,6 +311,8 @@ describe('MatchingService (database)', () => {
       locationRaw: null,
       descriptionText: null,
       contentHash: 'a',
+      facts: null,
+      extractedAt: null,
     };
     await matches.save(1, [
       {
@@ -220,6 +324,8 @@ describe('MatchingService (database)', () => {
           skills: [],
           role: null,
           filteredBy: null,
+          salary: null,
+          belowMin: null,
         },
       },
     ]);
@@ -256,6 +362,9 @@ describe('MatchingService (database)', () => {
         skills: [{ name: 'Go', level: null }],
         role: 'Frontend Engineer',
         filteredBy: null,
+        salary: null,
+        belowMin: null,
+        readByAi: false,
       });
     });
 

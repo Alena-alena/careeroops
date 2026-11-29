@@ -107,6 +107,8 @@ export class ExtractionService implements OnApplicationBootstrap {
       }
     });
 
+    // The fit reads the new readings: location, work format and pay
+    if (result.extracted) await this.matching.refresh();
     this.logger.log(
       `Extracted ${result.extracted} of ${jobs.length} jobs` +
         (result.failed ? `, ${result.failed} failed` : '') +

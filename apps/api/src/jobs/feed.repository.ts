@@ -51,6 +51,13 @@ export type MatchView = {
   skills: (typeof jobMatches.$inferSelect)['skills'];
   role: string | null;
   filteredBy: (typeof jobMatches.$inferSelect)['filteredBy'];
+  // From the model's reading (M6): the pay, as written and per year in my
+  // currency, whether even its top is below my minimum, and whether the fit
+  // was counted with a reading at all (location and work format from it
+  // when it names them)
+  salary: (typeof jobMatches.$inferSelect)['salary'];
+  belowMin: boolean | null;
+  readByAi: boolean;
 };
 
 // One card of the feed
@@ -214,6 +221,9 @@ export class FeedRepository {
       matchSkills: jobMatches.skills,
       matchRole: jobMatches.role,
       matchFilteredBy: jobMatches.filteredBy,
+      matchSalary: jobMatches.salary,
+      matchBelowMin: jobMatches.belowMin,
+      matchExtractedAt: jobMatches.extractedAt,
     };
   }
 
@@ -518,6 +528,9 @@ function withApplication<
     matchSkills: MatchView['skills'] | null;
     matchRole: string | null;
     matchFilteredBy: MatchView['filteredBy'];
+    matchSalary: MatchView['salary'];
+    matchBelowMin: boolean | null;
+    matchExtractedAt: Date | null;
   },
 >({
   applicationStatus: status,
@@ -531,6 +544,9 @@ function withApplication<
   matchSkills: skills,
   matchRole: role,
   matchFilteredBy: filteredBy,
+  matchSalary: salary,
+  matchBelowMin: belowMin,
+  matchExtractedAt: extractedAt,
   ...job
 }: T) {
   return {
@@ -541,6 +557,16 @@ function withApplication<
     match:
       score === null || skills === null
         ? null
-        : { score, location, workMode, skills, role, filteredBy },
+        : {
+            score,
+            location,
+            workMode,
+            skills,
+            role,
+            filteredBy,
+            salary,
+            belowMin,
+            readByAi: extractedAt !== null,
+          },
   };
 }

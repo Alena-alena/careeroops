@@ -1,4 +1,4 @@
-import { matcher, type MatchProfile } from './score.js';
+import { type JobFacts, matcher, type MatchProfile } from './score.js';
 
 const profile: MatchProfile = {
   skills: [
@@ -88,5 +88,90 @@ describe('matcher', () => {
       filteredBy: null,
       role: null,
     });
+  });
+});
+
+describe('matcher with the model reading', () => {
+  const facts = (over: Partial<JobFacts> = {}): JobFacts => ({
+    allowedCountries: [],
+    allowedRegions: [],
+    workMode: 'unstated',
+    salary: null,
+    ...over,
+  });
+  const score = matcher({
+    ...profile,
+    currency: 'EUR',
+    minSalaries: { 'Frontend Engineer': 60_000 },
+  });
+
+  it('takes the countries the text allows over a wider location line', () => {
+    // The line says Poland; the text says Baltic citizens only
+    expect(
+      score({
+        ...job(),
+        facts: facts({ allowedRegions: ['Baltics'] }),
+      }),
+    ).toMatchObject({ location: 'no', filteredBy: 'location' });
+    // The line names nothing; the text allows the EU
+    expect(
+      score({
+        ...job({ locationRaw: 'Remote' }),
+        facts: facts({ allowedRegions: ['EU'] }),
+      }).location,
+    ).toBe('fits');
+  });
+
+  it('reads a country written another way and keeps an unknown one as a limit', () => {
+    expect(
+      score({ ...job(), facts: facts({ allowedCountries: ['Polska'] }) })
+        .location,
+    ).toBe('fits');
+    expect(
+      score({ ...job(), facts: facts({ allowedCountries: ['Atlantis'] }) })
+        .location,
+    ).toBe('no');
+  });
+
+  it('falls back to the location line when the reading names no place', () => {
+    expect(score({ ...job(), facts: facts() }).location).toBe('fits');
+  });
+
+  it('takes the work format it read, unless it says unstated', () => {
+    expect(
+      score({ ...job(), facts: facts({ workMode: 'hybrid' }) }).workMode,
+    ).toBe('hybrid');
+    expect(score({ ...job(), facts: facts() }).workMode).toBe('remote');
+  });
+
+  it('puts the pay in my currency per year and flags it below my minimum', () => {
+    const m = score({
+      ...job(),
+      facts: facts({
+        salary: { min: 2000, max: 3000, currency: 'EUR', period: 'month' },
+      }),
+    });
+    expect(m.salary?.yearly).toEqual({
+      min: 24_000,
+      max: 36_000,
+      currency: 'EUR',
+    });
+    expect(m.belowMin).toBe(true);
+  });
+
+  it('has no minimum to compare with when the title matches no role', () => {
+    const m = score({
+      ...job({ title: 'Data Engineer' }),
+      facts: facts({
+        salary: { min: 1, max: 2, currency: 'EUR', period: 'year' },
+      }),
+    });
+    expect(m.salary).not.toBeNull();
+    expect(m.belowMin).toBeNull();
+  });
+
+  it('is the old count without a reading', () => {
+    expect(score({ ...job(), facts: null })).toEqual(score(job()));
+    expect(score(job())).toMatchObject({ salary: null, belowMin: null });
   });
 });
