@@ -454,10 +454,14 @@ function FilterPill({
       <PopoverContent
         align="start"
         aria-label={`${label} filter`}
-        className="flex max-h-[min(440px,62vh)] w-[300px] flex-col gap-[9px] overflow-auto rounded-lg border bg-card p-3 shadow-[0_12px_32px_rgba(0,0,0,.14)] ring-0"
+        className="flex max-h-[min(440px,62vh)] w-[300px] flex-col gap-0 overflow-hidden rounded-lg border bg-card p-0 shadow-[0_12px_32px_rgba(0,0,0,.14)] ring-0"
       >
-        {children}
-        <div className="mt-0.5 flex items-center justify-between border-t pt-[9px]">
+        {/* Only the options scroll: Clear and Done stay at the bottom, and a
+            search box (Company) sticks to the top of this area */}
+        <div className="flex min-h-0 flex-1 flex-col gap-[9px] overflow-y-auto overscroll-contain px-3 pt-3 pb-[9px]">
+          {children}
+        </div>
+        <div className="flex shrink-0 items-center justify-between border-t px-3 pt-[9px] pb-3">
           {value ? <LinkButton onClick={onClear}>Clear</LinkButton> : <span />}
           <button type="button" onClick={() => setOpen(false)} className={cn(BTN_SM, BTN_ON)}>
             Done
@@ -573,14 +577,19 @@ function CompanyOptions({
     onChange(filters.company.includes(id) ? filters.company.filter((x) => x !== id) : [...filters.company, id])
   return (
     <>
-      <input
-        type="search"
-        value={q}
-        onChange={(e) => setQ(e.target.value)}
-        placeholder="Search companies"
-        aria-label="Search companies"
-        className={cn(INPUT, 'w-full')}
-      />
+      {/* Stays put while the list under it scrolls: a strip of the card's
+          background, up to the popover’s top edge (-top-3: past the list’s
+          padding), that rows slide under */}
+      <div className="sticky -top-3 z-10 -mt-3 bg-card pt-3">
+        <input
+          type="search"
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search companies"
+          aria-label="Search companies"
+          className={cn(INPUT, 'w-full')}
+        />
+      </div>
       <Options label="Companies">
         {rows.length === 0 ? (
           <p className="px-1.5 py-1.5 text-[12.5px] text-faint">

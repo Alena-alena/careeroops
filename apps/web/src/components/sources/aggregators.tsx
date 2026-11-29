@@ -203,7 +203,9 @@ export function Aggregators({ sources }: { sources: Source[] }) {
                   className={cn(SEG_ITEM, on && SEG_ON)}
                   onClick={() => setSeniority(on ? seniority.filter((l) => l !== level) : [...seniority, level])}
                 >
-                  {level}
+                  {/* A picked level is bold: its bold width is kept from the
+                      start, so picking one moves nothing around it */}
+                  <StableLabel variants={[<b key="on" className="font-semibold">{level}</b>]}>{level}</StableLabel>
                 </button>
               )
             })}

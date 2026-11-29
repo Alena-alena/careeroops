@@ -267,12 +267,16 @@ export function JobPage() {
             <p className="text-muted-foreground">The board sent no description for this job.</p>
           )}
           {/* A long list of allowed countries (an aggregator's remote job):
-              the header shows the count, the whole list is here */}
+              the header shows the count, the whole list is here, open, in a
+              muted box so it reads apart from the posting's text */}
           {j.locationRaw && shortLocation(j.locationRaw) !== j.locationRaw && (
-            <details className="text-sm text-muted-foreground">
-              <summary className="cursor-pointer text-foreground">{shortLocation(j.locationRaw)}: where you can work from</summary>
-              <p className="mt-1.5">{j.locationRaw.split(' · ')[1]}</p>
-            </details>
+            <section
+              aria-label="Where you can work from"
+              className="flex flex-col gap-1 rounded-[9px] bg-muted px-3.5 py-2.5 text-sm"
+            >
+              <h3 className="font-semibold text-foreground">{shortLocation(j.locationRaw)}: where you can work from</h3>
+              <p className="text-muted-foreground">{j.locationRaw.split(' · ')[1]}</p>
+            </section>
           )}
           <p className="text-[12.5px] text-faint">
             {j.source

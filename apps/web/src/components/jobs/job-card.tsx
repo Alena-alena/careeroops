@@ -23,7 +23,8 @@ export function JobCard({ job }: { job: JobListItem }) {
         <Logo name={job.company.name} />
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
           {job.isNew && (
-            <span className="text-[11px] font-bold tracking-[.05em] text-primary uppercase">New in the last sync</span>
+            // The same tag the job page shows
+            <span className={cn(PILL, 'mb-0.5 self-start bg-accent text-primary')}>New in the last sync</span>
           )}
           <Link
             to={`/feed/${job.id}`}

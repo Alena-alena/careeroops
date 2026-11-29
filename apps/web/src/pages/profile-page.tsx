@@ -292,7 +292,9 @@ export function ProfilePage() {
           </label>
         </section>
 
-        <section className={CARD}>
+        {/* Empty, it is as tall as the card next to it (the grid lines its
+            cards up at the top, so a full one keeps its own height) */}
+        <section className={cn(CARD, !p.skills.length && 'self-stretch')}>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[17px]">Skills</h2>
             <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'skill' })}>
@@ -335,7 +337,9 @@ export function ProfilePage() {
               </p>
             </>
           ) : (
-            <p className="text-muted-foreground">No skills yet. Add them with a level each.</p>
+            <p className="grid flex-1 place-items-center rounded-[10px] border border-dashed px-4 py-6 text-center text-muted-foreground">
+              No skills yet. Add them with a level each.
+            </p>
           )}
         </section>
       </div>
