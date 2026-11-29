@@ -258,6 +258,69 @@ describe('ExtractionService (database)', () => {
     expect(again).toHaveLength(6);
   });
 
+  it('stops on a provider outage without holding it against the jobs', async () => {
+    for (let i = 0; i < 4; i++) await addJob(`job ${i}`);
+    answer = async () => {
+      throw new AiError('llm_provider_error', 'rate limited', {
+        inputTokens: 0,
+        outputTokens: 0,
+        costUsd: 0,
+        attempts: 1,
+      });
+    };
+    for (let i = 0; i < 3; i++) {
+      expect((await service({ AI_CONCURRENCY: 1 }).refresh())?.stoppedBy).toBe(
+        'llm_provider_error',
+      );
+    }
+    // Three outages later every job is still worth reading
+    expect(await new ExtractionsRepository(db).stale(200, 30)).toHaveLength(4);
+  });
+
+  it('holds a timeout against the job, and stops after three in one run', async () => {
+    const now = Date.now();
+    await addJob('slow', { postedAt: new Date(now) });
+    for (let i = 0; i < 3; i++) {
+      await addJob(`job ${i}`, { postedAt: new Date(now - (i + 1) * DAY) });
+    }
+    answer = async (p) => {
+      if (p.title === 'slow') throw new AiError('ai_timeout', 'no answer');
+      return example as ExtractJobResponse;
+    };
+    // One slow posting doesn't stop the others
+    expect(await service({ AI_CONCURRENCY: 1 }).refresh()).toEqual({
+      extracted: 3,
+      failed: 1,
+      stoppedBy: null,
+    });
+    await service().refresh();
+    calls = [];
+    // Two timeouts: left alone
+    await service().refresh();
+    expect(calls).toEqual([]);
+
+    // Everything timing out: the service, not the jobs
+    await resetTestDb(db);
+    const [company] = await db
+      .insert(companies)
+      .values({ name: 'Acme' })
+      .returning();
+    companyId = company.id;
+    const [source] = await db
+      .insert(sources)
+      .values({ provider: 'greenhouse', boardId: 'acme', companyId })
+      .returning();
+    sourceId = source.id;
+    for (let i = 0; i < 6; i++) await addJob(`job ${i}`);
+    answer = async () => {
+      throw new AiError('ai_timeout', 'no answer');
+    };
+    calls = [];
+    const run = await service({ AI_CONCURRENCY: 1 }).refresh();
+    expect(run).toEqual({ extracted: 0, failed: 3, stoppedBy: 'ai_timeout' });
+    expect(calls).toHaveLength(3);
+  });
+
   it('does nothing without the AI service', async () => {
     await addJob('job');
     expect(await service({}, false).refresh()).toBeNull();

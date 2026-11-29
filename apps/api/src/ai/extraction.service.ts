@@ -6,13 +6,19 @@ import { AiService } from './ai.service.js';
 import { ExtractionsRepository } from './extractions.repository.js';
 
 // Errors that say nothing about the job: every next call would fail the
-// same way, so the run stops instead of spending or waiting on each job
+// same way, so the run stops instead of spending or waiting on each job.
+// Not counted against the job either (extractions.repository.ts)
 const STOPS_THE_RUN: AiErrorCode[] = [
   'ai_not_configured',
   'budget_exceeded',
   'ai_unavailable',
-  'ai_timeout',
+  'llm_provider_error',
+  'ai_bad_response',
 ];
+
+// A timeout counts against the job (one huge posting must not stop every
+// run), but this many in one run point at the service: the run stops
+const TIMEOUTS_PER_RUN = 3;
 
 export type ExtractionRun = {
   extracted: number;
@@ -75,6 +81,7 @@ export class ExtractionService implements OnApplicationBootstrap {
     const jobs = await this.repo.stale(this.maxPerRun, this.maxAgeDays);
     const result: ExtractionRun = { extracted: 0, failed: 0, stoppedBy: null };
     if (!jobs.length) return result;
+    let timeouts = 0;
 
     await pool(jobs, this.concurrency, async (job) => {
       if (result.stoppedBy) return;
@@ -88,8 +95,11 @@ export class ExtractionService implements OnApplicationBootstrap {
           return;
         }
         // The model couldn't read this one: logged by AiService, counted
-        // there towards MAX_FAILURES, and the run goes on
+        // towards MAX_FAILURES, and the run goes on
         result.failed++;
+        if (err.code === 'ai_timeout' && ++timeouts >= TIMEOUTS_PER_RUN) {
+          result.stoppedBy ??= err.code;
+        }
       }
     });
 

@@ -157,9 +157,9 @@ A job is read when all of these hold (`ExtractionsRepository.stale`):
 - **Recent:** posted (or first seen) in the last `EXTRACT_MAX_AGE_DAYS` (30). Older postings aren't worth money, and a first sync of a big board would otherwise read all of them.
 - **Past the title filter (M5):** its fit is counted for this content and the title matches a target role. The location rule doesn't keep a job from the model: reading places is what the model does better. With no profile saved, nothing is read.
 - **New or changed:** no extraction yet, or one of other content.
-- **Not hopeless:** fewer than 2 failed readings (the model's answer, not the service being down) since the content last changed. Without this, a posting the model can't read would cost money on every sync.
+- **Not hopeless:** fewer than 2 failed readings since the content last changed. Only failures that point at the posting count: an answer that failed the schema twice, or a timeout. Without this, a posting the model can't read would cost money on every sync, and one that always times out would hold up the rest.
 
-The newest `EXTRACT_MAX_PER_RUN` (200) go first, `AI_CONCURRENCY` (4) at a time, each through `AiService`, so the budget is checked before every call. A run stops at the first error that says nothing about the job (`budget_exceeded`, `ai_unavailable`, `ai_timeout`, `ai_not_configured`) instead of waiting on each job; the calls already in flight finish. What is left is read by the next run.
+The newest `EXTRACT_MAX_PER_RUN` (200) go first, `AI_CONCURRENCY` (4) at a time, each through `AiService`, so the budget is checked before every call. A run stops at the first error that says nothing about the job (`budget_exceeded`, `ai_unavailable`, `llm_provider_error`, `ai_bad_response`, `ai_not_configured`), or at the third timeout, instead of spending or waiting on each job; these don't count against the jobs, and the calls already in flight finish. What is left is read by the next run. A profile save starts a run too, since a new target role can let jobs past the title filter.
 
 ## Logs
 
