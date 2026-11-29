@@ -271,10 +271,10 @@ export function JobPage() {
               muted box so it reads apart from the posting's text */}
           {j.locationRaw && shortLocation(j.locationRaw) !== j.locationRaw && (
             <section
-              aria-label="Where you can work from"
+              aria-labelledby="work-from-title"
               className="flex flex-col gap-1 rounded-[9px] bg-muted px-3.5 py-2.5 text-sm"
             >
-              <h3 className="font-semibold text-foreground">{shortLocation(j.locationRaw)}: where you can work from</h3>
+              <h3 id="work-from-title" className="font-semibold text-foreground">{shortLocation(j.locationRaw)}: where you can work from</h3>
               <p className="text-muted-foreground">{j.locationRaw.split(' · ')[1]}</p>
             </section>
           )}

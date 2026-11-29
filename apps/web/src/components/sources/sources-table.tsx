@@ -303,12 +303,12 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
       <Table className="min-w-[800px] table-fixed">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[124px]">Source</TableHead>
+            <TableHead className="w-[120px]">Source</TableHead>
             <TableHead>Board</TableHead>
             <TableHead className="w-[88px] text-right">Open jobs</TableHead>
             {/* pl-6: room between the right-aligned numbers and this column */}
             <TableHead className="w-[200px] pl-6">Last sync</TableHead>
-            <TableHead className="w-[100px]">
+            <TableHead className="w-[104px]">
               <HeadTip tip="Turn off to pause: the radar skips the source and its jobs stay in the feed as they were. A source that fails 3 days in a row gets a hint; it is never paused automatically.">
                 Watching
               </HeadTip>
