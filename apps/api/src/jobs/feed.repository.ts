@@ -21,6 +21,7 @@ import {
   companies,
   exchangeRates,
   ingestRuns,
+  jobExtractions,
   jobMatches,
   jobSnapshots,
   jobs,
@@ -29,6 +30,9 @@ import {
   targetRoles,
 } from '../db/schema.js';
 import type { StoredSalary } from '../matching/salary.js';
+import type { Level, Role } from '../eval/baseline.js';
+import { LEVELS, ROLES } from '../eval/baseline.js';
+import type { JobExtraction } from '../ai/extraction.js';
 import {
   likePattern,
   POSTED_DAYS,
@@ -105,6 +109,14 @@ export type JobDetail = JobListItem & {
   copies: { provider: Provider; applyUrl: string }[];
   // This job is itself such a copy: the job the feed shows instead
   duplicateOfId: number | null;
+  // What the model read out of the posting's current content (M6): the
+  // "What the job asks for" block. Null until it is read
+  reading: {
+    data: JobExtraction;
+    model: string;
+    promptVersion: string;
+    extractedAt: Date;
+  } | null;
   // The posting as I applied to it, when it has changed since; null if it
   // hasn't or I haven't applied
   appliedVersion: {
@@ -120,6 +132,14 @@ export type JobDetail = JobListItem & {
 
 export type Facets = {
   companies: { id: number; name: string; count: number }[];
+  // From the model's reading (M6): jobs by role family, by level (a range
+  // counts for both of its levels), by work format, and by pay
+  roles: Record<Role, number>;
+  levels: Record<Level, number>;
+  workModes: Record<'remote' | 'hybrid' | 'office', number>;
+  pay: { stated: number; notBelow: number };
+  // Jobs with a reading of their current content, under the other filters
+  read: number;
   // Jobs by location label; all 0 while my profile names no countries
   locations: Record<'fits' | 'unclear' | 'no', number>;
   statuses: { value: StatusFilter; count: number }[];
@@ -133,7 +153,23 @@ export type Facets = {
 // A facet ignores its own filter: the company list shows how many jobs each
 // company has under the other filters, so picking a second company is
 // still possible after picking one
-type FacetName = 'company' | 'status' | 'posted' | 'new' | 'location';
+type FacetName =
+  | 'company'
+  | 'status'
+  | 'posted'
+  | 'new'
+  | 'location'
+  | 'role'
+  | 'level'
+  | 'workMode'
+  | 'pay';
+
+// The model's reading of the job's current content (job_extractions), or
+// null: a reading of older content no longer describes the job
+const reading = sql`(select ${jobExtractions.data} from ${jobExtractions} where ${jobExtractions.jobId} = ${jobs.id} and ${jobExtractions.contentHash} = ${jobs.contentHash})`;
+const readRole = sql`(${reading}->>'role_family')`;
+const hasLevel = (levels: readonly Level[]) =>
+  sql`exists (select 1 from jsonb_array_elements_text(${reading}->'level') as l(v) where ${inArray(sql`l.v`, [...levels])})`;
 
 // The date the feed filters "posted within" on: the board's own date when it
 // gives one, else the day the radar first saw the job
@@ -232,6 +268,17 @@ export class FeedRepository {
       f.location && skip !== 'location'
         ? eq(jobMatches.location, f.location)
         : undefined,
+      f.role?.length && skip !== 'role' ? inArray(readRole, f.role) : undefined,
+      f.level?.length && skip !== 'level' ? hasLevel(f.level) : undefined,
+      f.workMode && skip !== 'workMode'
+        ? eq(jobMatches.workMode, f.workMode)
+        : undefined,
+      f.pay === 'stated' && skip !== 'pay'
+        ? isNotNull(jobMatches.salary)
+        : undefined,
+      f.pay === 'not_below' && skip !== 'pay'
+        ? sql`${belowMin} is not true`
+        : undefined,
     );
   }
 
@@ -329,90 +376,149 @@ export class FeedRepository {
       sql<number>`count(*) filter (where ${jobMatches.location} = ${value})`.mapWith(
         Number,
       );
-    const [byCompany, byStatus, [posted], [fresh], [totals], [locations]] =
-      await Promise.all([
-        this.db
-          .select({ id: companies.id, name: companies.name, count: count() })
-          .from(jobs)
-          .innerJoin(companies, eq(companies.id, jobs.companyId))
-          .leftJoin(applications, eq(applications.jobId, jobs.id))
-          .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
-          .where(this.where(filters, 'company'))
-          .groupBy(companies.id, companies.name)
-          .orderBy(desc(count()), companies.name),
-        this.db
-          .select({ value: statusValue, count: count() })
-          .from(jobs)
-          .innerJoin(companies, eq(companies.id, jobs.companyId))
-          .leftJoin(applications, eq(applications.jobId, jobs.id))
-          .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
-          .where(this.where(filters, 'status'))
-          .groupBy(statusValue),
-        // One pass, three counts
-        this.db
-          .select({
-            '1d': countSince(1),
-            '7d': countSince(7),
-            '30d': countSince(30),
-          })
-          .from(jobs)
-          .innerJoin(companies, eq(companies.id, jobs.companyId))
-          .leftJoin(applications, eq(applications.jobId, jobs.id))
-          .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
-          .where(this.where(filters, 'posted')),
-        this.db
-          .select({
-            count: sql<number>`count(*) filter (where ${this.isNew()})`.mapWith(
+    const counted = (where: SQL) =>
+      sql<number>`count(*) filter (where ${where})`.mapWith(Number);
+    const [
+      byCompany,
+      byStatus,
+      [posted],
+      [fresh],
+      [totals],
+      [locations],
+      [roles],
+      [levels],
+      [workModes],
+      [pay],
+    ] = await Promise.all([
+      this.db
+        .select({ id: companies.id, name: companies.name, count: count() })
+        .from(jobs)
+        .innerJoin(companies, eq(companies.id, jobs.companyId))
+        .leftJoin(applications, eq(applications.jobId, jobs.id))
+        .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
+        .where(this.where(filters, 'company'))
+        .groupBy(companies.id, companies.name)
+        .orderBy(desc(count()), companies.name),
+      this.db
+        .select({ value: statusValue, count: count() })
+        .from(jobs)
+        .innerJoin(companies, eq(companies.id, jobs.companyId))
+        .leftJoin(applications, eq(applications.jobId, jobs.id))
+        .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
+        .where(this.where(filters, 'status'))
+        .groupBy(statusValue),
+      // One pass, three counts
+      this.db
+        .select({
+          '1d': countSince(1),
+          '7d': countSince(7),
+          '30d': countSince(30),
+        })
+        .from(jobs)
+        .innerJoin(companies, eq(companies.id, jobs.companyId))
+        .leftJoin(applications, eq(applications.jobId, jobs.id))
+        .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
+        .where(this.where(filters, 'posted')),
+      this.db
+        .select({
+          count: sql<number>`count(*) filter (where ${this.isNew()})`.mapWith(
+            Number,
+          ),
+        })
+        .from(jobs)
+        .innerJoin(companies, eq(companies.id, jobs.companyId))
+        .leftJoin(applications, eq(applications.jobId, jobs.id))
+        .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
+        .where(this.where(filters, 'new')),
+      // "N of M jobs": N under every filter, M under none but closed (the
+      // same jobs the feed would show with every filter reset)
+      this.db
+        .select({
+          matching:
+            sql<number>`count(*) filter (where ${this.where(filters) ?? sql`true`})`.mapWith(
               Number,
             ),
-          })
-          .from(jobs)
-          .innerJoin(companies, eq(companies.id, jobs.companyId))
-          .leftJoin(applications, eq(applications.jobId, jobs.id))
-          .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
-          .where(this.where(filters, 'new')),
-        // "N of M jobs": N under every filter, M under none but closed (the
-        // same jobs the feed would show with every filter reset)
-        this.db
-          .select({
-            matching:
-              sql<number>`count(*) filter (where ${this.where(filters) ?? sql`true`})`.mapWith(
-                Number,
-              ),
-            all: count(),
-          })
-          .from(jobs)
-          .innerJoin(companies, eq(companies.id, jobs.companyId))
-          .leftJoin(applications, eq(applications.jobId, jobs.id))
-          .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
-          .where(
-            this.where({
-              q: undefined,
-              new: false,
-              closed: filters.closed,
-              notInterested: 'show',
-            }),
-          ),
-        this.db
-          .select({
-            fits: countLocation('fits'),
-            unclear: countLocation('unclear'),
-            no: countLocation('no'),
-          })
-          .from(jobs)
-          .innerJoin(companies, eq(companies.id, jobs.companyId))
-          .leftJoin(applications, eq(applications.jobId, jobs.id))
-          .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
-          .where(this.where(filters, 'location')),
-      ]);
+          all: count(),
+        })
+        .from(jobs)
+        .innerJoin(companies, eq(companies.id, jobs.companyId))
+        .leftJoin(applications, eq(applications.jobId, jobs.id))
+        .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
+        .where(
+          this.where({
+            q: undefined,
+            new: false,
+            closed: filters.closed,
+            notInterested: 'show',
+          }),
+        ),
+      this.db
+        .select({
+          fits: countLocation('fits'),
+          unclear: countLocation('unclear'),
+          no: countLocation('no'),
+        })
+        .from(jobs)
+        .innerJoin(companies, eq(companies.id, jobs.companyId))
+        .leftJoin(applications, eq(applications.jobId, jobs.id))
+        .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
+        .where(this.where(filters, 'location')),
+      this.facetCounts(
+        filters,
+        'role',
+        Object.fromEntries(
+          ROLES.map((r) => [r, counted(sql`${readRole} = ${r}`)]),
+        ) as Record<Role, SQL<number>>,
+      ),
+      this.facetCounts(
+        filters,
+        'level',
+        Object.fromEntries(
+          LEVELS.map((l) => [l, counted(hasLevel([l]))]),
+        ) as Record<Level, SQL<number>>,
+      ),
+      this.facetCounts(filters, 'workMode', {
+        remote: counted(sql`${jobMatches.workMode} = 'remote'`),
+        hybrid: counted(sql`${jobMatches.workMode} = 'hybrid'`),
+        office: counted(sql`${jobMatches.workMode} = 'office'`),
+      }),
+      this.facetCounts(filters, 'pay', {
+        stated: counted(sql`${jobMatches.salary} is not null`),
+        notBelow: counted(sql`${belowMin} is not true`),
+        read: counted(sql`${reading} is not null`),
+      }),
+    ]);
+    const { read, ...payCounts } = pay;
     return {
       companies: byCompany,
+      roles,
+      levels,
+      workModes,
+      pay: payCounts,
+      read,
       locations,
       statuses: byStatus,
       posted,
       new: fresh.count,
       ...totals,
     };
+  }
+
+  // One pass over the feed's joins with every filter but `skip`, counting
+  // each of `counts`
+  private async facetCounts<K extends string>(
+    filters: FeedFilters,
+    skip: FacetName,
+    counts: Record<K, SQL<number>>,
+  ): Promise<[Record<K, number>]> {
+    const rows = await this.db
+      .select(counts as Record<string, SQL<number>>)
+      .from(jobs)
+      .innerJoin(companies, eq(companies.id, jobs.companyId))
+      .leftJoin(applications, eq(applications.jobId, jobs.id))
+      .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
+      .where(this.where(filters, skip));
+    return rows as [Record<K, number>];
   }
 
   async findById(id: number): Promise<JobDetail | null> {
@@ -437,6 +543,10 @@ export class FeedRepository {
           provider: sources.provider,
           boardId: sources.boardId,
         },
+        readingData: jobExtractions.data,
+        readingModel: jobExtractions.model,
+        readingPromptVersion: jobExtractions.promptVersion,
+        readingAt: jobExtractions.extractedAt,
       })
       .from(jobs)
       .innerJoin(companies, eq(companies.id, jobs.companyId))
@@ -444,6 +554,14 @@ export class FeedRepository {
       .leftJoin(jobMatches, eq(jobMatches.jobId, jobs.id))
       .leftJoin(sources, eq(sources.id, jobs.sourceId))
       .leftJoin(jobSnapshots, eq(jobSnapshots.jobId, jobs.id))
+      // Only a reading of the current content describes the job
+      .leftJoin(
+        jobExtractions,
+        and(
+          eq(jobExtractions.jobId, jobs.id),
+          eq(jobExtractions.contentHash, jobs.contentHash),
+        ),
+      )
       .where(eq(jobs.id, id));
     if (!row) return null;
     const copies = await this.db
@@ -453,7 +571,25 @@ export class FeedRepository {
       // Only copies still listed: a closed one would link to a gone page
       .where(and(eq(jobs.duplicateOfId, id), isNull(jobs.closedAt)))
       .orderBy(jobs.id);
-    const { contentHash, contentChangedAt, snapshot, ...job } = row;
+    const {
+      contentHash,
+      contentChangedAt,
+      snapshot,
+      readingData,
+      readingModel,
+      readingPromptVersion,
+      readingAt,
+      ...job
+    } = row;
+    const reading =
+      readingData && readingModel && readingPromptVersion && readingAt
+        ? {
+            data: readingData,
+            model: readingModel,
+            promptVersion: readingPromptVersion,
+            extractedAt: readingAt,
+          }
+        : null;
     // Shown only when the posting differs from what I applied to. Hashes,
     // not dates: a sync running while I applied stamps its change with its
     // start, before my snapshot. (A snapshot moved from an aggregator copy
@@ -469,7 +605,7 @@ export class FeedRepository {
             applyUrl: snapshot.applyUrl,
           }
         : null;
-    return { ...withApplication(job), copies, appliedVersion };
+    return { ...withApplication(job), copies, reading, appliedVersion };
   }
 
   async exists(id: number): Promise<boolean> {

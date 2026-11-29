@@ -4,7 +4,16 @@ import { Link } from 'react-router'
 import { StableLabel } from '@/components/stable-label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { activeCount, BLANK, type FeedFilters } from '@/lib/feed-filters'
-import { LOCATIONS, POSTED, STATUSES, type Facets } from '@/lib/jobs'
+import {
+  LEVEL_NAMES,
+  LOCATIONS,
+  PAY_FILTERS,
+  POSTED,
+  ROLE_FAMILIES,
+  STATUSES,
+  WORK_MODE_NAMES,
+  type Facets,
+} from '@/lib/jobs'
 import { BTN_ON, BTN_SM, INPUT, LINK_BTN, MAIN_BLEED_X, MAIN_PAD_X, SELECT } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
@@ -67,6 +76,62 @@ export function FilterBar({ filters, onChange, facets }: Props) {
       </div>
 
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Filters">
+        <FilterPill label="Role" value={picked(filters.role, ROLE_FAMILIES)} onClear={() => set({ role: [] })}>
+          <Options label="Role">
+            {ROLE_FAMILIES.map(([value, label]) => (
+              <Option
+                key={value}
+                on={filters.role.includes(value)}
+                count={facets?.roles?.[value]}
+                onClick={() => set({ role: toggled(filters.role, value) })}
+              >
+                {label}
+              </Option>
+            ))}
+          </Options>
+          <AiNote facets={facets} />
+        </FilterPill>
+
+        <FilterPill label="Level" value={picked(filters.level, LEVEL_NAMES)} onClear={() => set({ level: [] })}>
+          <Options label="Level">
+            {LEVEL_NAMES.map(([value, label]) => (
+              <Option
+                key={value}
+                on={filters.level.includes(value)}
+                count={facets?.levels?.[value]}
+                onClick={() => set({ level: toggled(filters.level, value) })}
+              >
+                {label}
+              </Option>
+            ))}
+          </Options>
+          <p className="text-[12.5px] text-faint">A “Middle/Senior” posting counts for both levels.</p>
+          <AiNote facets={facets} />
+        </FilterPill>
+
+        <FilterPill
+          label="Work format"
+          value={WORK_MODE_NAMES.find(([v]) => v === filters.workMode)?.[1]}
+          onClear={() => set({ workMode: null })}
+        >
+          <Options label="Work format">
+            {[[null, 'Any format'] as const, ...WORK_MODE_NAMES].map(([value, label]) => (
+              <Option
+                key={label}
+                radio
+                on={filters.workMode === value}
+                count={value ? facets?.workModes?.[value] : undefined}
+                onClick={() => set({ workMode: value })}
+              >
+                {label}
+              </Option>
+            ))}
+          </Options>
+          <p className="text-[12.5px] text-faint">
+            As the AI read it from the posting; for a job not read yet, from its title and location line.
+          </p>
+        </FilterPill>
+
         <FilterPill
           label="Location"
           value={LOCATIONS.find(([v]) => v === filters.location)?.[1]}
@@ -97,6 +162,36 @@ export function FilterBar({ filters, onChange, facets }: Props) {
             ) : (
               'Read by code from the job’s location line against the countries in your profile.'
             )}
+          </p>
+        </FilterPill>
+
+        <FilterPill
+          label="Pay"
+          value={PAY_FILTERS.find(([v]) => v === filters.pay)?.[1]}
+          onClear={() => set({ pay: null })}
+        >
+          <Options label="Pay">
+            {[[null, 'Any pay'] as const, ...PAY_FILTERS].map(([value, label]) => (
+              <Option
+                key={label}
+                radio
+                on={filters.pay === value}
+                count={
+                  value === 'stated' ? facets?.pay?.stated : value === 'not_below' ? facets?.pay?.notBelow : undefined
+                }
+                onClick={() => set({ pay: value })}
+              >
+                {label}
+              </Option>
+            ))}
+          </Options>
+          <p className="text-[12.5px] text-faint">
+            “Not below my minimum” hides only jobs whose pay, in your currency at today’s exchange rate, is under the
+            minimum of the matched target role in your{' '}
+            <Link to="/profile" className="text-primary">
+              profile
+            </Link>
+            . Jobs that don’t say stay.
           </p>
         </FilterPill>
 
@@ -196,6 +291,27 @@ export function FilterBar({ filters, onChange, facets }: Props) {
         </span>
       </div>
     </div>
+  )
+}
+
+// A multi-select's pill text: one or two names, else how many
+function picked<T extends string>(values: T[], names: [T, string][]): string | undefined {
+  if (!values.length) return undefined
+  if (values.length > 2) return `${values.length} selected`
+  return values.map((v) => names.find(([n]) => n === v)?.[1] ?? v).join(', ')
+}
+
+const toggled = <T,>(values: T[], value: T): T[] =>
+  values.includes(value) ? values.filter((v) => v !== value) : [...values, value]
+
+// Under the filters the model's reading feeds: where the values come from,
+// and how much of the feed it has read
+function AiNote({ facets }: { facets: Facets | undefined }) {
+  return (
+    <p className="text-[12.5px] text-faint">
+      Read by AI from each posting after a sync. A job not read yet matches none of these.
+      {facets?.read !== undefined && ` ${facets.read} read so far.`}
+    </p>
   )
 }
 

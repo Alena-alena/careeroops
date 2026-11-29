@@ -1,6 +1,7 @@
 import { BadRequestException } from '@nestjs/common';
 import { z } from 'zod';
-import { applicationStatus, locationFit } from '../db/schema.js';
+import { applicationStatus, locationFit, workMode } from '../db/schema.js';
+import { LEVELS, ROLES } from '../eval/baseline.js';
 
 const INT_MAX = 2_147_483_647;
 
@@ -47,6 +48,25 @@ export const feedFilters = z.object({
   closed: z.enum(['hide', 'include', 'only']).default('hide'),
   // The location label code gave the job against my countries
   location: z.enum(locationFit.enumValues).optional(),
+  // From the model's reading (M6): one or more role families and levels
+  // (?role=frontend&role=fullstack); a job not read yet matches none
+  role: z
+    .preprocess(
+      (v) => (v === undefined ? undefined : [v].flat()),
+      z.array(z.enum(ROLES)).max(ROLES.length),
+    )
+    .optional(),
+  level: z
+    .preprocess(
+      (v) => (v === undefined ? undefined : [v].flat()),
+      z.array(z.enum(LEVELS)).max(LEVELS.length),
+    )
+    .optional(),
+  // The work format, the model's when it read one, else the location line's
+  workMode: z.enum(workMode.enumValues).optional(),
+  // stated: the posting names a pay; not_below: hide the jobs whose pay is
+  // known to be below my minimum (unknown pay stays)
+  pay: z.enum(['stated', 'not_below']).optional(),
 });
 export type FeedFilters = z.infer<typeof feedFilters>;
 

@@ -3,7 +3,8 @@ import { useQuery } from '@tanstack/react-query'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { SentWith, StatusButtons } from '@/components/jobs/status-buttons'
 import { PageTitle } from '@/components/page-title'
-import { FitScore, LocationPill, RuleNote, SkillsRow } from '@/components/jobs/fit'
+import { AsksFor } from '@/components/jobs/asks-for'
+import { BelowMinPill, FitScore, LocationPill, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { Logo } from '@/components/jobs/job-card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSaveApplication } from '@/hooks/use-save-application'
@@ -223,6 +224,7 @@ export function JobPage() {
                 <LocationPill match={j.match} />
               )}
               {j.match.role && <span className={cn(PILL, 'bg-accent text-primary')}>Target role: {j.match.role}</span>}
+              <BelowMinPill match={j.match} />
             </div>
             <RuleNote job={j} match={j.match} />
             <SkillsRow match={j.match} />
@@ -234,6 +236,8 @@ export function JobPage() {
 
       {/* The prototype's .cols: the posting, and a 300px column for my notes */}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-4">
+        <AsksFor job={j} skills={profile.data?.skills ?? []} />
         <section className={CARD}>
           <h2 className="text-[17px]">The posting</h2>
           {/* Above the text, not under it: a posting is long, and this is
@@ -278,6 +282,7 @@ export function JobPage() {
             last seen on the board {formatDate(j.lastSeenAt)}
           </p>
         </section>
+        </div>
         <NoteCard job={j} />
       </div>
     </Page>

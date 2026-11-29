@@ -61,3 +61,43 @@ export function shortLocation(raw: string | null): string | null {
   const places = list?.split(', ') ?? []
   return places.length <= 4 ? raw : `${mode} · ${places.length} countries`
 }
+
+const PER = { year: 'a year', month: 'a month', day: 'a day', hour: 'an hour' } as const
+
+// A number in a currency, short: "€70k", "PLN 15,000", "$45". An unknown
+// code (Intl refuses it) is written after the number
+function money(n: number, currency: string, compact: boolean): string {
+  try {
+    return new Intl.NumberFormat('en-GB', {
+      style: 'currency',
+      currency,
+      notation: compact ? 'compact' : 'standard',
+      maximumFractionDigits: compact ? 1 : 0,
+    }).format(n)
+  } catch {
+    return `${Math.round(n).toLocaleString('en-GB')} ${currency}`
+  }
+}
+
+// A range as the posting writes it: "€35–45 an hour", "from PLN 15,000 a
+// month", "up to $120k a year". Compact from 10,000 up, where "k" reads
+// better than the digits.
+export function formatRange(
+  min: number | null,
+  max: number | null,
+  currency: string,
+  period: keyof typeof PER,
+): string {
+  const top = max ?? min ?? 0
+  const compact = top >= 10_000
+  const f = (n: number) => money(n, currency, compact)
+  const range =
+    min !== null && max !== null && min !== max
+      ? `${f(min)}–${f(max).replace(/^[^\d]+/, '')}`
+      : min !== null && max === null
+        ? `from ${f(min)}`
+        : min === null && max !== null
+          ? `up to ${f(max)}`
+          : f(top)
+  return `${range} ${PER[period]}`
+}

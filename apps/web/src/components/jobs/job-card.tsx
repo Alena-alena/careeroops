@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { FitScore, LocationPill, RuleNote, SkillsRow } from '@/components/jobs/fit'
+import { BelowMinPill, FitScore, LocationPill, PayLine, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { StatusButtons } from '@/components/jobs/status-buttons'
 import { daysAgo, formatDate, safeUrl, shortLocation } from '@/lib/format'
 import { aggregatorOf, type JobListItem } from '@/lib/jobs'
@@ -45,12 +45,14 @@ export function JobCard({ job }: { job: JobListItem }) {
       {/* Exceptions only, as in the prototype: a pill appears when something is off */}
       {/* A location that doesn't fit always comes with the location rule's
           note, which says so: the pill is for an unclear one */}
-      {(job.closedAt || match?.location === 'unclear') && (
+      {(job.closedAt || match?.location === 'unclear' || match?.belowMin) && (
         <div className="flex flex-wrap gap-2">
           {job.closedAt && <span className={cn(PILL, 'bg-bad-bg text-bad')}>Closed {formatDate(job.closedAt)}</span>}
           {match?.location === 'unclear' && <LocationPill match={match} />}
+          {match && <BelowMinPill match={match} />}
         </div>
       )}
+      {match?.salary && <PayLine match={match} />}
       {match && <RuleNote job={job} match={match} />}
       {match && <SkillsRow match={match} />}
       {job.application?.note && (

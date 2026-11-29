@@ -31,6 +31,64 @@ export type Match = {
   role: string | null
   // The rule that set the job aside, if one did
   filteredBy: 'location' | 'role' | null
+  // From the model's reading (M6); missing from an older API
+  salary?: SalaryView | null
+  // Even the top of the pay is below my minimum for the matched role; null
+  // when the pay, its exchange rate or my minimum is unknown
+  belowMin?: boolean | null
+  // Counted with the model's reading
+  readByAi?: boolean
+}
+
+export type PayPeriod = 'year' | 'month' | 'day' | 'hour'
+
+// The pay as the posting writes it, per year in its own currency, and per
+// year in mine at the latest ECB rate (null: no rate for its currency)
+export type SalaryView = {
+  min: number | null
+  max: number | null
+  currency: string
+  period: PayPeriod
+  yearlyMin: number | null
+  yearlyMax: number | null
+  inMyCurrency: { min: number | null; max: number | null; currency: string; rateDate: string | null } | null
+}
+
+export type RoleFamily =
+  | 'frontend'
+  | 'backend'
+  | 'fullstack'
+  | 'mobile'
+  | 'ai'
+  | 'data'
+  | 'devops'
+  | 'architect'
+  | 'solutions'
+  | 'design'
+  | 'management'
+  | 'other_tech'
+  | 'non_tech'
+export type Level = 'junior' | 'mid' | 'senior' | 'staff' | 'principal' | 'lead' | 'unstated'
+export type WorkMode = 'remote' | 'hybrid' | 'office'
+export type PayFilter = 'stated' | 'not_below'
+
+// What the model read out of a posting (apps/api/src/ai/extraction.ts)
+export type Reading = {
+  data: {
+    role_family: RoleFamily
+    level: Level[]
+    work_mode: WorkMode | 'unstated'
+    allowed_countries: string[]
+    allowed_regions: string[]
+    salary: { min: number | null; max: number | null; currency: string; period: PayPeriod } | null
+    // Each group: alternatives, any of which will do
+    must_have: string[][]
+    nice_to_have: string[][]
+    summary: string
+  }
+  model: string
+  promptVersion: string
+  extractedAt: string
 }
 
 export type JobListItem = {
@@ -59,6 +117,9 @@ export type JobDetail = JobListItem & {
   copies: { provider: Provider; applyUrl: string }[]
   // This job is itself such a copy: the job the feed shows instead
   duplicateOfId: number | null
+  // What the model read out of the current posting; null until it is read,
+  // missing from an older API
+  reading?: Reading | null
   // The posting as I applied to it, when it has changed since
   appliedVersion: {
     savedAt: string
@@ -82,6 +143,13 @@ export type Facets = {
   // the fit score (not restarted after a pull) leaves it out, and the
   // filter bar must not crash on that
   locations?: Record<LocationFit, number>
+  // From the model's reading (M6); optional for the same reason
+  roles?: Record<RoleFamily, number>
+  levels?: Record<Level, number>
+  workModes?: Record<WorkMode, number>
+  pay?: { stated: number; notBelow: number }
+  // Jobs the model has read, under the other filters
+  read?: number
   new: number
   matching: number
   all: number
@@ -99,6 +167,43 @@ export const LOCATIONS: [LocationFit, string][] = [
   ['fits', 'Fits my countries'],
   ['unclear', 'Unclear'],
   ['no', 'Doesn’t fit'],
+]
+
+export const ROLE_FAMILIES: [RoleFamily, string][] = [
+  ['frontend', 'Frontend'],
+  ['backend', 'Backend'],
+  ['fullstack', 'Full-stack'],
+  ['mobile', 'Mobile'],
+  ['ai', 'AI / ML'],
+  ['data', 'Data'],
+  ['devops', 'DevOps / Platform'],
+  ['architect', 'Architect'],
+  ['solutions', 'Solutions / Sales eng.'],
+  ['design', 'Design'],
+  ['management', 'Management'],
+  ['other_tech', 'Other tech'],
+  ['non_tech', 'Not tech'],
+]
+
+export const LEVEL_NAMES: [Level, string][] = [
+  ['junior', 'Junior'],
+  ['mid', 'Mid'],
+  ['senior', 'Senior'],
+  ['staff', 'Staff'],
+  ['principal', 'Principal'],
+  ['lead', 'Lead'],
+  ['unstated', 'Not stated'],
+]
+
+export const WORK_MODE_NAMES: [WorkMode, string][] = [
+  ['remote', 'Remote'],
+  ['hybrid', 'Hybrid'],
+  ['office', 'Office'],
+]
+
+export const PAY_FILTERS: [PayFilter, string][] = [
+  ['stated', 'Pay stated'],
+  ['not_below', 'Not below my minimum'],
 ]
 
 export type Sort = 'new' | 'fit'
