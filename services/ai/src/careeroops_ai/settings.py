@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -31,6 +32,9 @@ class Settings(BaseSettings):
     port: int = 8000
     # Restart on code changes (development only)
     reload: bool = False
+    # Who answers model calls. Only the fake provider for now (free, offline,
+    # a fixed answer); OpenAI joins at the end of M6
+    provider: Literal["fake"] = "fake"
 
 
 @lru_cache
