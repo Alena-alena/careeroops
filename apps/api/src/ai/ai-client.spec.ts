@@ -199,3 +199,39 @@ describe('AiClient errors', () => {
     expect(err.message).not.toContain('SECRET POSTING TEXT');
   });
 });
+
+describe('AiClient edge cases', () => {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  beforeEach(() => vi.stubGlobal('fetch', fetch));
+  afterEach(() => {
+    fetch.mockReset();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps what a paid answer outside the contract spent', async () => {
+    fetch.mockResolvedValue(
+      json({ ...example, data: { ...example.data, role_family: 'robotics' } }),
+    );
+    const err = await caught(new AiClient(config()).extractJob(posting));
+    expect(err.code).toBe('ai_bad_response');
+    expect(err.message).toContain('data.role_family');
+    expect(err.spent).toEqual({
+      inputTokens: example.input_tokens,
+      outputTokens: example.output_tokens,
+      costUsd: example.cost_usd,
+      attempts: example.attempts,
+    });
+  });
+
+  it('never cuts an emoji in half', async () => {
+    fetch.mockResolvedValue(json(example));
+    await new AiClient(config()).extractJob({
+      ...posting,
+      text: 'x'.repeat(39_999) + '😀' + 'tail',
+    });
+    const { text } = JSON.parse(fetch.mock.calls[0][1]?.body as string) as {
+      text: string;
+    };
+    expect(text).toBe('x'.repeat(39_999));
+  });
+});

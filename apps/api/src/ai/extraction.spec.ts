@@ -34,8 +34,22 @@ describe('the contract with the AI service', () => {
       { ...data, must_have: [[]] },
       { ...data, salary: { ...data.salary, currency: 'euro' } },
       { ...data, summary: 'x'.repeat(401) },
+      { ...data, salary: { ...data.salary, min: 50, max: 10 } },
+      { ...data, salary: { ...data.salary, min: null, max: null } },
+      { ...data, extra: true },
     ]) {
       expect(jobExtractionSchema.safeParse(wrong).success).toBe(false);
+    }
+    expect(
+      extractJobResponseSchema.safeParse({ ...example, extra: 1 }).success,
+    ).toBe(false);
+    for (const salary of [
+      { ...data.salary, min: null },
+      { ...data.salary, max: null },
+    ]) {
+      expect(jobExtractionSchema.safeParse({ ...data, salary }).success).toBe(
+        true,
+      );
     }
   });
 });

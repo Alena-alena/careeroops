@@ -5,6 +5,8 @@ import {
   type ExtractJobResponse,
   extractJobResponseSchema,
   llmErrorSchema,
+  type Usage,
+  usageSchema,
 } from './extraction.js';
 
 export type AiErrorCode =
@@ -79,19 +81,26 @@ export class AiClient {
   }
 
   async extractJob(posting: PostingInput): Promise<ExtractJobResponse> {
-    const title = posting.title.slice(0, LIMITS.title);
+    const title = cut(posting.title, LIMITS.title);
     const body = {
       title,
-      location: posting.location?.slice(0, LIMITS.location) ?? null,
+      location:
+        posting.location == null
+          ? null
+          : cut(posting.location, LIMITS.location),
       // An empty description still has a title worth reading
-      text: (posting.text.trim() || title).slice(0, LIMITS.text),
+      text: cut(posting.text.trim() || title, LIMITS.text),
     };
     const json = await this.post('/v1/extract-job', body);
     const parsed = extractJobResponseSchema.safeParse(json);
     if (!parsed.success) {
+      // The model ran and was paid for: keep what the answer says it spent
+      const spent = usageSchema.safeParse(json);
+      const issue = parsed.error.issues[0];
       throw new AiError(
         'ai_bad_response',
-        `extract-job answered outside the contract: ${parsed.error.issues[0]?.message ?? ''}`,
+        `extract-job answered outside the contract: ${issue ? `${issue.path.join('.')}: ${issue.message}` : ''}`,
+        spent.success ? toSpent(spent.data) : undefined,
       );
     }
     return parsed.data;
@@ -152,12 +161,7 @@ export class AiClient {
             ? 'llm_invalid_response'
             : 'llm_provider_error',
           d.message,
-          {
-            inputTokens: d.input_tokens,
-            outputTokens: d.output_tokens,
-            costUsd: d.cost_usd,
-            attempts: d.attempts,
-          },
+          toSpent(d),
         );
       }
     }
@@ -176,6 +180,21 @@ export class AiClient {
     );
   }
 }
+
+const toSpent = (u: Usage): Spent => ({
+  inputTokens: u.input_tokens,
+  outputTokens: u.output_tokens,
+  costUsd: u.cost_usd,
+  attempts: u.attempts,
+});
+
+// A posting cut to `max` UTF-16 units, without half an emoji at the end:
+// a lone surrogate can't be encoded for the provider
+const cut = (text: string, max: number): string => {
+  if (text.length <= max) return text;
+  const code = text.charCodeAt(max - 1);
+  return text.slice(0, code >= 0xd800 && code <= 0xdbff ? max - 1 : max);
+};
 
 // FastAPI's 422 items without their `input`, which can be the posting
 const problems = (json: unknown): string => {

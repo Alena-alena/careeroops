@@ -35,19 +35,26 @@ const LEVELS = [
 // One required skill, or alternatives any of which will do
 const skillGroup = z.array(z.string().min(1)).min(1);
 
-export const jobExtractionSchema = z.object({
+export const jobExtractionSchema = z.strictObject({
   role_family: z.enum(ROLE_FAMILIES),
   // One level, or a range as the title gives it: ["mid", "senior"]
   level: z.array(z.enum(LEVELS)).min(1).max(2),
   work_mode: z.enum(['remote', 'hybrid', 'office', 'unstated']),
   allowed_countries: z.array(z.string()),
   allowed_regions: z.array(z.string()),
+  // The same checks as Salary in services/ai schemas.py
   salary: z
-    .object({
+    .strictObject({
       min: z.number().nonnegative().nullable(),
       max: z.number().nonnegative().nullable(),
       currency: z.string().regex(/^[A-Z]{3}$/),
       period: z.enum(['year', 'month', 'day', 'hour']),
+    })
+    .refine((s) => s.min !== null || s.max !== null, {
+      error: 'a salary needs min, max or both',
+    })
+    .refine((s) => s.min === null || s.max === null || s.min <= s.max, {
+      error: 'min is above max',
     })
     .nullable(),
   must_have: z.array(skillGroup),
@@ -64,7 +71,11 @@ const usage = {
   attempts: z.number().int().nonnegative(),
 };
 
-export const extractJobResponseSchema = z.object({
+// What a call spent: in every answer and in a failed call's error
+export const usageSchema = z.object(usage);
+export type Usage = z.infer<typeof usageSchema>;
+
+export const extractJobResponseSchema = z.strictObject({
   data: jobExtractionSchema,
   model: z.string().min(1),
   prompt_version: z.string().min(1),

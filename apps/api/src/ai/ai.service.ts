@@ -92,7 +92,10 @@ export class AiService {
     if (result.model === 'fake' && this.production) {
       // The fake provider's placeholder is not a reading of the job: log the
       // call, store nothing
-      await this.repo.logCall(call);
+      await this.repo.logCall({
+        ...call,
+        error: 'fake provider in production: not stored',
+      });
       throw new AiError(
         'ai_not_configured',
         'The AI service runs the fake provider: set AI_PROVIDER there',

@@ -257,8 +257,9 @@ describe('AiService (database)', () => {
       service(c, { NODE_ENV: 'production' }).extractJob(job),
     ).rejects.toMatchObject({ code: 'ai_not_configured' });
     expect(await db.select().from(jobExtractions)).toHaveLength(0);
-    // The call happened, so it is logged
-    expect(await db.select().from(llmCalls)).toHaveLength(1);
+    // The call happened, so it is logged, with why nothing was stored
+    const [call] = await db.select().from(llmCalls);
+    expect(call.error).toMatch(/fake provider in production/);
 
     // In development it is stored, marked by its model
     await service(c).extractJob(job);
