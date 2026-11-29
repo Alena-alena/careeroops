@@ -138,6 +138,11 @@ class OpenAIAdapter:
                 else "unknown"
             )
             raise LLMProviderError(f"OpenAI answer incomplete ({reason})", spent=spent)
+        if response.status != "completed":
+            # failed, cancelled, or a state a later SDK adds: not an answer
+            error = getattr(response, "error", None)
+            log.warning("OpenAI answer %s: %s", response.status, error)
+            raise LLMProviderError(f"OpenAI answer {response.status}", spent=spent)
         refusal = _refusal(response)
         if refusal is not None:
             log.warning("OpenAI refused: %s", refusal)

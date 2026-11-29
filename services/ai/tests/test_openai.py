@@ -154,6 +154,16 @@ def test_a_cut_off_answer_is_a_provider_error_that_keeps_its_cost() -> None:
     assert caught.value.usage.output_tokens == 300
 
 
+def test_a_failed_response_is_a_provider_error_not_retried() -> None:
+    fake = FakeOpenAI(response("", status="failed"))
+    with pytest.raises(LLMProviderError) as caught:
+        extract(fake)
+    assert "failed" in caught.value.message
+    assert caught.value.usage is not None
+    assert caught.value.usage.input_tokens == 2000
+    assert len(fake.calls) == 1
+
+
 def test_sdk_errors_become_provider_errors_without_their_text() -> None:
     request = httpx2.Request("POST", "https://api.openai.com/v1/responses")
     for err in [
