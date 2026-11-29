@@ -127,11 +127,11 @@ My CVs are kept as files, unread until the analysis in M7 ([decision 007](../../
 
 `src/ai/` (M6): every model task goes through `AiService`, which talks to the AI service (`services/ai`) with `AiClient`.
 
-1. **Budget first.** The cost of this calendar month's calls (UTC, as providers bill) is summed from `llm_calls`. At `LLM_MONTHLY_BUDGET_USD` or above, the task fails with `budget_exceeded` before any call. Calls running at the same time pass the same check, so a batch can go over by its calls in flight: cents at extraction prices. The OpenAI project's own limit is the last guard.
+1. **Budget first.** The cost of this calendar month's calls (UTC, as providers bill) is summed from `llm_calls`. At `LLM_MONTHLY_BUDGET_USD` or above, the task fails with `budget_exceeded` before any call. Calls running at the same time pass the same check, so a batch can go over by its calls in flight: cents at extraction prices. A call cut off by the timeout is logged at $0, though the AI service may still finish it and pay: keep `AI_TIMEOUT_MS` above the service's own worst case. The OpenAI project's own limit is the last guard.
 2. **The call.** `POST /v1/extract-job` with `X-Internal-Token` and a timeout (`AI_TIMEOUT_MS`, retry included). A posting is cut to the service's limits (title 300, location 1 000, text 40 000 characters), and one without a description is read from its title.
 3. **Every answer checked.** `src/ai/extraction.ts` is the contract in zod. The AI service's Python tests and the API's tests both check `src/ai/extract-job.example.json`, so a change on one side only fails a test, not production.
 4. **The call log, paid or failed.** Each call is a row in `llm_calls`: task, job, model, prompt version, status, tokens, cost, latency, attempts. A failed model call is logged with what the AI service says it spent, since it is still paid for. A refusal before calling (`ai_not_configured`, `budget_exceeded`) costs nothing and isn't logged. A job deleted during the call keeps its cost, without the job.
-5. **The extraction stored** in `job_extractions`, one row per job, in the same transaction as its call: content hash, model, prompt version, the data, the call. A new hash or prompt means it is read again (next step of M6).
+5. **The extraction stored** in `job_extractions`, one row per job, in the same transaction as its call: content hash, model, prompt version, the data, the call. Only a reading of the job's current content is stored, so a late answer for older content never replaces a newer one; if storing fails, the call is logged on its own. A new hash or prompt means it is read again (next step of M6).
 
 Errors are `AiError` with a `code`:
 

@@ -168,3 +168,34 @@ describe('AiClient', () => {
     expect(down.message).toMatch(/http:\/\/ai\.test/);
   });
 });
+
+describe('AiClient errors', () => {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  beforeEach(() => vi.stubGlobal('fetch', fetch));
+  afterEach(() => {
+    fetch.mockReset();
+    vi.unstubAllGlobals();
+  });
+
+  it('keeps the posting out of a 422 message', async () => {
+    fetch.mockResolvedValue(
+      json(
+        {
+          detail: [
+            {
+              loc: ['body', 'text'],
+              msg: 'String should have at most 40000 characters',
+              input: 'SECRET POSTING TEXT',
+            },
+          ],
+        },
+        422,
+      ),
+    );
+    const err = await caught(new AiClient(config()).extractJob(posting));
+    expect(err.message).toContain(
+      'body.text: String should have at most 40000 characters',
+    );
+    expect(err.message).not.toContain('SECRET POSTING TEXT');
+  });
+});

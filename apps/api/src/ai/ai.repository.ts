@@ -44,8 +44,10 @@ export class AiRepository {
   }
 
   // The call and its extraction together: a stored extraction always has
-  // its cost logged. A job deleted during the call gets no row (the insert
-  // reads it back from jobs); the call is logged all the same.
+  // its cost logged. Only a reading of the job's current content is stored
+  // (the insert reads the job back with its hash): a job deleted or changed
+  // during the call gets no row, so an older reading finishing late never
+  // replaces a newer one. The call is logged all the same.
   async saveExtraction(
     call: LlmCallRow,
     extraction: {
@@ -66,7 +68,7 @@ export class AiRepository {
         .insert(jobExtractions)
         .select(
           sql`select jobs.id, ${extraction.contentHash}, ${extraction.model}, ${extraction.promptVersion}, ${JSON.stringify(extraction.data)}::jsonb, ${callId}::int, now()
-              from jobs where jobs.id = ${extraction.jobId}`,
+              from jobs where jobs.id = ${extraction.jobId} and jobs.content_hash = ${extraction.contentHash}`,
         )
         .onConflictDoUpdate({
           target: jobExtractions.jobId,

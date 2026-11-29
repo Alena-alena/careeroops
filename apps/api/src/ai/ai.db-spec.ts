@@ -129,6 +129,10 @@ describe('AiService (database)', () => {
 
   it('replaces the extraction when the job is read again', async () => {
     await service(client(async () => answer())).extractJob(job);
+    await db
+      .update(jobs)
+      .set({ contentHash: 'hash-2' })
+      .where(eq(jobs.id, job.id));
     await service(
       client(async () => answer({ prompt_version: 'extract_job/v2' })),
     ).extractJob({ ...job, contentHash: 'hash-2' });
@@ -140,6 +144,34 @@ describe('AiService (database)', () => {
       promptVersion: 'extract_job/v2',
     });
     expect(await db.select().from(llmCalls)).toHaveLength(2);
+  });
+
+  it('stores nothing when the job changed during the call', async () => {
+    const c = client(async () => {
+      await db
+        .update(jobs)
+        .set({ contentHash: 'hash-2' })
+        .where(eq(jobs.id, job.id));
+      return answer();
+    });
+    await service(c).extractJob(job);
+    expect(await db.select().from(jobExtractions)).toHaveLength(0);
+    // Paid all the same
+    expect(await db.select().from(llmCalls)).toHaveLength(1);
+  });
+
+  it('logs the call alone when storing its result fails', async () => {
+    const failing = new AiRepository(db);
+    vi.spyOn(failing, 'saveExtraction').mockRejectedValue(
+      new Error('deadlock detected'),
+    );
+    const c = client(async () => answer({ cost_usd: 0.0003 }));
+    await expect(
+      new AiService(c, failing, config()).extractJob(job),
+    ).rejects.toThrow('deadlock');
+    const [call] = await db.select().from(llmCalls);
+    expect(call).toMatchObject({ status: 'ok', costUsd: 0.0003 });
+    expect(call.error).toMatch(/^not stored: .*deadlock/);
   });
 
   it('logs a failed call with what it spent and stores nothing', async () => {

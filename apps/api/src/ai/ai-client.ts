@@ -165,7 +165,7 @@ export class AiClient {
       // Our request broke the contract: a bug on this side
       throw new AiError(
         'ai_bad_response',
-        `The AI service refused the request (422): ${JSON.stringify(json)}`,
+        `The AI service refused the request (422): ${problems(json)}`,
       );
     }
     throw new AiError(
@@ -176,6 +176,18 @@ export class AiClient {
     );
   }
 }
+
+// FastAPI's 422 items without their `input`, which can be the posting
+const problems = (json: unknown): string => {
+  const detail = (json as { detail?: unknown } | undefined)?.detail;
+  if (!Array.isArray(detail)) return 'no details';
+  return detail
+    .map(
+      (d: { loc?: unknown[]; msg?: unknown }) =>
+        `${(d.loc ?? []).join('.')}: ${typeof d.msg === 'string' ? d.msg : ''}`,
+    )
+    .join('; ');
+};
 
 const timedOut = (err: unknown) =>
   err instanceof DOMException &&

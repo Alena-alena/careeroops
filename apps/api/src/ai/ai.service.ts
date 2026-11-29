@@ -98,13 +98,23 @@ export class AiService {
         'The AI service runs the fake provider: set AI_PROVIDER there',
       );
     }
-    await this.repo.saveExtraction(call, {
-      jobId: job.id,
-      contentHash: job.contentHash,
-      model: result.model,
-      promptVersion: result.prompt_version,
-      data: result.data,
-    });
+    try {
+      await this.repo.saveExtraction(call, {
+        jobId: job.id,
+        contentHash: job.contentHash,
+        model: result.model,
+        promptVersion: result.prompt_version,
+        data: result.data,
+      });
+    } catch (err) {
+      // The transaction took the call's row with it, but the call was paid
+      // for: log it alone, so the budget still counts it
+      await this.repo.logCall({
+        ...call,
+        error: `not stored: ${String(err)}`.slice(0, 1000),
+      });
+      throw err;
+    }
     return result.data;
   }
 
