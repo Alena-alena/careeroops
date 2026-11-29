@@ -7,9 +7,10 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "pnpm db:up && pnpm --parallel --filter \"./apps/*\" dev",
+    "dev": "pnpm db:up && pnpm --parallel --filter \"./apps/*\" --filter \"./services/*\" dev",
     "dev:api": "pnpm --filter @careeroops/api dev",
     "dev:web": "pnpm --filter @careeroops/web dev",
+    "dev:ai": "pnpm --filter @careeroops/ai dev",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
     "test:db": "pnpm --filter @careeroops/api test:db",

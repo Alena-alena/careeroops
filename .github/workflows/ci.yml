@@ -46,6 +46,17 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
+      # The AI service: uv in the version that wrote services/ai/uv.lock,
+      # Python from services/ai/.python-version
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.11.16"
+          working-directory: services/ai
+
+      - name: Python dependencies
+        run: uv sync --locked
+        working-directory: services/ai
+
       - name: Lint
         run: pnpm lint
 

@@ -8,23 +8,23 @@ A job radar with AI fit assessment: it watches the career pages of companies I c
 |---|---|
 | `apps/web` | React + Vite frontend |
 | `apps/api` | NestJS backend: owns the data and the logic |
+| `services/ai` | Python AI service (FastAPI): reads postings and CVs with a model, stateless |
 | `infra` | docker-compose for Postgres |
 | `docs/decisions` | Why the stack and key choices are the way they are |
 | `docs/sql-queries.md` | Read-only SQL for open jobs per company, new this week and what changed |
-
-The Python AI service (`services/ai`) is added in M3.
 
 Each file in `docs/decisions` records one decision: the context, the choice, the alternatives and the consequences. A new decision gets the next number. When a decision changes, a new record replaces it and the old one is marked Superseded instead of being edited. Records refer to the plan in two scales: stage 1 is the MVP, built in milestones M0–M8, and stages 2–5 come after it.
 
 ## Requirements
 
-Node 24 (see `.nvmrc`), Docker, and pnpm in the version pinned in `package.json`. The simplest way to get it: run `corepack enable` once.
+Node 24 (see `.nvmrc`), Docker, pnpm in the version pinned in `package.json` (the simplest way: run `corepack enable` once), and [uv](https://docs.astral.sh/uv/) for the Python service: it installs the Python version in `services/ai/.python-version` by itself.
 
 ## Quick start
 
 ```bash
-cp .env.example .env            # then set your own POSTGRES_PASSWORD
+cp .env.example .env            # then set your own POSTGRES_PASSWORD and AI_INTERNAL_TOKEN
 pnpm install
+(cd services/ai && uv sync)     # the Python service's dependencies
 pnpm db:up && pnpm db:migrate   # start Postgres and apply the migrations
 pnpm db:seed                    # optional: six demo job boards to start with
 pnpm dev                        # then open http://localhost:5173
@@ -36,22 +36,23 @@ The bottom of the sidebar should say "API ok · DB ok".
 
 ### Everything at once
 
-`pnpm dev` starts Postgres, waits until it is healthy, then runs the API and the web app together in one terminal. Lines are prefixed with `apps/api dev:` and `apps/web dev:`. Ctrl+C stops both apps; Postgres keeps running until `pnpm db:down`.
+`pnpm dev` starts Postgres, waits until it is healthy, then runs the API, the web app and the AI service together in one terminal. Lines are prefixed with `apps/api dev:`, `apps/web dev:` and `services/ai dev:`. Ctrl+C stops all three; Postgres keeps running until `pnpm db:down`.
 
 To run one part alone:
 
 ```bash
 pnpm dev:api   # NestJS in watch mode on PORT (3000)
 pnpm dev:web   # Vite on http://localhost:5173, proxies /api to the API
+pnpm dev:ai    # FastAPI on AI_PORT (8000), docs at /docs
 ```
 
-More on each app: [apps/api/README.md](apps/api/README.md) and [apps/web/README.md](apps/web/README.md).
+More on each part: [apps/api/README.md](apps/api/README.md), [apps/web/README.md](apps/web/README.md) and [services/ai/README.md](services/ai/README.md).
 
 ### Checks
 
 ```bash
-pnpm lint   # oxlint in every app
-pnpm test   # unit tests of every app that has them (the API for now)
+pnpm lint   # oxlint in every app; ruff and mypy in the AI service
+pnpm test   # unit tests: vitest in the apps, pytest in the AI service
 pnpm test:db   # API tests that run real SQL against a separate careeroops_test database; needs pnpm db:up
 ```
 

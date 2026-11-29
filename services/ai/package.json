@@ -1,0 +1,11 @@
+{
+  "name": "@careeroops/ai",
+  "private": true,
+  "description": "Python AI service (FastAPI). pnpm scripts only call uv, so pnpm dev, lint and test cover it too",
+  "scripts": {
+    "dev": "AI_RELOAD=true uv run careeroops-ai",
+    "lint": "uv run ruff check . && uv run ruff format --check . && uv run mypy src tests",
+    "format": "uv run ruff format .",
+    "test": "uv run pytest -q"
+  }
+}
