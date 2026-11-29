@@ -8,12 +8,7 @@ import {
 } from './places.js';
 import { postingSkillFinder } from './posting-skills.js';
 import { matchRole } from './roles.js';
-import {
-  belowMinimum,
-  inMyCurrency,
-  type PostingSalary,
-  type SalaryView,
-} from './salary.js';
+import { perYear, type PostingSalary, type StoredSalary } from './salary.js';
 
 export type SkillLevel = 'strong' | 'some' | 'learning';
 
@@ -32,10 +27,10 @@ export type Match = {
   // is none of my target roles. Null when no rule did.
   filteredBy: 'location' | 'role' | null;
   // From the model's reading (M6), null without one or when it gave none:
-  // the pay as written and per year in my currency, and whether even its
-  // top is below the minimum of the target role the title matches
-  salary: SalaryView | null;
-  belowMin: boolean | null;
+  // the pay as written and per year in its own currency. The feed converts
+  // it to mine and compares it with my minimum at read time, by the day's
+  // rates
+  salary: StoredSalary | null;
 };
 
 // What the model read out of the job (job_extractions), as far as the fit
@@ -52,10 +47,6 @@ export type MatchProfile = {
   countries: string[];
   workModes: WorkMode[];
   roles: string[];
-  // Salaries are compared in this currency; a role's minimum is yearly and
-  // gross, as the profile page asks (absent: no salary rules)
-  currency?: string;
-  minSalaries?: Record<string, number | null>;
 };
 
 export type MatchJob = {
@@ -128,14 +119,7 @@ export function matcher(profile: MatchProfile): (job: MatchJob) => Match {
       ? (facts.workMode as WorkMode)
       : workModeOf(job.title, job.locationRaw);
     const role = matchRole(job.title, profile.roles);
-    const salary =
-      facts?.salary && profile.currency
-        ? inMyCurrency(facts.salary, profile.currency)
-        : null;
-    const belowMin = belowMinimum(
-      salary,
-      role ? (profile.minSalaries?.[role] ?? null) : null,
-    );
+    const salary = facts?.salary ? perYear(facts.salary) : null;
 
     const skillPart = skills.length
       ? skills.reduce((sum, s) => sum + (s.level ? CREDIT[s.level] : 0), 0) /
@@ -160,7 +144,6 @@ export function matcher(profile: MatchProfile): (job: MatchJob) => Match {
       filteredBy:
         location === 'no' ? 'location' : role === null ? 'role' : null,
       salary,
-      belowMin,
     };
   };
 }

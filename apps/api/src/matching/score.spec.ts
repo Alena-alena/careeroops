@@ -99,11 +99,7 @@ describe('matcher with the model reading', () => {
     salary: null,
     ...over,
   });
-  const score = matcher({
-    ...profile,
-    currency: 'EUR',
-    minSalaries: { 'Frontend Engineer': 60_000 },
-  });
+  const score = matcher(profile);
 
   it('takes the countries the text allows over a wider location line', () => {
     // The line says Poland; the text says Baltic citizens only
@@ -160,34 +156,25 @@ describe('matcher with the model reading', () => {
     expect(score({ ...job(), facts: facts() }).workMode).toBe('remote');
   });
 
-  it('puts the pay in my currency per year and flags it below my minimum', () => {
+  it('keeps the pay as written, per year in its own currency', () => {
     const m = score({
       ...job(),
       facts: facts({
-        salary: { min: 2000, max: 3000, currency: 'EUR', period: 'month' },
+        salary: { min: 2000, max: 3000, currency: 'PLN', period: 'month' },
       }),
     });
-    expect(m.salary?.yearly).toEqual({
-      min: 24_000,
-      max: 36_000,
-      currency: 'EUR',
+    expect(m.salary).toEqual({
+      min: 2000,
+      max: 3000,
+      currency: 'PLN',
+      period: 'month',
+      yearlyMin: 24_000,
+      yearlyMax: 36_000,
     });
-    expect(m.belowMin).toBe(true);
-  });
-
-  it('has no minimum to compare with when the title matches no role', () => {
-    const m = score({
-      ...job({ title: 'Data Engineer' }),
-      facts: facts({
-        salary: { min: 1, max: 2, currency: 'EUR', period: 'year' },
-      }),
-    });
-    expect(m.salary).not.toBeNull();
-    expect(m.belowMin).toBeNull();
   });
 
   it('is the old count without a reading', () => {
     expect(score({ ...job(), facts: null })).toEqual(score(job()));
-    expect(score(job())).toMatchObject({ salary: null, belowMin: null });
+    expect(score(job()).salary).toBeNull();
   });
 });

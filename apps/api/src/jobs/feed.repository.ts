@@ -19,12 +19,16 @@ import type { Provider } from '../sources/board-link.js';
 import {
   applications,
   companies,
+  exchangeRates,
   ingestRuns,
   jobMatches,
   jobSnapshots,
   jobs,
+  profile,
   sources,
+  targetRoles,
 } from '../db/schema.js';
+import type { StoredSalary } from '../matching/salary.js';
 import {
   likePattern,
   POSTED_DAYS,
@@ -51,13 +55,25 @@ export type MatchView = {
   skills: (typeof jobMatches.$inferSelect)['skills'];
   role: string | null;
   filteredBy: (typeof jobMatches.$inferSelect)['filteredBy'];
-  // From the model's reading (M6): the pay, as written and per year in my
-  // currency, whether even its top is below my minimum, and whether the fit
-  // was counted with a reading at all (location and work format from it
-  // when it names them)
-  salary: (typeof jobMatches.$inferSelect)['salary'];
+  // From the model's reading (M6): the pay, whether even its top is below
+  // my minimum for the matched role (null when either side is unknown), and
+  // whether the fit was counted with a reading at all
+  salary: SalaryView | null;
   belowMin: boolean | null;
   readByAi: boolean;
+};
+
+// The pay as the posting writes it (and per year, same currency), and per
+// year in my currency at the latest ECB rate, converted at read time. Null
+// `inMyCurrency` when there is no rate for its currency; `rateDate` is the
+// day of the rate used (null when no conversion was needed).
+export type SalaryView = StoredSalary & {
+  inMyCurrency: {
+    min: number | null;
+    max: number | null;
+    currency: string;
+    rateDate: string | null;
+  } | null;
 };
 
 // One card of the feed
@@ -134,6 +150,31 @@ const daysAgo = (days: number) => sql`now() - make_interval(days => ${days})`;
 // recounts it), so a job may shift across a page boundary; the web app
 // refetches every page after a save, which is enough for one user.
 const fitKey = sql<number>`coalesce(case when ${jobMatches.filteredBy} is null then 101 else 0 end + ${jobMatches.score}, -1)`;
+
+// The pay converted to my currency, at read time, by the latest rates: a
+// rate changes daily, so nothing converted is stored. The same currency
+// needs no rate. Correlated subqueries: a page is 20 rows.
+const salaryCurrency = sql`(${jobMatches.salary}->>'currency')`;
+const myCurrency = sql`coalesce((select ${profile.currency}::text from ${profile} where ${profile.id} = 1), 'EUR')`;
+const perEur = (currency: SQL) =>
+  sql`(select ${exchangeRates.perEur} from ${exchangeRates} where ${exchangeRates.currency} = ${currency})`;
+const inMine = (key: 'yearlyMin' | 'yearlyMax') => {
+  const amount = sql`(${jobMatches.salary}->>${sql.raw(`'${key}'`)})::numeric`;
+  return sql<
+    number | null
+  >`round(case when ${salaryCurrency} = ${myCurrency} then ${amount} else ${amount} / ${perEur(salaryCurrency)} * ${perEur(myCurrency)} end)::float8`;
+};
+// Can it be converted at all: the same currency, or both rates known
+const convertible = sql<boolean>`(${salaryCurrency} = ${myCurrency} or (${perEur(salaryCurrency)} is not null and ${perEur(myCurrency)} is not null))`;
+// My minimum for the role the title matched: yearly, in my currency. Roles
+// sharing a title: the lowest, and none when any of them has none (a job
+// is below my minimum only when it is below every one of them)
+const myMinimum = sql`(select case when count(*) = count(${targetRoles.minSalary}) then min(${targetRoles.minSalary}) end from ${targetRoles} where ${targetRoles.title} = ${jobMatches.role})`;
+// Below when even the top of the range is: a posting that may pay enough
+// isn't flagged. Null when the pay, its rate or my minimum is unknown
+const belowMin = sql<
+  boolean | null
+>`(coalesce(${inMine('yearlyMax')}, ${inMine('yearlyMin')}) < ${myMinimum})`;
 
 @Injectable()
 export class FeedRepository {
@@ -222,7 +263,14 @@ export class FeedRepository {
       matchRole: jobMatches.role,
       matchFilteredBy: jobMatches.filteredBy,
       matchSalary: jobMatches.salary,
-      matchBelowMin: jobMatches.belowMin,
+      matchMyMin: inMine('yearlyMin'),
+      matchMyMax: inMine('yearlyMax'),
+      matchConvertible: convertible,
+      matchMyCurrency: sql<string>`${myCurrency}`,
+      matchRateDate: sql<
+        string | null
+      >`case when ${salaryCurrency} = ${myCurrency} then null else (select ${exchangeRates.rateDate}::text from ${exchangeRates} where ${exchangeRates.currency} = ${salaryCurrency}) end`,
+      matchBelowMin: belowMin,
       matchExtractedAt: jobMatches.extractedAt,
     };
   }
@@ -528,7 +576,12 @@ function withApplication<
     matchSkills: MatchView['skills'] | null;
     matchRole: string | null;
     matchFilteredBy: MatchView['filteredBy'];
-    matchSalary: MatchView['salary'];
+    matchSalary: StoredSalary | null;
+    matchMyMin: number | null;
+    matchMyMax: number | null;
+    matchConvertible: boolean | null;
+    matchMyCurrency: string;
+    matchRateDate: string | null;
     matchBelowMin: boolean | null;
     matchExtractedAt: Date | null;
   },
@@ -544,11 +597,24 @@ function withApplication<
   matchSkills: skills,
   matchRole: role,
   matchFilteredBy: filteredBy,
-  matchSalary: salary,
+  matchSalary: stored,
+  matchMyMin: myMin,
+  matchMyMax: myMax,
+  matchConvertible: convertible,
+  matchMyCurrency: myCurrency,
+  matchRateDate: rateDate,
   matchBelowMin: belowMin,
   matchExtractedAt: extractedAt,
   ...job
 }: T) {
+  const salary: SalaryView | null = stored
+    ? {
+        ...stored,
+        inMyCurrency: convertible
+          ? { min: myMin, max: myMax, currency: myCurrency, rateDate }
+          : null,
+      }
+    : null;
   return {
     ...job,
     application: updatedAt

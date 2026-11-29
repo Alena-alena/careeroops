@@ -87,7 +87,7 @@ export class MatchesRepository {
     await this.db
       .insert(jobMatches)
       .select(
-        sql`select v.job_id, v.profile_version, v.content_hash, ${MATCHER_VERSION}::int, v.score, v.location::location_fit, v.work_mode::work_mode, v.skills, v.role, v.filtered_by::match_filter, now(), v.salary, v.below_min, v.extracted_at
+        sql`select v.job_id, v.profile_version, v.content_hash, ${MATCHER_VERSION}::int, v.score, v.location::location_fit, v.work_mode::work_mode, v.skills, v.role, v.filtered_by::match_filter, now(), v.salary, v.extracted_at
             from jsonb_to_recordset(${JSON.stringify(
               rows.map(({ job, match }) => ({
                 job_id: job.id,
@@ -100,10 +100,9 @@ export class MatchesRepository {
                 role: match.role,
                 filtered_by: match.filteredBy,
                 salary: match.salary,
-                below_min: match.belowMin,
                 extracted_at: job.extractedAt,
               })),
-            )}::jsonb) as v(job_id int, profile_version int, content_hash text, score int, location text, work_mode text, skills jsonb, role text, filtered_by text, salary jsonb, below_min boolean, extracted_at timestamptz)
+            )}::jsonb) as v(job_id int, profile_version int, content_hash text, score int, location text, work_mode text, skills jsonb, role text, filtered_by text, salary jsonb, extracted_at timestamptz)
             join jobs on jobs.id = v.job_id`,
       )
       .onConflictDoUpdate({
@@ -120,7 +119,6 @@ export class MatchesRepository {
           filteredBy: sql`excluded.filtered_by`,
           computedAt: sql`excluded.computed_at`,
           salary: sql`excluded.salary`,
-          belowMin: sql`excluded.below_min`,
           extractedAt: sql`excluded.extracted_at`,
         },
         setWhere: sql`${jobMatches.profileVersion} <= excluded.profile_version`,

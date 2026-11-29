@@ -6,6 +6,7 @@ import { connectTestDb, resetTestDb } from '../../test/test-db.js';
 import type { Db } from '../db/db.module.js';
 import {
   companies,
+  exchangeRates,
   jobExtractions,
   jobMatches,
   jobs,
@@ -221,16 +222,13 @@ describe('MatchingService (database)', () => {
     });
     await service.refresh();
     const first = await matchOf(id);
-    expect(first).toMatchObject({
-      location: 'no',
-      filteredBy: 'location',
-      belowMin: true,
-    });
+    expect(first).toMatchObject({ location: 'no', filteredBy: 'location' });
     expect(first.extractedAt).not.toBeNull();
-    expect(first.salary?.yearly).toEqual({
-      min: 24_000,
-      max: 36_000,
+    // Stored as written, per year in its own currency: nothing converted
+    expect(first.salary).toMatchObject({
       currency: 'EUR',
+      yearlyMin: 24_000,
+      yearlyMax: 36_000,
     });
 
     // Counted once: a refresh with nothing new leaves the row alone, the
@@ -246,6 +244,130 @@ describe('MatchingService (database)', () => {
     // The feed shows it
     const [card] = await feed.feed(all, undefined, 1);
     expect(card.match).toMatchObject({ readByAi: true, belowMin: false });
+  });
+
+  describe('pay in my currency, at read time', () => {
+    // A job read with this pay, my profile in `currency` with a 60k minimum
+    const setUp = async (
+      salary: JobExtraction['salary'],
+      currency: 'EUR' | 'USD' = 'EUR',
+    ) => {
+      const id = await addJob('pay');
+      await db.insert(jobExtractions).values({
+        jobId: id,
+        contentHash: 'pay',
+        model: 'test',
+        promptVersion: 'extract_job/v1',
+        data: { ...(example.data as JobExtraction), salary },
+      });
+      await profiles.save(
+        {
+          ...input,
+          currency,
+          roles: [{ ...input.roles[0], minSalary: 60_000 }],
+        },
+        0,
+      );
+      await service.refresh();
+    };
+    const rates = (date: string, perEur: Record<string, number>) =>
+      db
+        .insert(exchangeRates)
+        .values(
+          Object.entries(perEur).map(([currency, rate]) => ({
+            currency,
+            perEur: rate,
+            rateDate: date,
+          })),
+        )
+        .onConflictDoUpdate({
+          target: exchangeRates.currency,
+          set: {
+            perEur: sql`excluded.per_eur`,
+            rateDate: sql`excluded.rate_date`,
+          },
+        });
+    const card = async () => (await feed.feed(all, undefined, 1))[0].match;
+
+    it('shows the pay as written and converts it by the latest rate', async () => {
+      await setUp({
+        min: 15_000,
+        max: 20_000,
+        currency: 'PLN',
+        period: 'month',
+      });
+      await rates('2026-11-27', { EUR: 1, PLN: 4 });
+
+      expect((await card())?.salary).toEqual({
+        min: 15_000,
+        max: 20_000,
+        currency: 'PLN',
+        period: 'month',
+        yearlyMin: 180_000,
+        yearlyMax: 240_000,
+        inMyCurrency: {
+          min: 45_000,
+          max: 60_000,
+          currency: 'EUR',
+          rateDate: '2026-11-27',
+        },
+      });
+      // Even the top is not under 60k
+      expect((await card())?.belowMin).toBe(false);
+
+      // The złoty falls: the same posting is below my minimum the next day,
+      // with no recount of anything
+      await rates('2026-11-28', { PLN: 4.5 });
+      const next = await card();
+      expect(next?.salary?.inMyCurrency).toMatchObject({
+        max: Math.round(240_000 / 4.5),
+        rateDate: '2026-11-28',
+      });
+      expect(next?.belowMin).toBe(true);
+    });
+
+    it('needs no rate for my own currency', async () => {
+      await setUp({
+        min: 50_000,
+        max: 55_000,
+        currency: 'EUR',
+        period: 'year',
+      });
+      expect(await card()).toMatchObject({
+        salary: {
+          inMyCurrency: {
+            min: 50_000,
+            max: 55_000,
+            currency: 'EUR',
+            rateDate: null,
+          },
+        },
+        belowMin: true,
+      });
+    });
+
+    it('converts between two currencies through the euro', async () => {
+      await setUp(
+        { min: 100_000, max: null, currency: 'GBP', period: 'year' },
+        'USD',
+      );
+      await rates('2026-11-27', { EUR: 1, GBP: 0.8, USD: 1.1 });
+      expect((await card())?.salary?.inMyCurrency).toEqual({
+        min: Math.round((100_000 / 0.8) * 1.1),
+        max: null,
+        currency: 'USD',
+        rateDate: '2026-11-27',
+      });
+    });
+
+    it('shows the pay as written only, when there is no rate for it', async () => {
+      await setUp({ min: 100, max: 200, currency: 'UAH', period: 'hour' });
+      await rates('2026-11-27', { EUR: 1, USD: 1.1 });
+      const match = await card();
+      expect(match?.salary).toMatchObject({ currency: 'UAH', min: 100 });
+      expect(match?.salary?.inMyCurrency).toBeNull();
+      expect(match?.belowMin).toBeNull();
+    });
   });
 
   it('ignores a reading of older content', async () => {
@@ -295,7 +417,6 @@ describe('MatchingService (database)', () => {
           role: null,
           filteredBy: null,
           salary: null,
-          belowMin: null,
         },
       },
     ]);
@@ -325,7 +446,6 @@ describe('MatchingService (database)', () => {
           role: null,
           filteredBy: null,
           salary: null,
-          belowMin: null,
         },
       },
     ]);

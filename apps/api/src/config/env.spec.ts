@@ -36,6 +36,18 @@ describe('validateEnv', () => {
     );
   });
 
+  it('fetches the ECB rates on working days at 16:30 unless turned off', () => {
+    expect(validateEnv(valid)).toMatchObject({
+      RATES_CRON: '30 16 * * 1-5',
+      RATES_URL:
+        'https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml',
+    });
+    expect(validateEnv({ ...valid, RATES_CRON: 'off' }).RATES_CRON).toBe('off');
+    expect(() => validateEnv({ ...valid, RATES_CRON: 'often' })).toThrow(
+      /RATES_CRON/,
+    );
+  });
+
   it('refuses a short AI token and a negative budget', () => {
     expect(() => validateEnv({ ...valid, AI_INTERNAL_TOKEN: 'short' })).toThrow(
       /AI_INTERNAL_TOKEN/,

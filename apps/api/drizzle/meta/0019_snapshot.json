@@ -1,5 +1,5 @@
 {
-  "id": "97105d06-82c6-4e78-9df1-5d66cea140ec",
+  "id": "f7c78c5b-c9b7-48e0-920d-936c34934d77",
   "prevId": "494798f6-7609-407d-bd0b-28ed1cc9aeda",
   "version": "7",
   "dialect": "postgresql",
@@ -309,6 +309,44 @@
           ]
         }
       },
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.exchange_rates": {
+      "name": "exchange_rates",
+      "schema": "",
+      "columns": {
+        "currency": {
+          "name": "currency",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "per_eur": {
+          "name": "per_eur",
+          "type": "numeric(18, 6)",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "rate_date": {
+          "name": "rate_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fetched_at": {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
@@ -756,12 +794,6 @@
         "salary": {
           "name": "salary",
           "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "below_min": {
-          "name": "below_min",
-          "type": "boolean",
           "primaryKey": false,
           "notNull": false
         },

@@ -15,6 +15,7 @@ import { IngestionModule } from './ingestion/ingestion.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { ProfileModule } from './profile/profile.module.js';
 import { RadarModule } from './radar/radar.module.js';
+import { RatesModule } from './rates/rates.module.js';
 import {
   JOB_BOARD_POLICY,
   jobBoardPreset,
@@ -73,6 +74,7 @@ import { SourcesModule } from './sources/sources.module.js';
     RadarModule,
     ProfileModule,
     AiModule,
+    RatesModule,
   ],
 })
 export class AppModule {}
