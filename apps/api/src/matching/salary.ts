@@ -5,6 +5,8 @@
 // Euros per unit of each currency: fixed, rounded, updated by hand. A
 // salary filter needs "about this much", not today's rate, and fixed rates
 // keep every recount the same. A currency missing here isn't converted.
+// job_matches stores the converted pay: raise MATCHER_VERSION (score.ts)
+// with any change here, or old rows keep the old rates.
 export const RATES_AS_OF = '2026-11';
 export const EUR_PER: Record<string, number> = {
   EUR: 1,

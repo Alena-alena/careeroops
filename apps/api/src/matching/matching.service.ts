@@ -3,6 +3,26 @@ import { ProfileRepository } from '../profile/profile.repository.js';
 import { MatchesRepository } from './matches.repository.js';
 import { matcher } from './score.js';
 
+// One minimum per role title. Two roles may share a title (Senior and Mid
+// Frontend Engineer): a job is below my minimum only when it is below every
+// one of them, so the lowest counts. A role without a minimum lifts it.
+export function lowestMinimums(
+  roles: { title: string; minSalary: number | null }[],
+): Record<string, number | null> {
+  const lowest = new Map<string, number | null>();
+  for (const { title, minSalary } of roles) {
+    if (!lowest.has(title)) lowest.set(title, minSalary);
+    else {
+      const seen = lowest.get(title) ?? null;
+      lowest.set(
+        title,
+        seen === null || minSalary === null ? null : Math.min(seen, minSalary),
+      );
+    }
+  }
+  return Object.fromEntries(lowest);
+}
+
 // Jobs scored per database round trip
 const PAGE = 500;
 
@@ -48,9 +68,7 @@ export class MatchingService implements OnApplicationBootstrap {
       workModes: profile.workModes,
       roles: profile.roles.map((r) => r.title),
       currency: profile.currency,
-      minSalaries: Object.fromEntries(
-        profile.roles.map((r) => [r.title, r.minSalary]),
-      ),
+      minSalaries: lowestMinimums(profile.roles),
     });
     let afterId = 0;
     for (;;) {

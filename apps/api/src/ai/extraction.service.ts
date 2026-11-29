@@ -2,7 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import { AiError, type AiErrorCode } from './ai-client.js';
-import { AiService } from './ai.service.js';
+import { AiService, type JobToExtract } from './ai.service.js';
 import { MatchingService } from '../matching/matching.service.js';
 import { ExtractionsRepository } from './extractions.repository.js';
 
@@ -87,8 +87,27 @@ export class ExtractionService implements OnApplicationBootstrap {
     const jobs = await this.repo.stale(this.maxPerRun, this.maxAgeDays);
     const result: ExtractionRun = { extracted: 0, failed: 0, stoppedBy: null };
     if (!jobs.length) return result;
-    let failures = 0;
 
+    try {
+      await this.readAll(jobs, result);
+    } finally {
+      // The fit reads the new readings (location, work format, pay), even
+      // when the run broke off after some
+      if (result.extracted) await this.matching.refresh();
+    }
+    this.logger.log(
+      `Extracted ${result.extracted} of ${jobs.length} jobs` +
+        (result.failed ? `, ${result.failed} failed` : '') +
+        (result.stoppedBy ? `; stopped: ${result.stoppedBy}` : ''),
+    );
+    return result;
+  }
+
+  private async readAll(
+    jobs: JobToExtract[],
+    result: ExtractionRun,
+  ): Promise<void> {
+    let failures = 0;
     await pool(jobs, this.concurrency, async (job) => {
       if (result.stoppedBy) return;
       try {
@@ -106,15 +125,6 @@ export class ExtractionService implements OnApplicationBootstrap {
         if (++failures >= FAILURES_PER_RUN) result.stoppedBy ??= err.code;
       }
     });
-
-    // The fit reads the new readings: location, work format and pay
-    if (result.extracted) await this.matching.refresh();
-    this.logger.log(
-      `Extracted ${result.extracted} of ${jobs.length} jobs` +
-        (result.failed ? `, ${result.failed} failed` : '') +
-        (result.stoppedBy ? `; stopped: ${result.stoppedBy}` : ''),
-    );
-    return result;
   }
 }
 

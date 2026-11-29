@@ -403,6 +403,20 @@ describe('ExtractionService (database)', () => {
     expect(fit).toHaveBeenCalledTimes(1);
   });
 
+  it('still recounts the fit when the run breaks off after reading some', async () => {
+    const now = Date.now();
+    await addJob('first', { postedAt: new Date(now) });
+    await addJob('second', { postedAt: new Date(now - DAY) });
+    answer = async (p) => {
+      if (p.title === 'second') throw new Error('connection lost');
+      return example as ExtractJobResponse;
+    };
+    fitRefresh.mockClear();
+    // The broken run is logged, and resolves to null
+    expect(await service({ AI_CONCURRENCY: 1 }).refresh()).toBeNull();
+    expect(fitRefresh).toHaveBeenCalledTimes(1);
+  });
+
   it('does nothing without the AI service', async () => {
     await addJob('job');
     expect(await service({}, false).refresh()).toBeNull();
