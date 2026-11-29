@@ -109,3 +109,19 @@ def test_cost_is_tokens_times_the_price_per_million() -> None:
     price = Price(input_per_mtok=0.15, output_per_mtok=0.60)
     assert price.cost(1_000_000, 0) == pytest.approx(0.15)
     assert price.cost(2000, 500) == pytest.approx(0.0006)
+
+
+def test_an_unexpected_adapter_error_still_gets_the_typed_shape() -> None:
+    def broken(_: object) -> str:
+        raise RuntimeError("bug in the adapter")
+
+    with pytest.raises(LLMProviderError) as caught:
+        complete(FakeAdapter(broken))
+    assert "RuntimeError" in caught.value.message
+    assert caught.value.usage is not None
+
+
+def test_only_a_scripted_fake_records_its_calls() -> None:
+    adapter = FakeAdapter(lambda _: GOOD)
+    asyncio.run(LLMClient(adapter).complete("p", "d", Pet))
+    assert adapter.calls == []

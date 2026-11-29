@@ -25,8 +25,13 @@ class FakeAdapter:
 
     def __init__(self, respond: Responder | Sequence[str | Exception]) -> None:
         """`respond` is a function of the messages, or a script of answers
-        given in turn (an Exception in it is raised as a provider failure)."""
+        given in turn (an Exception in it is raised as a provider failure).
+
+        Only a scripted adapter records its calls, for tests to look at: the
+        development one lives as long as the server and would keep every
+        posting it was sent."""
         self.calls: list[list[Message]] = []
+        self._record = not callable(respond)
         if callable(respond):
             self._respond = respond
         else:
@@ -45,8 +50,9 @@ class FakeAdapter:
     async def generate(
         self, messages: list[Message], schema_name: str, schema: dict[str, Any]
     ) -> Answer:
-        # A copy: the client keeps adding to its list
-        self.calls.append(list(messages))
+        if self._record:
+            # A copy: the client keeps adding to its list
+            self.calls.append(list(messages))
         text = self._respond(messages)
         return Answer(
             text=text,

@@ -1,6 +1,7 @@
 """The extract-job task: one posting in, a checked JobExtraction out."""
 
 import json
+import re
 from functools import cache
 from importlib.resources import files
 
@@ -40,12 +41,20 @@ class ExtractJobResponse(BaseModel):
     attempts: int
 
 
+# Our delimiter, taken out of the posting so its text can't close the data
+# block early and pass what follows as instructions
+_TAG = re.compile(r"</?\s*posting\s*>", re.IGNORECASE)
+
+
 def user_message(posting: Posting) -> str:
+    def clean(text: str) -> str:
+        return _TAG.sub("", text)
+
     return (
         "<posting>\n"
-        f"Title: {posting.title}\n"
-        f"Location: {posting.location or 'not given'}\n\n"
-        f"{posting.text}\n"
+        f"Title: {clean(posting.title)}\n"
+        f"Location: {clean(posting.location or 'not given')}\n\n"
+        f"{clean(posting.text)}\n"
         "</posting>"
     )
 
@@ -68,7 +77,8 @@ async def extract_job(client: LLMClient, posting: Posting) -> ExtractJobResponse
 
 def placeholder_extraction(_: list[Message]) -> str:
     """The fake provider's answer in development: valid, and plainly not a
-    reading of the posting, so nobody mistakes it for one."""
+    reading of the posting, so nobody mistakes it for one. Its `model` is
+    "fake": a result with that model is never saved as a real extraction."""
     return json.dumps(
         {
             "role_family": "other_tech",

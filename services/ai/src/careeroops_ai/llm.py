@@ -144,6 +144,12 @@ class LLMClient:
             except LLMError as err:
                 err.usage = usage(attempt)
                 raise
+            except Exception as err:
+                # An adapter should raise LLMProviderError; anything it let
+                # through (an SDK error, a bug) still gets the typed shape
+                raise LLMProviderError(
+                    f"{type(err).__name__}: {err}", usage(attempt)
+                ) from err
             input_tokens += answer.input_tokens
             output_tokens += answer.output_tokens
             try:

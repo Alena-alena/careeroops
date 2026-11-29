@@ -38,12 +38,12 @@ A 502 also carries `input_tokens`, `output_tokens`, `cost_usd` and `attempts`: a
 
 1. The prompt goes as the system message, the data as the user message. A posting is wrapped in `<posting>` tags and the prompt says to treat it as data, so text in a posting is never read as our instructions.
 2. The adapter sends it to the provider and returns the raw text and token counts.
-3. The client checks the text with the Pydantic schema. If it fails, it asks **once more**, showing the model its answer and the validation errors. A second failure raises `LLMInvalidResponse`. A provider failure raises `LLMProviderError` and isn't retried here (retries with backoff belong to the provider's SDK).
+3. The client checks the text with the Pydantic schema. If it fails, it asks **once more**, showing the model its answer and the validation errors. A second failure raises `LLMInvalidResponse`. A provider failure raises `LLMProviderError` (anything else an adapter lets through is wrapped in it too) and isn't retried here (retries with backoff belong to the provider's SDK).
 4. Tokens and cost add up over both attempts; latency covers the whole call.
 
 **Adapters.** An adapter only turns messages into an answer (decision 009). `AI_PROVIDER` picks it:
 
-- `fake` (the only one for now): free and offline. In development it returns a fixed, valid placeholder that plainly says no model read the posting, so the whole pipeline runs without a key. Tests give it a script of answers and failures.
+- `fake` (the only one for now, and the default): free and offline. In development it returns a fixed, valid placeholder that plainly says no model read the posting, so the whole pipeline runs without a key. Its results come with `model: "fake"`, and NestJS must not store those as real extractions: a deploy that forgets `AI_PROVIDER` would otherwise fill the feed with placeholders. Tests give it a script of answers and failures.
 - OpenAI joins at the end of M6.
 
 **Prompts** live in `src/careeroops_ai/prompts/<task>/vN.md` and ship with the package. `PROMPT_VERSION` (`extract_job/v1`) comes back with every result, so a stored extraction says which prompt made it, and the eval can compare versions. A change to the rules is a new file, not an edit of the old one.
