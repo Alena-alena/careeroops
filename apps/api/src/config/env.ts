@@ -26,6 +26,15 @@ export const envSchema = z.object({
   // Where uploaded files (my CVs) are kept: a folder, relative to apps/api
   // unless absolute. A deploy without a lasting disk will need S3 instead.
   FILES_DIR: z.string().min(1).default('storage'),
+  // The AI service (services/ai). Without a token the API runs, and every
+  // model task fails with ai_not_configured: tests and CI need no AI
+  AI_URL: z.url({ protocol: /^https?$/ }).default('http://127.0.0.1:8000'),
+  AI_INTERNAL_TOKEN: z.string().min(16).optional(),
+  // How long one model task may take, retry included, before it is cut off
+  AI_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+  // Spending cap for model calls per calendar month (UTC), in US dollars:
+  // checked before every call against the call log, no top-up
+  LLM_MONTHLY_BUDGET_USD: z.coerce.number().nonnegative().default(5),
   // pino's level; silent unless asked for while tests run
   LOG_LEVEL: z
     .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])

@@ -12,6 +12,28 @@ describe('validateEnv', () => {
     });
   });
 
+  it('runs without the AI service, with a $5 budget and a minute per call', () => {
+    expect(validateEnv(valid)).toMatchObject({
+      AI_URL: 'http://127.0.0.1:8000',
+      AI_TIMEOUT_MS: 60_000,
+      LLM_MONTHLY_BUDGET_USD: 5,
+    });
+    expect(validateEnv(valid).AI_INTERNAL_TOKEN).toBeUndefined();
+    expect(
+      validateEnv({ ...valid, LLM_MONTHLY_BUDGET_USD: '0.5' })
+        .LLM_MONTHLY_BUDGET_USD,
+    ).toBe(0.5);
+  });
+
+  it('refuses a short AI token and a negative budget', () => {
+    expect(() => validateEnv({ ...valid, AI_INTERNAL_TOKEN: 'short' })).toThrow(
+      /AI_INTERNAL_TOKEN/,
+    );
+    expect(() =>
+      validateEnv({ ...valid, LLM_MONTHLY_BUDGET_USD: '-1' }),
+    ).toThrow(/LLM_MONTHLY_BUDGET_USD/);
+  });
+
   it('runs the radar at 07:00 in Warsaw unless told otherwise', () => {
     expect(validateEnv(valid)).toMatchObject({
       INGEST_CRON: '0 7 * * *',

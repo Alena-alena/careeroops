@@ -123,6 +123,30 @@ My CVs are kept as files, unread until the analysis in M7 ([decision 007](../../
 - **First run** (2026-11-28, `eval/runs/2026-11-28T10-00-baseline.json`): role 85%, level 50%, work format 100%, where from 75% exact / 88% overlap, must-haves precision 54%, recall 73%. The misses are the baseline's known blind spots: it can't tell must-haves from nice-to-haves (precision), it misses skills outside the dictionary (.NET, TDD, DDD, marketing and recruiting skills), it reads the level from the title only ("3+ years" is mid), and it trusts long location lists that the text narrows ("Baltic and Polish citizens").
 - **Checked labels** (2026-11-28, `eval/runs/2026-11-28T17-45-baseline.json`, after the rules above): role 90%, level 55%, work format 100%, where from 80% exact / 93% overlap, must-haves precision 58%, recall 72%, F1 64%. Must-haves without the duties and with alternatives raise precision; level is still the weakest field, since years and ranges are beyond title words. This is the number the model has to beat.
 
+## Model calls
+
+`src/ai/` (M6): every model task goes through `AiService`, which talks to the AI service (`services/ai`) with `AiClient`.
+
+1. **Budget first.** The cost of this calendar month's calls (UTC, as providers bill) is summed from `llm_calls`. At `LLM_MONTHLY_BUDGET_USD` or above, the task fails with `budget_exceeded` before any call. Calls running at the same time pass the same check, so a batch can go over by its calls in flight: cents at extraction prices. The OpenAI project's own limit is the last guard.
+2. **The call.** `POST /v1/extract-job` with `X-Internal-Token` and a timeout (`AI_TIMEOUT_MS`, retry included). A posting is cut to the service's limits (title 300, location 1 000, text 40 000 characters), and one without a description is read from its title.
+3. **Every answer checked.** `src/ai/extraction.ts` is the contract in zod. The AI service's Python tests and the API's tests both check `src/ai/extract-job.example.json`, so a change on one side only fails a test, not production.
+4. **The call log, paid or failed.** Each call is a row in `llm_calls`: task, job, model, prompt version, status, tokens, cost, latency, attempts. A failed model call is logged with what the AI service says it spent, since it is still paid for. A refusal before calling (`ai_not_configured`, `budget_exceeded`) costs nothing and isn't logged. A job deleted during the call keeps its cost, without the job.
+5. **The extraction stored** in `job_extractions`, one row per job, in the same transaction as its call: content hash, model, prompt version, the data, the call. A new hash or prompt means it is read again (next step of M6).
+
+Errors are `AiError` with a `code`:
+
+| `code` | When | Logged as |
+|---|---|---|
+| `ai_not_configured` | No `AI_INTERNAL_TOKEN`; or the fake provider answered in production, whose placeholder is never stored | not logged / `ok`, nothing stored |
+| `budget_exceeded` | This month's calls reached the budget | not logged |
+| `ai_timeout` | No answer in `AI_TIMEOUT_MS` | `timeout` |
+| `ai_unavailable` | Not reachable, wrong token (401), 5xx | `unavailable` |
+| `ai_bad_response` | An answer outside the contract, or a request it refused (422) | `bad_response` |
+| `llm_invalid_response` | The model's answer failed the schema twice | `invalid_response` |
+| `llm_provider_error` | The provider behind it failed | `provider_error` |
+
+Without `AI_INTERNAL_TOKEN` the API runs as before: tests and CI need no AI.
+
 ## Logs
 
 Logs go through pino (`nestjs-pino`, `src/common/logger.ts`): one line per request (method, URL, status, time) and every `Logger` call, each with the request's id under `req.id`.

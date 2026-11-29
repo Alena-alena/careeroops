@@ -6,6 +6,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgSequence,
   pgTable,
@@ -15,6 +16,7 @@ import {
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import type { JobExtraction } from '../ai/extraction.js';
 
 // Columns are camelCase here and snake_case in Postgres: `casing` in
 // drizzle.config.ts and in DbModule does the mapping
@@ -443,4 +445,70 @@ export const jobMatches = pgTable('job_matches', {
   role: text(),
   filteredBy: matchFilter(),
   computedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+export const llmCallStatus = pgEnum('llm_call_status', [
+  'ok',
+  // The answer failed the schema twice (the AI service's LLM_INVALID_RESPONSE)
+  'invalid_response',
+  // The provider failed (LLM_PROVIDER_ERROR)
+  'provider_error',
+  // The AI service didn't answer in AI_TIMEOUT_MS
+  'timeout',
+  // It wasn't reachable, or refused the call (wrong token, 5xx)
+  'unavailable',
+  // It answered something outside the contract
+  'bad_response',
+]);
+
+// Every model call, paid or failed (M6): what the monthly budget is counted
+// from, and the cost the interface shows. A failed call is logged too, with
+// what the AI service says it spent.
+export const llmCalls = pgTable(
+  'llm_calls',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // extract_job now; analyse_cv in M7
+    task: text().notNull(),
+    // The job it was about, if any; the cost stays when the job goes
+    jobId: integer().references(() => jobs.id, { onDelete: 'set null' }),
+    // Null when the AI service didn't say (timeout, unreachable)
+    model: text(),
+    promptVersion: text(),
+    status: llmCallStatus().notNull(),
+    inputTokens: integer().notNull().default(0),
+    outputTokens: integer().notNull().default(0),
+    // US dollars; numeric so cents of cents add up exactly
+    costUsd: numeric({ precision: 12, scale: 6, mode: 'number' })
+      .notNull()
+      .default(0),
+    latencyMs: integer().notNull(),
+    attempts: integer().notNull().default(0),
+    // What went wrong, for the log; never the posting
+    error: text(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // The budget sums this month's rows
+    index().on(t.createdAt),
+    // Deleting a job sets this to NULL: without an index, a scan per job
+    index().on(t.jobId),
+  ],
+);
+
+// What the model read out of a job (M6): one row per job, from the content
+// it had then. A changed contentHash or a new prompt means it is read
+// again. Separate from jobs, which ingestion overwrites.
+export const jobExtractions = pgTable('job_extractions', {
+  jobId: integer()
+    .primaryKey()
+    .references(() => jobs.id, { onDelete: 'cascade' }),
+  contentHash: text().notNull(),
+  model: text().notNull(),
+  promptVersion: text().notNull(),
+  // The AI service's JobExtraction, checked against src/ai/extraction.ts
+  data: jsonb().$type<JobExtraction>().notNull(),
+  // The call that made it, for its cost
+  llmCallId: integer().references(() => llmCalls.id, { onDelete: 'set null' }),
+  extractedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });

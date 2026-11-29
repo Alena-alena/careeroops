@@ -55,6 +55,10 @@ A 502 also carries `input_tokens`, `output_tokens`, `cost_usd` and `attempts`: a
 - **Same rules as the eval set.** The roles, levels and skill rules match the labelled postings in `apps/api/eval/jobs.jsonl` and the baseline reader, so the model is scored by the same rules. A test fails when the role or level lists drift from `apps/api/src/eval/baseline.ts`.
 - **Strict shape.** Every field is required (an unknown one is `null`, not missing) and extra keys are refused: what strict structured output needs, and what lets a wrong answer fail validation instead of reaching the database.
 
+## Contract with NestJS
+
+`apps/api/src/ai/extraction.ts` checks every answer in zod. `tests/test_contract.py` and the API's `extraction.spec.ts` both check one example, `apps/api/src/ai/extract-job.example.json`: renaming a field or adding a value on one side fails a test on the other.
+
 ## Checks
 
 ```bash

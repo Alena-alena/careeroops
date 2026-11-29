@@ -1,0 +1,20 @@
+{
+  "data": {
+    "role_family": "frontend",
+    "level": ["mid", "senior"],
+    "work_mode": "remote",
+    "allowed_countries": ["Poland"],
+    "allowed_regions": ["Baltics"],
+    "salary": { "min": 35, "max": 45, "currency": "EUR", "period": "hour" },
+    "must_have": [["React", "Vue"], ["TypeScript"]],
+    "nice_to_have": [["GraphQL"]],
+    "summary": "A product team building a booking app; this person owns the web client."
+  },
+  "model": "fake",
+  "prompt_version": "extract_job/v1",
+  "input_tokens": 860,
+  "output_tokens": 61,
+  "cost_usd": 0.0,
+  "latency_ms": 12,
+  "attempts": 1
+}
