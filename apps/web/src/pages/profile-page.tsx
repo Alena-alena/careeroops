@@ -337,9 +337,7 @@ export function ProfilePage() {
               </p>
             </>
           ) : (
-            <p className="grid flex-1 place-items-center rounded-[10px] border border-dashed px-4 py-6 text-center text-muted-foreground">
-              No skills yet. Add them with a level each.
-            </p>
+            <p className="text-muted-foreground">No skills yet. Add them with a level each.</p>
           )}
         </section>
       </div>

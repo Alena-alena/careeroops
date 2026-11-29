@@ -259,16 +259,9 @@ export function JobPage() {
               </div>
             </details>
           )}
-          {shown.descriptionText ? (
-            // Plain text from the board: paragraphs and lists kept by the
-            // normalizer, shown as text, never as HTML
-            <div className="text-muted-foreground whitespace-pre-wrap">{shown.descriptionText}</div>
-          ) : (
-            <p className="text-muted-foreground">The board sent no description for this job.</p>
-          )}
           {/* A long list of allowed countries (an aggregator's remote job):
-              the header shows the count, the whole list is here, open, in a
-              muted box so it reads apart from the posting's text */}
+              the header shows the count, the whole list is here, open, at the
+              top of the posting in a muted box, apart from its text */}
           {j.locationRaw && shortLocation(j.locationRaw) !== j.locationRaw && (
             <section
               aria-labelledby="work-from-title"
@@ -277,6 +270,13 @@ export function JobPage() {
               <h3 id="work-from-title" className="font-semibold text-foreground">{shortLocation(j.locationRaw)}: where you can work from</h3>
               <p className="text-muted-foreground">{j.locationRaw.split(' · ')[1]}</p>
             </section>
+          )}
+          {shown.descriptionText ? (
+            // Plain text from the board: paragraphs and lists kept by the
+            // normalizer, shown as text, never as HTML
+            <div className="text-muted-foreground whitespace-pre-wrap">{shown.descriptionText}</div>
+          ) : (
+            <p className="text-muted-foreground">The board sent no description for this job.</p>
           )}
           <p className="text-[12.5px] text-faint">
             {j.source

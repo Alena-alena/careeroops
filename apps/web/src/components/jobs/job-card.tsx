@@ -23,7 +23,8 @@ export function JobCard({ job }: { job: JobListItem }) {
         <Logo name={job.company.name} />
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
           {job.isNew && (
-            // The same tag the job page shows
+            // The same tag the job page shows. Not in the top-right corner:
+            // that is the fit score's place
             <span className={cn(PILL, 'mb-0.5 self-start bg-accent text-primary')}>New in the last sync</span>
           )}
           <Link
@@ -32,7 +33,8 @@ export function JobCard({ job }: { job: JobListItem }) {
           >
             {job.title}
           </Link>
-          <span className="text-muted-foreground">
+          {/* A size under the title, so the title leads */}
+          <span className="text-[13px] text-muted-foreground">
             {[job.company.name, shortLocation(job.locationRaw), posted].filter(Boolean).join(' · ')}
           </span>
         </div>
