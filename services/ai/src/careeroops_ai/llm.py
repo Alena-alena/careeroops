@@ -28,6 +28,9 @@ class Answer:
     text: str
     input_tokens: int
     output_tokens: int
+    # Of input_tokens, those the provider served from its prompt cache (the
+    # same prompt prefix as a recent call): billed at the cached price
+    cached_input_tokens: int = 0
 
 
 @dataclass(frozen=True)
@@ -36,10 +39,22 @@ class Price:
 
     input_per_mtok: float
     output_per_mtok: float
+    # Cached input, when the provider prices it apart; else as input
+    cached_input_per_mtok: float | None = None
 
-    def cost(self, input_tokens: int, output_tokens: int) -> float:
+    def cost(
+        self, input_tokens: int, output_tokens: int, cached_input_tokens: int = 0
+    ) -> float:
+        cached = min(cached_input_tokens, input_tokens)
+        cached_price = (
+            self.input_per_mtok
+            if self.cached_input_per_mtok is None
+            else self.cached_input_per_mtok
+        )
         return (
-            input_tokens * self.input_per_mtok + output_tokens * self.output_per_mtok
+            (input_tokens - cached) * self.input_per_mtok
+            + cached * cached_price
+            + output_tokens * self.output_per_mtok
         ) / 1_000_000
 
 
@@ -80,11 +95,20 @@ class LLMError(Exception):
 
     code = "LLM_ERROR"
 
-    def __init__(self, message: str, usage: Usage | None = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        usage: Usage | None = None,
+        spent: Answer | None = None,
+    ) -> None:
         super().__init__(message)
         self.message = message
         # Spent before failing, so NestJS can still log the cost
         self.usage = usage
+        # What the failing call itself was billed for, when the provider
+        # answered but the answer is unusable (a refusal, a cut-off answer):
+        # the client adds it to the call's usage
+        self.spent = spent
 
 
 class LLMProviderError(LLMError):
@@ -127,14 +151,16 @@ class LLMClient:
             {"role": "user", "content": data},
         ]
         json_schema = schema.model_json_schema()
-        input_tokens = output_tokens = 0
+        input_tokens = output_tokens = cached_tokens = 0
         started = time.perf_counter()
 
         def usage(attempts: int) -> Usage:
             return Usage(
                 input_tokens=input_tokens,
                 output_tokens=output_tokens,
-                cost_usd=self.adapter.price.cost(input_tokens, output_tokens),
+                cost_usd=self.adapter.price.cost(
+                    input_tokens, output_tokens, cached_tokens
+                ),
                 latency_ms=round((time.perf_counter() - started) * 1000),
                 attempts=attempts,
             )
@@ -145,6 +171,10 @@ class LLMClient:
                     messages, schema.__name__, json_schema
                 )
             except LLMError as err:
+                if err.spent:
+                    input_tokens += err.spent.input_tokens
+                    output_tokens += err.spent.output_tokens
+                    cached_tokens += err.spent.cached_input_tokens
                 err.usage = usage(attempt)
                 raise
             except Exception as err:
@@ -158,6 +188,7 @@ class LLMClient:
                 ) from err
             input_tokens += answer.input_tokens
             output_tokens += answer.output_tokens
+            cached_tokens += answer.cached_input_tokens
             try:
                 parsed = schema.model_validate_json(answer.text)
             except ValidationError as err:
