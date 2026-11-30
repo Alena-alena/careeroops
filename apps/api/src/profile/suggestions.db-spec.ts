@@ -189,6 +189,45 @@ describe('SuggestionsService (database)', () => {
     expect((await s.list()).map((x) => x.id)).not.toContain(angular.id);
   });
 
+  it('deletes a suggestion without a verdict: a later read may suggest it again', async () => {
+    const s = service();
+    const first = await s.analyse(cvId);
+    const skill = first.added.find((x) => x.kind === 'skill')!;
+    await s.remove(skill.id);
+    expect((await s.list()).map((x) => x.id)).not.toContain(skill.id);
+
+    // Unlike a rejected one, it comes back with the next read
+    const again = await s.analyse(cvId);
+    expect(again.added.map((x) => x.kind)).toEqual(['skill']);
+
+    // Decided ones stay: they keep an item from being suggested twice
+    const fact = first.added.find((x) => x.kind === 'fact')!;
+    await s.reject(fact.id);
+    await expect(s.remove(fact.id)).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'suggestion_decided' }),
+    });
+    await expect(s.remove(999_999)).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('deletes every pending suggestion of a kind and leaves the rest', async () => {
+    const s = service();
+    const { added } = await s.analyse(cvId);
+    const facts = added.filter((x) => x.kind === 'fact');
+    await s.reject(facts[0].id);
+
+    await expect(s.removeAll('fact')).resolves.toEqual({
+      removed: facts.length - 1,
+    });
+    const left = await s.list();
+    expect(left.some((x) => x.kind === 'fact')).toBe(false);
+    expect(left.length).toBe(added.length - facts.length);
+    // The rejected fact still blocks it from coming back
+    const again = await s.analyse(cvId);
+    expect(again.added.map((x) => x.kind)).toEqual(
+      Array(facts.length - 1).fill('fact'),
+    );
+  });
+
   it('accepting writes that one item into the profile and recounts the fit', async () => {
     const s = service();
     const { added } = await s.analyse(cvId);

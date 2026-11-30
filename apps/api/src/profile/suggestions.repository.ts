@@ -108,6 +108,27 @@ export class SuggestionsRepository {
     return rows.length > 0;
   }
 
+  // Removes pending suggestions without a trace: unlike a rejected one, the
+  // item may be suggested again by a later read. One by id, or all of a
+  // kind; answers how many went. Accepted and rejected rows stay: they are
+  // what keeps an item from being suggested twice
+  async remove(
+    where: { id: number } | { kind: SuggestionKind },
+  ): Promise<number> {
+    const rows = await this.db
+      .delete(cvSuggestions)
+      .where(
+        and(
+          eq(cvSuggestions.status, 'pending'),
+          'id' in where
+            ? eq(cvSuggestions.id, where.id)
+            : eq(cvSuggestions.kind, where.kind),
+        ),
+      )
+      .returning({ id: cvSuggestions.id });
+    return rows.length;
+  }
+
   // Back to pending, when applying an accepted one to the profile failed
   async undo(id: number, data: DraftFact | DraftSkill | DraftRole) {
     await this.db

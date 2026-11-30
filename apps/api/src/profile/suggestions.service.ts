@@ -170,6 +170,20 @@ export class SuggestionsService {
     return { ...suggestion, status: 'rejected' };
   }
 
+  // Takes a pending suggestion off the list without a verdict: a later read
+  // may suggest it again (Reject is the one that remembers). 404 for no
+  // such suggestion, 409 suggestion_decided once accepted or rejected
+  async remove(id: number): Promise<void> {
+    await this.pending(id);
+    if (!(await this.suggestions.remove({ id }))) throw decided(id);
+  }
+
+  // Every pending suggestion of a kind, for clearing what is left once the
+  // useful ones are accepted. Answers how many went
+  async removeAll(kind: SuggestionKind): Promise<{ removed: number }> {
+    return { removed: await this.suggestions.remove({ kind }) };
+  }
+
   private async apply(
     kind: SuggestionKind,
     data: DraftFact | DraftSkill | DraftRole,
