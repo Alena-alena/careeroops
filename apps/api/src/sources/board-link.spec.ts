@@ -33,6 +33,25 @@ describe('parseBoardLink', () => {
       'himalayas',
       'country=Poland&seniority=Mid-level%2CSenior',
     ],
+    // Systems common in Europe: a subdomain per company, or Workable's path
+    [
+      'https://acme.jobs.personio.de/job/2908467?language=en',
+      'personio',
+      'acme',
+    ],
+    ['acme-gmbh.jobs.personio.com', 'personio', 'acme-gmbh'],
+    [
+      'https://career.teamtailor.com/jobs/8796302-technology-partnerships-manager',
+      'teamtailor',
+      'career',
+    ],
+    ['https://Skroutz.Teamtailor.com/jobs.rss', 'teamtailor', 'skroutz'],
+    ['https://apply.workable.com/skroutz/j/00C85BAC46/', 'workable', 'skroutz'],
+    [
+      'https://apply.workable.com/api/v1/widget/accounts/blueground?details=true',
+      'workable',
+      'blueground',
+    ],
   ])('reads %s', (link, provider, boardId) => {
     expect(parseBoardLink(link)).toEqual({ provider, boardId });
   });
@@ -54,6 +73,11 @@ describe('parseBoardLink', () => {
       'https://himalayas.app/jobs/api/search?seniority=Senior',
     ],
     ['a Himalayas site page', 'https://himalayas.app/jobs/countries/poland'],
+    // A Workable short link names no account
+    ['a Workable job short link', 'https://apply.workable.com/j/00C85BAC46'],
+    ['Teamtailor’s own site', 'https://www.teamtailor.com/en/'],
+    ['the Teamtailor app', 'https://app.teamtailor.com/companies/x'],
+    ['Personio’s own site', 'https://www.personio.de/karriere/'],
   ])('returns null for %s', (_, link) => {
     expect(parseBoardLink(link)).toBeNull();
   });

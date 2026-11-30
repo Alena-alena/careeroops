@@ -58,9 +58,30 @@ describe('BoardFinder', () => {
     expect(mostLinked('<p>no jobs here</p>')).toBeNull();
   });
 
+  it('finds a Personio, Teamtailor or Workable board a page links to', () => {
+    expect(
+      mostLinked('<a href="https://acme.jobs.personio.de/job/1">x</a>'),
+    ).toEqual({ provider: 'personio', boardId: 'acme' });
+    expect(
+      mostLinked('<a href="https://acme.teamtailor.com/jobs">x</a>'),
+    ).toEqual({ provider: 'teamtailor', boardId: 'acme' });
+    expect(
+      mostLinked('<iframe src="https://apply.workable.com/acme/"></iframe>'),
+    ).toEqual({ provider: 'workable', boardId: 'acme' });
+  });
+
   it('builds the public link of a board', () => {
     expect(boardUrl({ provider: 'ashby', boardId: 'linear' })).toBe(
       'https://jobs.ashbyhq.com/linear',
+    );
+    expect(boardUrl({ provider: 'personio', boardId: 'acme' })).toBe(
+      'https://acme.jobs.personio.de',
+    );
+    expect(boardUrl({ provider: 'teamtailor', boardId: 'acme' })).toBe(
+      'https://acme.teamtailor.com/jobs',
+    );
+    expect(boardUrl({ provider: 'workable', boardId: 'acme' })).toBe(
+      'https://apply.workable.com/acme/',
     );
   });
 
@@ -81,6 +102,9 @@ describe('BoardFinder', () => {
         adapter('greenhouse'),
         adapter('lever'),
         adapter('ashby'),
+        adapter('personio'),
+        adapter('teamtailor'),
+        adapter('workable'),
       ]),
     );
     const fetch = vi.fn<typeof globalThis.fetch>();
@@ -104,6 +128,15 @@ describe('BoardFinder', () => {
         foundBy: 'name',
       });
       expect(fetch).not.toHaveBeenCalled();
+    });
+
+    it('finds a company on Personio by its name', async () => {
+      boards.personio = { 'acme-robotics': 12 };
+      await expect(finder.find('Acme Robotics GmbH')).resolves.toEqual({
+        provider: 'personio',
+        boardId: 'acme-robotics',
+        foundBy: 'name',
+      });
     });
 
     it('picks the board with more jobs when the name is on two systems', async () => {

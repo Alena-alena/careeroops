@@ -148,6 +148,13 @@
       "when": 1796050469186,
       "tag": "0020_cv_suggestions",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1796068700400,
+      "tag": "0021_eu_ats_providers",
+      "breakpoints": true
     }
   ]
 }

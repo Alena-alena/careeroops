@@ -3,7 +3,7 @@ import { api } from '@/lib/api'
 // Same shapes as the API: SourceView in apps/api/src/sources/sources.repository.ts,
 // CheckResult and BatchItem in sources.service.ts, RunView in runs.repository.ts.
 // Dates arrive as ISO strings.
-export type Provider = 'greenhouse' | 'lever' | 'ashby' | 'himalayas'
+export type Provider = 'greenhouse' | 'lever' | 'ashby' | 'himalayas' | 'personio' | 'teamtailor' | 'workable'
 
 export type Run = {
   id: number
@@ -58,6 +58,9 @@ export const PROVIDER_NAME: Record<Provider, string> = {
   lever: 'Lever',
   ashby: 'Ashby',
   himalayas: 'Himalayas',
+  personio: 'Personio',
+  teamtailor: 'Teamtailor',
+  workable: 'Workable',
 }
 
 // Aggregators: a source is a saved search, its jobs come from many companies,

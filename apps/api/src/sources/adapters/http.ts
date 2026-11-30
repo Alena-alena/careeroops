@@ -1,4 +1,5 @@
 import { decodeHTML } from 'entities';
+import { XMLParser } from 'fast-xml-parser';
 import type { z } from 'zod';
 import { BoardUnavailableError } from './source-adapter.js';
 
@@ -9,6 +10,54 @@ export async function getJson<T>(
   schema: z.ZodType<T>,
   timeoutMs: number,
 ): Promise<T | null> {
+  const res = await getBoardUrl(url, timeoutMs);
+  if (!res) return null;
+  const body = await readAnswer(url, () => res.json(), 'is not JSON');
+  return checked(url, schema, body);
+}
+
+// The same for a board's XML feed (Personio, Teamtailor). `lists` names the
+// elements that are always arrays, so a feed with one job reads like a
+// feed with many.
+export async function getXml<T>(
+  url: string,
+  schema: z.ZodType<T>,
+  timeoutMs: number,
+  lists: readonly string[],
+): Promise<T | null> {
+  const res = await getBoardUrl(url, timeoutMs);
+  if (!res) return null;
+  const text = await readAnswer(url, () => res.text(), 'could not be read');
+  // A feed never declares a DOCTYPE; one that does is an HTML page in
+  // place of the feed, or XML defining its own entities, which a parser
+  // could be made to expand into gigabytes ("billion laughs"). Refused
+  // before parsing either way.
+  if (/<!DOCTYPE|<!ENTITY/i.test(text)) {
+    throw new BoardUnavailableError(`Answer from ${url} is not a job feed`);
+  }
+  let body: unknown;
+  try {
+    body = new XMLParser({
+      ignoreAttributes: true,
+      // Values stay text: an id "007" or a title "2025" isn't a number
+      parseTagValue: false,
+      trimValues: true,
+      // &#039; and &amp; in titles; Teamtailor sends its HTML escaped
+      htmlEntities: true,
+      isArray: (name) => lists.includes(name),
+    }).parse(text, true);
+  } catch {
+    throw new BoardUnavailableError(`Answer from ${url} is not valid XML`);
+  }
+  return checked(url, schema, body);
+}
+
+// The response of a board URL: null for 404, a normal answer ("no such
+// board"); BoardUnavailableError when it can't be had
+async function getBoardUrl(
+  url: string,
+  timeoutMs: number,
+): Promise<Response | null> {
   let res: Response;
   try {
     res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
@@ -28,20 +77,29 @@ export async function getJson<T>(
       res.status === 429 || res.status >= 500,
     );
   }
+  return res;
+}
 
-  let body: unknown;
+// Reads the body; the timeout also cancels reading a large one, which is
+// worth another try, unlike a body that isn't what it should be
+async function readAnswer<T>(
+  url: string,
+  read: () => Promise<T>,
+  unreadable: string,
+): Promise<T> {
   try {
-    body = await res.json();
+    return await read();
   } catch (err) {
-    // The timeout also cancels reading a large body, which lands here too
     const timedOut = err instanceof DOMException && err.name === 'TimeoutError';
     throw new BoardUnavailableError(
-      `Answer from ${url} ${timedOut ? 'did not finish in time' : 'is not JSON'}`,
+      `Answer from ${url} ${timedOut ? 'did not finish in time' : unreadable}`,
       timedOut,
     );
   }
+}
 
-  // JSON of another shape: the API changed
+// An answer of another shape: the API changed
+function checked<T>(url: string, schema: z.ZodType<T>, body: unknown): T {
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     throw new BoardUnavailableError(`Unexpected answer from ${url}`);

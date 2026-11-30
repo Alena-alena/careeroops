@@ -7,6 +7,9 @@ import { AshbyAdapter } from './adapters/ashby.adapter.js';
 import { GreenhouseAdapter } from './adapters/greenhouse.adapter.js';
 import { HimalayasAdapter } from './adapters/himalayas.adapter.js';
 import { LeverAdapter } from './adapters/lever.adapter.js';
+import { PersonioAdapter } from './adapters/personio.adapter.js';
+import { TeamtailorAdapter } from './adapters/teamtailor.adapter.js';
+import { WorkableAdapter } from './adapters/workable.adapter.js';
 import type { SourceAdapter } from './adapters/source-adapter.js';
 import { ImportBatchesRepository } from './import-batches.repository.js';
 import { ImportBatchesService } from './import-batches.service.js';
@@ -30,10 +33,21 @@ import { SourcesService } from './sources.service.js';
     LeverAdapter,
     AshbyAdapter,
     HimalayasAdapter,
+    PersonioAdapter,
+    TeamtailorAdapter,
+    WorkableAdapter,
     // Every adapter the app can use: a new board system is a class here
     {
       provide: SOURCE_ADAPTERS,
-      inject: [GreenhouseAdapter, LeverAdapter, AshbyAdapter, HimalayasAdapter],
+      inject: [
+        GreenhouseAdapter,
+        LeverAdapter,
+        AshbyAdapter,
+        HimalayasAdapter,
+        PersonioAdapter,
+        TeamtailorAdapter,
+        WorkableAdapter,
+      ],
       useFactory: (...adapters: SourceAdapter[]) => adapters,
     },
     AdapterRegistry,
