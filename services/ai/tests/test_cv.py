@@ -300,3 +300,21 @@ def test_the_draft_schema_is_closed_and_fully_required() -> None:
     for obj in objects(CvDraft.model_json_schema()):
         assert obj["additionalProperties"] is False
         assert set(obj["required"]) == set(obj["properties"])  # type: ignore[call-overload]
+
+
+def test_kinds_and_levels_match_the_profile() -> None:
+    """The draft offers only values the profile takes: the web app's lists
+    are the ones I pick from (apps/web/src/lib/profile.ts)"""
+    import re
+    import typing
+    from pathlib import Path
+
+    from careeroops_ai.cv import FactKind, RoleLevel
+
+    web = (
+        Path(__file__).resolve().parents[3] / "apps/web/src/lib/profile.ts"
+    ).read_text()
+    kinds = re.findall(r"\['(\w+)', '[^']+', '[^']+'\]", web.split("FACT_KINDS")[1])
+    levels = re.findall(r"'([^']+)'", web.split("ROLE_LEVELS = [")[1].split("]")[0])
+    assert list(typing.get_args(FactKind)) == kinds
+    assert list(typing.get_args(RoleLevel)) == levels
