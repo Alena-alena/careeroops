@@ -8,6 +8,8 @@ import { jobsKey } from '@/lib/jobs'
 import { FACT_KINDS, LEVELS, profileKey, ROLE_LEVELS, type Profile } from '@/lib/profile'
 import {
   acceptSuggestion,
+  deleteSuggestion,
+  deleteSuggestions,
   fetchSuggestions,
   rejectSuggestion,
   suggestionsKey,
@@ -16,7 +18,7 @@ import {
   type DraftSkill,
   type Suggestion,
 } from '@/lib/suggestions'
-import { BTN_PLAIN, BTN_SM, CARD, CHIP, INPUT, SELECT } from '@/lib/styles'
+import { BTN_PLAIN, BTN_SM, CARD, CHIP, INPUT, LINK_BTN, SEG, SEG_ITEM, SEG_ON, SELECT } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 const GROUPS: [Suggestion['kind'], string][] = [
@@ -25,10 +27,11 @@ const GROUPS: [Suggestion['kind'], string][] = [
   ['role', 'Target roles'],
 ]
 
-// What the AI suggested from my CVs, waiting for me (M7). Each item is
-// accepted as it is, edited then accepted, or rejected; only an accepted
-// one goes into the profile, and a rejected one never comes back. Hidden
-// while there is nothing to review.
+// What the AI suggested from my CVs, waiting for me (M7), one tab per kind.
+// Each item is accepted as it is, edited then accepted, rejected or
+// deleted; only an accepted one goes into the profile. A rejected one never
+// comes back; a deleted one just leaves the list, and a later read may
+// suggest it again. Hidden while there is nothing to review.
 //
 // `dirty`: the profile page has unsaved edits. Accepting saves the profile
 // on the server, which would make those edits stale, so it waits for them
@@ -37,6 +40,9 @@ export function SuggestionsCard({ dirty }: { dirty: boolean }) {
   const queryClient = useQueryClient()
   const suggestions = useQuery({ queryKey: suggestionsKey, queryFn: fetchSuggestions })
   const [editing, setEditing] = useState<number | null>(null)
+  const [tab, setTab] = useState<Suggestion['kind'] | null>(null)
+  // "Delete all N" asks once before it goes
+  const [confirmAll, setConfirmAll] = useState(false)
 
   const after = (profile?: Profile) => {
     // The page's draft follows the saved profile while it has no edits
@@ -56,6 +62,17 @@ export function SuggestionsCard({ dirty }: { dirty: boolean }) {
     mutationFn: rejectSuggestion,
     onSuccess: () => after(),
   })
+  const remove = useMutation({
+    mutationFn: deleteSuggestion,
+    onSuccess: () => after(),
+  })
+  const removeAll = useMutation({
+    mutationFn: deleteSuggestions,
+    onSuccess: () => {
+      setConfirmAll(false)
+      after()
+    },
+  })
 
   if (suggestions.isError) {
     return (
@@ -73,8 +90,13 @@ export function SuggestionsCard({ dirty }: { dirty: boolean }) {
   }
   const list = suggestions.data ?? []
   if (!list.length) return null
-  const busy = accept.isPending || reject.isPending
-  const failed = accept.error ?? reject.error
+  const busy = accept.isPending || reject.isPending || remove.isPending || removeAll.isPending
+  const failed = accept.error ?? reject.error ?? remove.error ?? removeAll.error
+  // The tab picked, or the first with something in it (also when the
+  // picked one has just been emptied)
+  const tabs = GROUPS.map(([kind, title]) => ({ kind, title, count: list.filter((s) => s.kind === kind).length }))
+  const current = tabs.find((t) => t.kind === tab && t.count) ?? tabs.find((t) => t.count)!
+  const items = list.filter((s) => s.kind === current.kind)
 
   return (
     <section className={CARD} aria-labelledby="suggestions-title">
@@ -98,68 +120,124 @@ export function SuggestionsCard({ dirty }: { dirty: boolean }) {
         </p>
       )}
 
-      {GROUPS.map(([kind, title]) => {
-        const items = list.filter((s) => s.kind === kind)
-        if (!items.length) return null
-        return (
-          <div key={kind} className="flex flex-col gap-2">
-            <h3 className="text-[13px] font-semibold text-muted-foreground">
-              {title} · {items.length}
-            </h3>
-            {items.map((s) => (
-              <div key={s.id} className="flex flex-col gap-2 rounded-[10px] border px-3 py-2.5">
-                {editing === s.id ? (
-                  <EditForm
-                    suggestion={s}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* The prototype's .seg2: one kind at a time instead of one long list */}
+        <div className={SEG} role="tablist" aria-label="Suggestions by kind">
+          {tabs.map((t) => (
+            <button
+              key={t.kind}
+              type="button"
+              role="tab"
+              aria-selected={current.kind === t.kind}
+              disabled={!t.count}
+              onClick={() => {
+                setTab(t.kind)
+                setEditing(null)
+                setConfirmAll(false)
+              }}
+              className={cn(SEG_ITEM, current.kind === t.kind && SEG_ON, !t.count && 'opacity-45')}
+            >
+              {t.title} {t.count}
+            </button>
+          ))}
+        </div>
+        {confirmAll ? (
+          <span role="group" aria-label="Confirm deleting" className="flex flex-wrap items-center gap-2 text-[13px]">
+            Delete all {items.length} {current.title.toLowerCase()} from this list?
+            <button
+              type="button"
+              className={cn(BTN_SM, BTN_PLAIN, 'text-bad')}
+              disabled={busy}
+              onClick={() => removeAll.mutate(current.kind)}
+            >
+              {removeAll.isPending ? 'Deleting…' : 'Delete all'}
+            </button>
+            <button type="button" className={LINK_BTN} disabled={busy} onClick={() => setConfirmAll(false)}>
+              Cancel
+            </button>
+          </span>
+        ) : (
+          items.length > 1 && (
+            <button
+              type="button"
+              className={LINK_BTN}
+              disabled={busy}
+              title="Takes every one of them off the list. Nothing is remembered: a later CV read may suggest them again."
+              onClick={() => setConfirmAll(true)}
+            >
+              Delete all {items.length}
+            </button>
+          )
+        )}
+      </div>
+
+      <div className="flex flex-col gap-2" role="tabpanel" aria-label={current.title}>
+        {items.map((s) => (
+          <div key={s.id} className="flex flex-col gap-2 rounded-[10px] border px-3 py-2.5">
+            {editing === s.id ? (
+              <EditForm
+                suggestion={s}
+                disabled={busy || dirty}
+                saving={accept.isPending && accept.variables?.id === s.id}
+                onCancel={() => setEditing(null)}
+                onAccept={(data) => accept.mutate({ id: s.id, data })}
+              />
+            ) : (
+              <>
+                <Item suggestion={s} />
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    className={cn(BTN_SM, BTN_PLAIN)}
                     disabled={busy || dirty}
-                    saving={accept.isPending && accept.variables?.id === s.id}
-                    onCancel={() => setEditing(null)}
-                    onAccept={(data) => accept.mutate({ id: s.id, data })}
-                  />
-                ) : (
-                  <>
-                    <Item suggestion={s} />
-                    <div className="flex flex-wrap gap-1.5">
-                      <button
-                        type="button"
-                        className={cn(BTN_SM, BTN_PLAIN)}
-                        disabled={busy || dirty}
-                        onClick={() => accept.mutate({ id: s.id })}
-                        aria-label={`Accept ${label(s)}`}
-                      >
-                        <StableLabel variants={[<><Loader2 className="size-3 animate-spin" aria-hidden />Accept</>]}>
-                          {accept.isPending && accept.variables?.id === s.id && (
-                            <Loader2 className="size-3 animate-spin" aria-hidden />
-                          )}
-                          Accept
-                        </StableLabel>
-                      </button>
-                      <button
-                        type="button"
-                        className={cn(BTN_SM, BTN_PLAIN)}
-                        disabled={busy}
-                        onClick={() => setEditing(s.id)}
-                        aria-label={`Edit ${label(s)}`}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className={cn(BTN_SM, BTN_PLAIN)}
-                        disabled={busy}
-                        onClick={() => reject.mutate(s.id)}
-                        aria-label={`Reject ${label(s)}`}
-                      >
-                        Reject
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            ))}
+                    onClick={() => accept.mutate({ id: s.id })}
+                    aria-label={`Accept ${label(s)}`}
+                  >
+                    <StableLabel variants={[<><Loader2 className="size-3 animate-spin" aria-hidden />Accept</>]}>
+                      {accept.isPending && accept.variables?.id === s.id && (
+                        <Loader2 className="size-3 animate-spin" aria-hidden />
+                      )}
+                      Accept
+                    </StableLabel>
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(BTN_SM, BTN_PLAIN)}
+                    disabled={busy}
+                    onClick={() => setEditing(s.id)}
+                    aria-label={`Edit ${label(s)}`}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(BTN_SM, BTN_PLAIN)}
+                    disabled={busy}
+                    title="Never suggest this again"
+                    onClick={() => reject.mutate(s.id)}
+                    aria-label={`Reject ${label(s)}`}
+                  >
+                    Reject
+                  </button>
+                  <button
+                    type="button"
+                    className={cn(BTN_SM, BTN_PLAIN)}
+                    disabled={busy}
+                    title="Take it off the list. Unlike Reject, a later CV read may suggest it again"
+                    onClick={() => remove.mutate(s.id)}
+                    aria-label={`Delete ${label(s)}`}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </>
+            )}
           </div>
-        )
-      })}
+        ))}
+      </div>
+      <p className="text-[12.5px] text-faint">
+        Reject: never suggested again. Delete: off the list, and a later CV read may suggest it again.
+      </p>
     </section>
   )
 }

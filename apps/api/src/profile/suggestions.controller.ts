@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { SuggestionsService } from './suggestions.service.js';
 
@@ -39,6 +48,24 @@ export class SuggestionsController {
     @Body({ schema: acceptBody }) body: z.infer<typeof acceptBody>,
   ) {
     return this.suggestions.accept(id, body?.data);
+  }
+
+  // Off the list without a verdict: unlike Reject, a later read may suggest
+  // it again. 204; 404 no such suggestion; 409 suggestion_decided
+  @Delete('suggestions/:id')
+  @HttpCode(204)
+  remove(@Param('id', { schema: idParam }) id: number) {
+    return this.suggestions.remove(id);
+  }
+
+  // ?kind=fact|skill|role: every pending suggestion of that kind, e.g. what
+  // is left of an older CV's read. { removed }
+  @Delete('suggestions')
+  removeAll(
+    @Query('kind', { schema: z.enum(['fact', 'skill', 'role']) })
+    kind: 'fact' | 'skill' | 'role',
+  ) {
+    return this.suggestions.removeAll(kind);
   }
 
   @Post('suggestions/:id/reject')

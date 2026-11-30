@@ -49,6 +49,12 @@ export const acceptSuggestion = (id: number, data?: Suggestion['data']) =>
   })
 export const rejectSuggestion = (id: number) =>
   api<Suggestion>(`/profile/suggestions/${id}/reject`, { method: 'POST' })
+// Off the list without a verdict: a later CV read may suggest it again
+export const deleteSuggestion = (id: number) =>
+  api<void>(`/profile/suggestions/${id}`, { method: 'DELETE' })
+// Every pending suggestion of one kind
+export const deleteSuggestions = (kind: Suggestion['kind']) =>
+  api<{ removed: number }>(`/profile/suggestions?kind=${kind}`, { method: 'DELETE' })
 
 // "$0.0013", "$0.04", "$5": small amounts keep their first digits
 export function usd(n: number): string {
