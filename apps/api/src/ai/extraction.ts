@@ -165,3 +165,41 @@ export const cvErrorSchema = z.object({
     message: z.string(),
   }),
 });
+
+// POST /v1/assess-fit (M7): how my confirmed profile fits one job. Mirrors
+// FitAssessment and AssessFitResponse in services/ai/src/careeroops_ai/fit.py;
+// both sides check assess-fit.example.json.
+export const FIT_VERDICTS = ['ready', 'stretch', 'not_yet'] as const;
+export type FitVerdict = (typeof FIT_VERDICTS)[number];
+
+export const requirementSchema = z.strictObject({
+  requirement: z.string().min(1).max(200),
+  importance: z.enum(['must', 'nice']),
+  status: z.enum(['met', 'partial', 'missing']),
+  // The profile facts that show it; the AI service checks they are ones
+  // it was sent, and AiService checks again
+  fact_ids: z.array(z.number().int()).max(8),
+  note: z.string().max(300),
+});
+export type Requirement = z.infer<typeof requirementSchema>;
+
+export const fitAssessmentSchema = z.strictObject({
+  verdict: z.enum(FIT_VERDICTS),
+  summary: z.string().min(1).max(500),
+  requirements: z.array(requirementSchema).max(50),
+});
+export type FitAssessment = z.infer<typeof fitAssessmentSchema>;
+
+export const assessFitResponseSchema = z.strictObject({
+  // Null on a dry run
+  assessment: fitAssessmentSchema.nullable(),
+  // Must-haves covered, 0–1, counted by the service from the list; null
+  // when the job lists none (and on a dry run)
+  coverage: z.number().min(0).max(1).nullable(),
+  model: z.string().min(1),
+  prompt_version: z.string().min(1),
+  estimated_cost_usd: z.number().nonnegative(),
+  latency_ms: z.number().int().nonnegative(),
+  ...usage,
+});
+export type AssessFitResponse = z.infer<typeof assessFitResponseSchema>;

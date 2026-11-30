@@ -1,3 +1,4 @@
+import { FitService, type FitView } from '../ai/fit.service.js';
 import {
   BadRequestException,
   Injectable,
@@ -23,7 +24,10 @@ const CV_FOREIGN_KEY = 'applications_cv_id_cv_files_id_fk';
 
 @Injectable()
 export class JobsService {
-  constructor(private readonly jobs: FeedRepository) {}
+  constructor(
+    private readonly jobs: FeedRepository,
+    private readonly fit: FitService,
+  ) {}
 
   // A page of the feed and the cursor of the next one (null on the last)
   async feed({
@@ -59,10 +63,10 @@ export class JobsService {
     return this.jobs.facets(filters);
   }
 
-  async get(id: number): Promise<JobDetail> {
+  async get(id: number): Promise<JobDetail & { fit: FitView }> {
     const job = await this.jobs.findById(id);
     if (!job) throw notFound(id);
-    return job;
+    return { ...job, fit: await this.fit.view(id) };
   }
 
   async saveApplication(

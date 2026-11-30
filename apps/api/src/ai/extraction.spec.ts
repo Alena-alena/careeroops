@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LEVELS, ROLES } from '../eval/baseline.js';
 import example from './extract-job.example.json' with { type: 'json' };
+import fitExample from './assess-fit.example.json' with { type: 'json' };
 import {
+  assessFitResponseSchema,
   extractJobResponseSchema,
   jobExtractionSchema,
   parseCvResponseSchema,
@@ -16,6 +18,10 @@ describe('the contract with the AI service', () => {
 
   it('accepts the shared parse-cv example (services/ai checks it too)', () => {
     expect(parseCvResponseSchema.parse(cvExample)).toEqual(cvExample);
+  });
+
+  it('accepts the shared assess-fit example (services/ai checks it too)', () => {
+    expect(assessFitResponseSchema.parse(fitExample)).toEqual(fitExample);
   });
 
   it('names the same roles and levels as the eval baseline', () => {
@@ -33,6 +39,9 @@ describe('the contract with the AI service', () => {
       'utf8',
     );
     expect(python).toContain('apps/api/src/ai/extract-job.example.json');
+    // The other examples sit next to it, by name
+    expect(python).toContain('"parse-cv.example.json"');
+    expect(python).toContain('"assess-fit.example.json"');
   });
 
   it('refuses what the AI service never sends', () => {

@@ -1,3 +1,4 @@
+import type { FitService } from '../ai/fit.service.js';
 import { NotFoundException } from '@nestjs/common';
 import { decodeCursor } from './feed.js';
 import type { JobListItem, FeedRepository } from './feed.repository.js';
@@ -26,11 +27,14 @@ describe('JobsService', () => {
   const feed = vi.fn<FeedRepository['feed']>();
   const exists = vi.fn<FeedRepository['exists']>();
   const saveApplication = vi.fn<FeedRepository['saveApplication']>();
-  const service = new JobsService({
-    feed,
-    exists,
-    saveApplication,
-  } as unknown as FeedRepository);
+  const service = new JobsService(
+    {
+      feed,
+      exists,
+      saveApplication,
+    } as unknown as FeedRepository,
+    {} as FitService,
+  );
   const query = {
     q: undefined,
     new: false,

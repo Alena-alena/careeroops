@@ -2,9 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import {
+  type AssessFitResponse,
+  assessFitResponseSchema,
   cvErrorSchema,
   type ExtractJobResponse,
   extractJobResponseSchema,
+  type JobExtraction,
   llmErrorSchema,
   type ParseCvResponse,
   parseCvResponseSchema,
@@ -68,6 +71,20 @@ export type PostingInput = {
 // The AI service's limits on a posting (services/ai extract.py, Posting):
 // cut to them here, so a long posting is read in part instead of refused
 const LIMITS = { title: 300, location: 1000, text: 40_000 };
+
+export type FitInput = {
+  title: string;
+  company: string | null;
+  extraction: JobExtraction;
+  facts: { id: number; kind: string; text: string; skills: string[] }[];
+  skills: { name: string; level: string }[];
+  targetRoles: { title: string; level: string | null }[];
+  dryRun: boolean;
+};
+
+// The AI service's limits on assess-fit (services/ai fit.py): the profile
+// page keeps facts and roles inside them already; cut here all the same
+const FIT_LIMITS = { title: 200, factText: 2_000, roleLevel: 40 };
 
 // HTTP to the AI service: the token, a timeout, and every answer checked
 // against the contract. It knows nothing of the budget or the database;
@@ -137,6 +154,40 @@ export class AiClient {
       throw new AiError(
         'ai_bad_response',
         `parse-cv answered outside the contract: ${issue ? `${issue.path.join('.')}: ${issue.message}` : ''}`,
+        spent.success ? toSpent(spent.data) : undefined,
+      );
+    }
+    return parsed.data;
+  }
+
+  // How my confirmed profile fits one job, or with dryRun only what that
+  // would cost. The job goes as the model already read it (its extraction)
+  async assessFit(input: FitInput): Promise<AssessFitResponse> {
+    const json = await this.post('/v1/assess-fit', {
+      title: cut(input.title, FIT_LIMITS.title),
+      company:
+        input.company == null ? null : cut(input.company, FIT_LIMITS.title),
+      extraction: input.extraction,
+      facts: input.facts.map((f) => ({
+        id: f.id,
+        kind: f.kind,
+        text: cut(f.text, FIT_LIMITS.factText),
+        skills: f.skills,
+      })),
+      skills: input.skills,
+      target_roles: input.targetRoles.map((r) => ({
+        title: cut(r.title, FIT_LIMITS.title),
+        level: r.level ? cut(r.level, FIT_LIMITS.roleLevel) : null,
+      })),
+      dry_run: input.dryRun,
+    });
+    const parsed = assessFitResponseSchema.safeParse(json);
+    if (!parsed.success) {
+      const spent = usageSchema.safeParse(json);
+      const issue = parsed.error.issues[0];
+      throw new AiError(
+        'ai_bad_response',
+        `assess-fit answered outside the contract: ${issue ? `${issue.path.join('.')}: ${issue.message}` : ''}`,
         spent.success ? toSpent(spent.data) : undefined,
       );
     }

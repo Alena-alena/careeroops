@@ -9,7 +9,7 @@ export type LlmCallRow = typeof llmCalls.$inferInsert;
 // The job id as long as the job is there: one deleted during the call is
 // logged without it (a plain id would break the foreign key) and its cost
 // still counts
-const withJob = (call: LlmCallRow) => ({
+export const withJob = (call: LlmCallRow) => ({
   ...call,
   jobId:
     call.jobId == null

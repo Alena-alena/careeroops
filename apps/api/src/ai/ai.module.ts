@@ -5,6 +5,9 @@ import { AiRepository } from './ai.repository.js';
 import { AiService } from './ai.service.js';
 import { ExtractionService } from './extraction.service.js';
 import { ExtractionsRepository } from './extractions.repository.js';
+import { FitRepository } from './fit.repository.js';
+import { FitController } from './fit.controller.js';
+import { FitService } from './fit.service.js';
 
 // Model tasks through the AI service (services/ai, M6): the HTTP client, the
 // monthly budget, the call log, and reading new and changed jobs in batches
@@ -12,13 +15,16 @@ import { ExtractionsRepository } from './extractions.repository.js';
 @Module({
   // The startup run waits for the fit's own startup refresh
   imports: [MatchingModule],
+  controllers: [FitController],
   providers: [
     AiClient,
     AiRepository,
     AiService,
     ExtractionService,
     ExtractionsRepository,
+    FitRepository,
+    FitService,
   ],
-  exports: [AiService, ExtractionService],
+  exports: [AiService, ExtractionService, FitService],
 })
 export class AiModule {}
