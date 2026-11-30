@@ -26,6 +26,6 @@ import { FitService } from './fit.service.js';
     FitRepository,
     FitService,
   ],
-  exports: [AiService, ExtractionService, FitService],
+  exports: [AiService, AiRepository, ExtractionService, FitService],
 })
 export class AiModule {}

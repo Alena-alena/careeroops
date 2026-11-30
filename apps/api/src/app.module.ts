@@ -21,6 +21,7 @@ import {
   jobBoardPreset,
 } from './sources/adapters/job-board-policy.js';
 import { SourcesModule } from './sources/sources.module.js';
+import { StatsModule } from './stats/stats.module.js';
 
 @Module({
   imports: [
@@ -73,6 +74,7 @@ import { SourcesModule } from './sources/sources.module.js';
     JobsModule,
     RadarModule,
     ProfileModule,
+    StatsModule,
     AiModule,
     RatesModule,
   ],
