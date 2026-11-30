@@ -205,6 +205,9 @@ def test_the_real_app_answers_with_the_fake_providers_placeholder(token: str) ->
     assert res.status_code == 200
     assert res.json()["model"] == "fake"
     assert "Placeholder" in res.json()["assessment"]["summary"]
+    # It lists the job's must-haves, so it passes the same checks
+    names = [r["requirement"] for r in res.json()["assessment"]["requirements"]]
+    assert names == ["React or Vue", "GraphQL"]
 
 
 def test_the_placeholder_is_a_valid_assessment() -> None:
@@ -219,3 +222,10 @@ def test_a_target_role_level_is_free_text_as_in_the_profile(
     script(GOOD)
     body = REQUEST | {"target_roles": [{"title": "Frontend Lead", "level": "Lead"}]}
     assert post(token, body).status_code == 200
+
+
+def test_an_empty_list_for_a_job_with_must_haves_is_refused() -> None:
+    with pytest.raises(ValidationError, match="list each one"):
+        FitAssessment.model_validate_json(answer(), context={"must_have": 2})
+    # A job with no must-haves may have none
+    FitAssessment.model_validate_json(answer(), context={"must_have": 0})

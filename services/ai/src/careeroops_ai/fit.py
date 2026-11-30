@@ -93,7 +93,12 @@ class FitAssessment(Strict):
     def check_evidence(self, info: ValidationInfo) -> Self:
         if not self.summary.strip():
             raise ValueError("the summary is empty")
-        known: set[int] | None = (info.context or {}).get("fact_ids")
+        context = info.context or {}
+        known: set[int] | None = context.get("fact_ids")
+        if context.get("must_have", 0) and not any(
+            r.importance == "must" for r in self.requirements
+        ):
+            raise ValueError("the job has must-haves: list each one as a requirement")
         for i, req in enumerate(self.requirements):
             if not req.requirement.strip():
                 raise ValueError(f"requirements.{i} has no text")
@@ -118,6 +123,8 @@ class FitAssessment(Strict):
 
 def coverage(assessment: FitAssessment) -> float | None:
     """How much of the must-haves I cover: met counts 1, partial a half.
+    The level is one of them when the job states it (the prompt lists it
+    as a "must"), so a level above mine lowers coverage too.
     Counted by code from the model's list, so the card's number and the
     list behind it never disagree. None when the job lists no must-have."""
     must = [r for r in assessment.requirements if r.importance == "must"]
@@ -224,7 +231,10 @@ async def assess_fit(client: LLMClient, request: AssessFitRequest) -> AssessFitR
         prompt(),
         message,
         FitAssessment,
-        context={"fact_ids": {f.id for f in request.facts}},
+        context={
+            "fact_ids": {f.id for f in request.facts},
+            "must_have": len(request.extraction.must_have),
+        },
     )
     return AssessFitResponse(
         assessment=result.data,
@@ -240,11 +250,24 @@ async def assess_fit(client: LLMClient, request: AssessFitRequest) -> AssessFitR
     )
 
 
-def placeholder_assessment(_: list[Message]) -> str:
+def placeholder_assessment(messages: list[Message]) -> str:
     """The fake provider's answer in development: valid, cites no fact, and
-    plainly not an assessment, so nobody reads it as one."""
+    plainly not an assessment, so nobody reads it as one. Each must-have of
+    the job is listed as missing, read back from the message."""
+    message = messages[1]["content"] if len(messages) > 1 else ""
+    musts = message.partition("Must have:\n")[2].partition("\nNice to have:")[0]
+    names = [line[2:] for line in musts.splitlines() if line.startswith("- ")]
     return FitAssessment(
         verdict="not_yet",
         summary="Placeholder from the fake provider: no model assessed this job.",
-        requirements=[],
+        requirements=[
+            Requirement(
+                requirement=name[:200],
+                importance="must",
+                status="missing",
+                fact_ids=[],
+                note="Placeholder: not assessed.",
+            )
+            for name in names[:MAX_REQUIREMENTS]
+        ],
     ).model_dump_json()
