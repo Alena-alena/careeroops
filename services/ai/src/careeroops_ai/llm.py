@@ -139,12 +139,18 @@ class LLMClient:
         self.adapter = adapter
 
     async def complete[T: BaseModel](
-        self, prompt: str, data: str, schema: type[T]
+        self,
+        prompt: str,
+        data: str,
+        schema: type[T],
+        context: dict[str, Any] | None = None,
     ) -> Completion[T]:
         """Ask the model and return its answer as a checked `schema`.
 
         The prompt is the system message and the data the user message, so
-        text from a posting is never read as our instructions.
+        text from a posting is never read as our instructions. `context`
+        reaches the schema's validators (ValidationInfo.context), for checks
+        that depend on the request, such as fact ids that must exist.
         """
         messages: list[Message] = [
             {"role": "system", "content": prompt},
@@ -190,7 +196,7 @@ class LLMClient:
             output_tokens += answer.output_tokens
             cached_tokens += answer.cached_input_tokens
             try:
-                parsed = schema.model_validate_json(answer.text)
+                parsed = schema.model_validate_json(answer.text, context=context)
             except ValidationError as err:
                 if attempt == MAX_ATTEMPTS:
                     raise LLMInvalidResponse(

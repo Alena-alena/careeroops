@@ -20,6 +20,12 @@ from careeroops_ai.extract import (
     placeholder_extraction,
 )
 from careeroops_ai.fake import FakeAdapter
+from careeroops_ai.fit import (
+    AssessFitRequest,
+    AssessFitResponse,
+    assess_fit,
+    placeholder_assessment,
+)
 from careeroops_ai.llm import LLMClient, LLMError
 from careeroops_ai.openai_adapter import OpenAIAdapter
 from careeroops_ai.settings import Settings, get_settings
@@ -38,6 +44,7 @@ def build_client(settings: Settings) -> LLMClient:
                     {
                         "JobExtraction": placeholder_extraction,
                         "CvDraft": placeholder_draft,
+                        "FitAssessment": placeholder_assessment,
                     }
                 )
             )
@@ -113,6 +120,16 @@ async def parse_cv_route(
     """Read a CV into a draft for the profile, with what the call cost.
     dry_run: read the file and say what the call would cost, without it."""
     return await parse_cv(client, request)
+
+
+@v1.post("/assess-fit")
+async def assess_fit_route(
+    request: AssessFitRequest, client: Annotated[LLMClient, Depends(get_llm_client)]
+) -> AssessFitResponse:
+    """Judge how my confirmed profile fits one job: a verdict, the job's
+    requirements each with the facts that show it, and what the call cost.
+    dry_run: say what the call would cost, without it."""
+    return await assess_fit(client, request)
 
 
 @v1.post("/extract-job")

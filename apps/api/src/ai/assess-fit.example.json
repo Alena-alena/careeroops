@@ -1,0 +1,45 @@
+{
+  "assessment": {
+    "verdict": "stretch",
+    "summary": "You are close: React and TypeScript are your main tools at Acme. The gap is GraphQL, which the job asks for and your profile doesn't show.",
+    "requirements": [
+      {
+        "requirement": "React",
+        "importance": "must",
+        "status": "met",
+        "fact_ids": [12, 14],
+        "note": "Main tool in the Acme role and the booking app project."
+      },
+      {
+        "requirement": "GraphQL",
+        "importance": "must",
+        "status": "missing",
+        "fact_ids": [],
+        "note": "Nothing in the profile shows GraphQL."
+      },
+      {
+        "requirement": "Senior level",
+        "importance": "must",
+        "status": "partial",
+        "fact_ids": [12],
+        "note": "Three years as a senior; the job asks for five."
+      },
+      {
+        "requirement": "Storybook",
+        "importance": "nice",
+        "status": "missing",
+        "fact_ids": [],
+        "note": "Not in the profile."
+      }
+    ]
+  },
+  "coverage": 0.5,
+  "model": "gpt-6-luna",
+  "prompt_version": "assess_fit/v1",
+  "estimated_cost_usd": 0.0006,
+  "input_tokens": 1840,
+  "output_tokens": 410,
+  "cost_usd": 0.00031,
+  "latency_ms": 3200,
+  "attempts": 1
+}

@@ -1,0 +1,250 @@
+"""The assess-fit task: one job and my confirmed profile in, a verdict out (M7).
+
+The model reads the job as the extract-job task already read it (the
+JobExtraction NestJS stored), not the raw posting: the requirements are
+listed once, and the call stays short. My profile goes in as the facts I
+confirmed, each with its id, the skills with my level, and my target roles.
+
+Every requirement the model says I meet must point at the facts that show
+it. Code checks that each id is one I sent: an invented id is a claim with
+nothing behind it, so the answer is sent back once with the error (the
+client's retry) and refused if the model repeats it. NestJS checks again
+before it stores the assessment.
+"""
+
+import logging
+from functools import cache
+from importlib.resources import files
+from typing import Literal, Self
+
+from pydantic import BaseModel, Field, ValidationInfo, model_validator
+
+from careeroops_ai.cv import FactKind, SkillLevel
+from careeroops_ai.extract import clean
+from careeroops_ai.llm import Completion, LLMClient, Message
+from careeroops_ai.schemas import JobExtraction, Strict
+
+log = logging.getLogger(__name__)
+
+PROMPT_VERSION = "assess_fit/v1"
+
+Verdict = Literal["ready", "stretch", "not_yet"]
+Importance = Literal["must", "nice"]
+Status = Literal["met", "partial", "missing"]
+
+MAX_FACTS = 300
+MAX_REQUIREMENTS = 50
+
+
+class ProfileFact(Strict):
+    id: int
+    kind: FactKind
+    text: str = Field(max_length=2_000)
+    skills: list[str] = Field(default_factory=list, max_length=30)
+
+
+class ProfileSkill(Strict):
+    name: str = Field(max_length=100)
+    level: SkillLevel
+
+
+class TargetRole(Strict):
+    title: str = Field(max_length=200)
+    # Free text in the profile (up to 40 characters), not only the levels
+    # the page suggests: "Lead" is a level I can type
+    level: str | None = Field(default=None, max_length=40)
+
+
+class AssessFitRequest(Strict):
+    """What NestJS sends: the job as read, and my confirmed profile."""
+
+    title: str = Field(min_length=1, max_length=300)
+    company: str | None = Field(default=None, max_length=300)
+    extraction: JobExtraction
+    facts: list[ProfileFact] = Field(max_length=MAX_FACTS)
+    skills: list[ProfileSkill] = Field(default_factory=list, max_length=300)
+    target_roles: list[TargetRole] = Field(default_factory=list, max_length=20)
+    # Say what the call would cost, without it
+    dry_run: bool = False
+
+
+class Requirement(Strict):
+    requirement: str = Field(
+        max_length=200,
+        description="One requirement of the job, short: a must-have or "
+        'nice-to-have skill group ("React or Vue"), the level, or the role',
+    )
+    importance: Importance
+    status: Status
+    fact_ids: list[int] = Field(
+        max_length=8,
+        description="Ids of the profile facts that show it. At least one when "
+        "met; none when missing",
+    )
+    note: str = Field(max_length=300, description="One sentence: why this status")
+
+
+class FitAssessment(Strict):
+    verdict: Verdict
+    summary: str = Field(max_length=500, description="Two or three sentences")
+    requirements: list[Requirement] = Field(max_length=MAX_REQUIREMENTS)
+
+    @model_validator(mode="after")
+    def check_evidence(self, info: ValidationInfo) -> Self:
+        if not self.summary.strip():
+            raise ValueError("the summary is empty")
+        known: set[int] | None = (info.context or {}).get("fact_ids")
+        for i, req in enumerate(self.requirements):
+            if not req.requirement.strip():
+                raise ValueError(f"requirements.{i} has no text")
+            if len(set(req.fact_ids)) != len(req.fact_ids):
+                raise ValueError(f"requirements.{i} lists a fact id twice")
+            if req.status == "met" and not req.fact_ids:
+                raise ValueError(f"requirements.{i} is met but cites no fact")
+            if req.status == "missing" and req.fact_ids:
+                raise ValueError(f"requirements.{i} is missing but cites facts")
+            if known is not None:
+                unknown = [f for f in req.fact_ids if f not in known]
+                if unknown:
+                    # Logged: an invented id is the model making up evidence,
+                    # worth seeing even when the retry fixes it
+                    log.warning("Unknown fact ids %s in requirements.%d", unknown, i)
+                    raise ValueError(
+                        f"requirements.{i} cites fact ids that aren't in the "
+                        f"profile: {unknown}. Use only ids from <profile>"
+                    )
+        return self
+
+
+def coverage(assessment: FitAssessment) -> float | None:
+    """How much of the must-haves I cover: met counts 1, partial a half.
+    Counted by code from the model's list, so the card's number and the
+    list behind it never disagree. None when the job lists no must-have."""
+    must = [r for r in assessment.requirements if r.importance == "must"]
+    if not must:
+        return None
+    score = sum(
+        1 if r.status == "met" else 0.5 if r.status == "partial" else 0 for r in must
+    )
+    return round(score / len(must), 2)
+
+
+class AssessFitResponse(BaseModel):
+    # Null on a dry run
+    assessment: FitAssessment | None
+    coverage: float | None
+    model: str
+    prompt_version: str
+    # One attempt with a typical answer: shown before I spend
+    estimated_cost_usd: float
+    input_tokens: int
+    output_tokens: int
+    cost_usd: float
+    latency_ms: int
+    attempts: int
+
+
+@cache
+def prompt() -> str:
+    task, name = PROMPT_VERSION.split("/")
+    return (files("careeroops_ai") / "prompts" / task / f"{name}.md").read_text()
+
+
+def groups(skill_groups: list[list[str]]) -> str:
+    """Skill groups one per line, alternatives joined: "- React or Vue"."""
+    return "\n".join(f"- {clean(' or '.join(g))}" for g in skill_groups) or "(none)"
+
+
+def user_message(request: AssessFitRequest) -> str:
+    """The job and the profile, both escaped: the job is a stranger's text,
+    and my profile is typed freely (or accepted from a CV)."""
+    job = request.extraction
+    facts = (
+        "\n".join(
+            f"- [id {f.id}] [{f.kind}] {clean(f.text)}"
+            + (f" (skills: {clean(', '.join(f.skills))})" if f.skills else "")
+            for f in request.facts
+        )
+        or "(none)"
+    )
+    skills = (
+        ", ".join(f"{clean(s.name)} ({s.level})" for s in request.skills) or "(none)"
+    )
+    roles = (
+        ", ".join(
+            clean(r.title) + (f" ({r.level})" if r.level else "")
+            for r in request.target_roles
+        )
+        or "(none)"
+    )
+    return (
+        "<job>\n"
+        f"Title: {clean(request.title)}\n"
+        f"Company: {clean(request.company or 'not given')}\n"
+        f"Role family: {job.role_family}\n"
+        f"Level: {', '.join(job.level)}\n"
+        f"Summary: {clean(job.summary)}\n"
+        f"Must have:\n{groups(job.must_have)}\n"
+        f"Nice to have:\n{groups(job.nice_to_have)}\n"
+        "</job>\n\n"
+        "<profile>\n"
+        f"Facts:\n{facts}\n\n"
+        f"Skills: {skills}\n"
+        f"Target roles: {roles}\n"
+        "</profile>"
+    )
+
+
+# Live answers ran 1 400 to 1 750 tokens: a cautious upper figure
+EXPECTED_OUTPUT_TOKENS = 2_000
+
+
+def estimate(client: LLMClient, message: str) -> tuple[int, float]:
+    input_tokens = (len(prompt()) + len(message)) // 4
+    return input_tokens, client.adapter.price.cost(input_tokens, EXPECTED_OUTPUT_TOKENS)
+
+
+async def assess_fit(client: LLMClient, request: AssessFitRequest) -> AssessFitResponse:
+    message = user_message(request)
+    input_estimate, estimated = estimate(client, message)
+    if request.dry_run:
+        return AssessFitResponse(
+            assessment=None,
+            coverage=None,
+            model=client.adapter.model,
+            prompt_version=PROMPT_VERSION,
+            estimated_cost_usd=estimated,
+            input_tokens=input_estimate,
+            output_tokens=EXPECTED_OUTPUT_TOKENS,
+            cost_usd=0,
+            latency_ms=0,
+            attempts=0,
+        )
+    result: Completion[FitAssessment] = await client.complete(
+        prompt(),
+        message,
+        FitAssessment,
+        context={"fact_ids": {f.id for f in request.facts}},
+    )
+    return AssessFitResponse(
+        assessment=result.data,
+        coverage=coverage(result.data),
+        model=result.model,
+        prompt_version=PROMPT_VERSION,
+        estimated_cost_usd=estimated,
+        input_tokens=result.usage.input_tokens,
+        output_tokens=result.usage.output_tokens,
+        cost_usd=result.usage.cost_usd,
+        latency_ms=result.usage.latency_ms,
+        attempts=result.usage.attempts,
+    )
+
+
+def placeholder_assessment(_: list[Message]) -> str:
+    """The fake provider's answer in development: valid, cites no fact, and
+    plainly not an assessment, so nobody reads it as one."""
+    return FitAssessment(
+        verdict="not_yet",
+        summary="Placeholder from the fake provider: no model assessed this job.",
+        requirements=[],
+    ).model_dump_json()
