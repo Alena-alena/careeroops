@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { formatDate, formatRange } from '@/lib/format'
 import type { FitVerdict, JobListItem, Match } from '@/lib/jobs'
 import { CHIP, PILL } from '@/lib/styles'
@@ -70,6 +71,8 @@ const SHOWN = 8
 // whole posting; this row then shows the skills without a second one
 export function SkillsRow({ match, assessed }: { match: Match; assessed?: boolean }) {
   const { skills } = match
+  // "+11 more" opens the rest in place; a long posting stays short until asked
+  const [all, setAll] = useState(false)
   if (!skills.length) {
     return <span className="text-[13px] text-faint">No skills from the dictionary found in this posting.</span>
   }
@@ -84,7 +87,7 @@ export function SkillsRow({ match, assessed }: { match: Match; assessed?: boolea
         </b>{' '}
         skills{gap || assessed ? '' : ' · no gaps'}
       </span>
-      {skills.slice(0, SHOWN).map((s) =>
+      {(all ? skills : skills.slice(0, SHOWN)).map((s) =>
         s === gap ? (
           <span key={s.name} className={cn(CHIP, 'bg-warn-bg font-semibold text-warn')} title="Main gap">
             – {s.name} <small className="font-medium opacity-85">main gap</small>
@@ -99,7 +102,16 @@ export function SkillsRow({ match, assessed }: { match: Match; assessed?: boolea
           </span>
         ),
       )}
-      {skills.length > SHOWN && <span className="text-[12.5px] text-faint">+{skills.length - SHOWN} more</span>}
+      {skills.length > SHOWN && (
+        <button
+          type="button"
+          aria-expanded={all}
+          className="text-[12.5px] text-primary hover:underline"
+          onClick={() => setAll(!all)}
+        >
+          {all ? 'Show less' : `+${skills.length - SHOWN} more`}
+        </button>
+      )}
     </div>
   )
 }

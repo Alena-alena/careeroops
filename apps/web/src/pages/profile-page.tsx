@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { Check, Loader2 } from 'lucide-react'
 import { useBlocker } from 'react-router'
 import { PageTitle } from '@/components/page-title'
 import { CvsCard } from '@/components/profile/cvs-card'
 import { SuggestionsCard } from '@/components/profile/suggestions-card'
-import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -71,6 +70,9 @@ const SKILL_DOT: Record<Profile['skills'][number]['level'], string> = {
   learning: 'border border-dashed border-faint',
 }
 
+// How long after the last change the profile saves itself
+const AUTOSAVE_MS = 800
+
 // The prototype's short amounts: €75k, €62.5k
 const money = (n: number | null, currency: Profile['currency']) => {
   if (n === null) return '—'
@@ -86,7 +88,8 @@ export function ProfilePage() {
   const dictionary = useQuery({ queryKey: skillsKey, queryFn: fetchSkills, staleTime: Infinity })
   const normalize = useNormalize(dictionary.data)
 
-  // Edits gather in a draft and are saved together, as one new version.
+  // Edits gather in a draft, saved on their own a moment after the last
+  // change (AUTOSAVE_MS) as one new version: I kept forgetting the button.
   // `base` is the saved profile the draft started from: the draft is
   // compared with it, not with the latest load, so a newer version loaded
   // in the background doesn't count as my change
@@ -99,6 +102,9 @@ export function ProfilePage() {
   if (saved && (!edit || (!dirty && edit.base !== saved))) setEdit({ base: saved, draft: saved })
 
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  // The draft a save failed on: not sent again by itself (a stale version
+  // or an outage would fail in a loop); a new change or Try again sends it
+  const [failedOn, setFailedOn] = useState<string | null>(null)
   const save = useMutation({
     mutationFn: saveProfile,
     // A refetch started before the save would land after it with the old
@@ -107,20 +113,36 @@ export function ProfilePage() {
     onSuccess: (next) => {
       queryClient.setQueryData(profileKey, next)
       setEdit({ base: next, draft: next })
+      setFailedOn(null)
       // Every job's fit was counted again for the new version
       void queryClient.invalidateQueries({ queryKey: jobsKey })
     },
+    onError: (_err, sent) => setFailedOn(JSON.stringify(sent)),
   })
 
-  // Leaving with unsaved edits asks first
+  // Autosave: a change is sent AUTOSAVE_MS after the last one, so a few
+  // quick clicks (two work formats, a currency) are one save, one new
+  // version and one recount of the fit
+  const draftJson = edit ? JSON.stringify(edit.draft) : null
+  // useMutation's mutate keeps one identity across renders
+  const { mutate: send, isPending: sending } = save
   useEffect(() => {
-    if (!dirty) return
+    if (!edit || !dirty || sending || draftJson === failedOn) return
+    const timer = setTimeout(() => send(edit.draft), AUTOSAVE_MS)
+    return () => clearTimeout(timer)
+  }, [edit, draftJson, dirty, sending, failedOn, send])
+
+  // Leaving before a change is saved asks first: in the moment before the
+  // autosave, while it runs, or after it failed
+  const unsaved = dirty || save.isPending
+  useEffect(() => {
+    if (!unsaved) return
     const warn = (e: BeforeUnloadEvent) => e.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  }, [unsaved])
   // And so does a link inside the app, which beforeunload doesn't see
-  const leaving = useBlocker(dirty)
+  const leaving = useBlocker(unsaved)
 
   if (profile.isPending || !edit) {
     if (profile.isError) {
@@ -162,15 +184,25 @@ export function ProfilePage() {
           <PageTitle title="Profile" />
           <p className="text-muted-foreground">
             Everything the AI says about you comes from this page.{' '}
-            {fresh ? 'Not set up yet.' : `Profile v${p.version} · ${dirty ? 'unsaved changes' : 'saved'}`}
+            {fresh ? 'Not set up yet.' : `Profile v${p.version}`}
           </p>
         </div>
-        <Button className="shrink-0" disabled={!dirty || save.isPending} onClick={() => save.mutate(p)}>
-          <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Save profile</>, 'Saved']}>
-            {save.isPending && <Loader2 className="animate-spin" aria-hidden />}
-            {dirty ? 'Save profile' : 'Saved'}
-          </StableLabel>
-        </Button>
+        {/* Saved on its own: the status, and a button only when a save failed */}
+        <span role="status" className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
+          {save.isPending ? (
+            <>
+              <Loader2 className="size-4 animate-spin" aria-hidden /> Saving…
+            </>
+          ) : save.isError && draftJson === failedOn ? (
+            <span className="text-bad">Not saved</span>
+          ) : dirty ? (
+            'Saving soon…'
+          ) : fresh ? null : (
+            <>
+              <Check className="size-4 text-ok" aria-hidden /> All changes saved
+            </>
+          )}
+        </span>
       </div>
 
       {save.isError && (
@@ -179,9 +211,13 @@ export function ProfilePage() {
             <b className="text-bad">Your profile was not saved</b>
             <span>{save.error instanceof ApiError ? save.error.message : 'Could not reach the API. Your changes are still here.'}</span>
           </div>
-          {save.error instanceof ApiError && ['profile_stale', 'unknown_fact'].includes(save.error.code) && (
-            <Button size="sm" variant="outline" onClick={() => { setEdit(null); save.reset(); void profile.refetch() }}>
+          {save.error instanceof ApiError && ['profile_stale', 'unknown_fact'].includes(save.error.code) ? (
+            <Button size="sm" variant="outline" onClick={() => { setEdit(null); setFailedOn(null); save.reset(); void profile.refetch() }}>
               Reload the saved profile
+            </Button>
+          ) : (
+            <Button size="sm" variant="outline" onClick={() => save.mutate(p)}>
+              Try again
             </Button>
           )}
         </div>
