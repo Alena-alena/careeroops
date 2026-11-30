@@ -6,6 +6,13 @@ from fastapi import APIRouter, Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from careeroops_ai.auth import require_internal_token
+from careeroops_ai.cv import (
+    CvError,
+    ParseCvRequest,
+    ParseCvResponse,
+    parse_cv,
+    placeholder_draft,
+)
 from careeroops_ai.extract import (
     ExtractJobResponse,
     Posting,
@@ -26,7 +33,14 @@ v1 = APIRouter(prefix="/v1", dependencies=[Depends(require_internal_token)])
 def build_client(settings: Settings) -> LLMClient:
     match settings.provider:
         case "fake":
-            return LLMClient(FakeAdapter(placeholder_extraction))
+            return LLMClient(
+                FakeAdapter(
+                    {
+                        "JobExtraction": placeholder_extraction,
+                        "CvDraft": placeholder_draft,
+                    }
+                )
+            )
         case "openai":
             key = settings.openai_api_key
             assert key is not None  # checked by Settings
@@ -82,6 +96,23 @@ def llm_error(_: Request, err: LLMError) -> JSONResponse:
 def health() -> dict[str, str]:
     """Liveness for NestJS and docker compose: open, says nothing secret."""
     return {"status": "ok"}
+
+
+@app.exception_handler(CvError)
+def cv_error(_: Request, err: CvError) -> JSONResponse:
+    """A CV that can't be read: the request's fault, and nothing spent."""
+    return JSONResponse(
+        status_code=422, content={"detail": {"code": err.code, "message": err.message}}
+    )
+
+
+@v1.post("/parse-cv")
+async def parse_cv_route(
+    request: ParseCvRequest, client: Annotated[LLMClient, Depends(get_llm_client)]
+) -> ParseCvResponse:
+    """Read a CV into a draft for the profile, with what the call cost.
+    dry_run: read the file and say what the call would cost, without it."""
+    return await parse_cv(client, request)
 
 
 @v1.post("/extract-job")

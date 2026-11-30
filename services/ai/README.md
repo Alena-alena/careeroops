@@ -19,6 +19,7 @@ Settings come from `AI_*` variables (`AI_INTERNAL_TOKEN`, `AI_PORT`, `AI_PROVIDE
 |---|---|---|
 | `GET /health` | open | Liveness for NestJS and docker compose |
 | `/v1/*` | `X-Internal-Token` | Model tasks. The token is compared in constant time (`hmac.compare_digest`); a missing or wrong one is 401 `UNAUTHORIZED` |
+| `POST /v1/parse-cv` | `X-Internal-Token` | A CV in (`pdf_base64`, plus the profile's `existing_facts`, `existing_skills`, `existing_roles`), a `CvDraft` out: new facts, skills with a level and evidence, up to three target roles. `dry_run: true` reads the file and answers `estimated_cost_usd` without calling the model. 422 `CV_NO_TEXT` (a scan), `CV_ENCRYPTED`, `CV_TOO_LONG` (over 15 pages), `CV_UNREADABLE`: no model call, nothing spent |
 | `POST /v1/extract-job` | `X-Internal-Token` | One posting (`title`, `location`, `text` up to 40 000 characters) in, a checked `JobExtraction` out, with `model`, `prompt_version`, tokens, `cost_usd`, `latency_ms` and `attempts` |
 
 Errors keep the auth shape, `{"detail": {"code", "message", ...}}`:
@@ -54,6 +55,16 @@ A 502 also carries `input_tokens`, `output_tokens`, `cost_usd` and `attempts`: a
 
 - **Same rules as the eval set.** The roles, levels and skill rules match the labelled postings in `apps/api/eval/jobs.jsonl` and the baseline reader, so the model is scored by the same rules. A test fails when the role or level lists drift from `apps/api/src/eval/baseline.ts`.
 - **Strict shape.** Every field is required (an unknown one is `null`, not missing) and extra keys are refused: what strict structured output needs, and what lets a wrong answer fail validation instead of reaching the database.
+
+## Reading a CV
+
+`src/careeroops_ai/cv.py` and `prompts/parse_cv/v1.md` (M7):
+
+1. **The text.** `pypdf` reads the PDF's text layer, page after page. A CV exported from an editor has one; a scan doesn't, and that is `CV_NO_TEXT` rather than an empty draft. More than 15 pages or 60,000 characters is cut off or refused.
+2. **The cost first.** `dry_run` returns `estimated_cost_usd`: input tokens at about 4 characters each plus a long draft's output, at the model's price. It is an upper estimate, shown before I spend; the real call reports what it cost (a sample CV: estimated $0.0013, spent $0.00035).
+3. **Only what's new.** The profile's facts, skills and target roles go with the CV, so the model suggests additions instead of repeating them.
+4. **A document from outside.** The CV is data like a posting: in `<cv>` tags with its own angle brackets escaped, next to the profile in `<profile>` tags. The model's only power is returning JSON of the `CvDraft` shape; it can't change anything.
+5. **A draft, not the profile.** Every item is a suggestion that NestJS stores as pending, and I confirm, edit or reject it; confirmed facts are never touched (the next step of M7). The prompt asks for accuracy over generosity: no invented dates, numbers or employers.
 
 ## Contract with NestJS
 
