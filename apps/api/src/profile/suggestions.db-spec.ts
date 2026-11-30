@@ -305,6 +305,39 @@ describe('SuggestionsService (database)', () => {
     expect(sent).toEqual([]);
   });
 
+  it('refuses to grow the profile past what its page can save', async () => {
+    const s = service();
+    const { added } = await s.analyse(cvId);
+    const role = added.find((x) => x.kind === 'role')!;
+    const current = await profiles.get();
+    await profiles.save(
+      {
+        ...base,
+        facts: current.facts,
+        roles: Array.from({ length: 20 }, (_, i) => ({
+          title: `Role ${i}`,
+          level: 'Senior',
+          minSalary: null,
+          targetSalary: null,
+          note: null,
+        })),
+      },
+      current.version,
+    );
+    await expect(s.accept(role.id)).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'profile_full' }),
+    });
+    // Still pending, for when there is room
+    expect((await s.list()).map((x) => x.id)).toContain(role.id);
+  });
+
+  it('says so when the CV file is gone from storage', async () => {
+    await disk.delete('cvs/one.pdf');
+    await expect(service().estimate(cvId)).rejects.toMatchObject({
+      response: expect.objectContaining({ code: 'cv_file_missing' }),
+    });
+  });
+
   it('is a 404 for a CV that is not there', async () => {
     await expect(service().estimate(999)).rejects.toMatchObject({
       status: 404,

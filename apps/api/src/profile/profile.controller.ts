@@ -16,6 +16,10 @@ import {
 } from './profile.repository.js';
 import { normalizeSkill, SKILL_DICTIONARY, skillKey } from './skills.js';
 
+// How much a profile holds: the page's save and accepting a suggestion
+// (SuggestionsService) keep to the same limits
+export const PROFILE_LIMITS = { facts: 200, skills: 300, roles: 20 };
+
 const skillName = z.string().trim().min(1).max(60).transform(normalizeSkill);
 const salary = z.number().int().min(0).max(10_000_000).nullable();
 
@@ -42,7 +46,7 @@ const profileBody = z.object({
         skills: z.array(skillName).max(20),
       }),
     )
-    .max(200),
+    .max(PROFILE_LIMITS.facts),
   skills: z
     .array(
       z.object({
@@ -50,7 +54,7 @@ const profileBody = z.object({
         level: z.enum(['strong', 'some', 'learning']),
       }),
     )
-    .max(300),
+    .max(PROFILE_LIMITS.skills),
   roles: z
     .array(
       z.object({
@@ -61,7 +65,7 @@ const profileBody = z.object({
         note: z.string().trim().max(300).nullable(),
       }),
     )
-    .max(20),
+    .max(PROFILE_LIMITS.roles),
 });
 
 @Controller()

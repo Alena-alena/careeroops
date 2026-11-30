@@ -5,7 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import { StorageDisk } from '@nestjs/storage';
+import { StorageDisk, StorageFileNotFoundError } from '@nestjs/storage';
 import { z } from 'zod';
 import { aiHttpError } from '../ai/ai-http.js';
 import { AiService, type CvEstimate, type CvInput } from '../ai/ai.service.js';
@@ -20,6 +20,7 @@ import {
 } from '../ai/extraction.js';
 import { MatchingService } from '../matching/matching.service.js';
 import { CvsRepository } from './cvs.repository.js';
+import { PROFILE_LIMITS } from './profile.controller.js';
 import {
   ProfileRepository,
   StaleProfileError,
@@ -222,6 +223,15 @@ export class SuggestionsService {
           },
         ];
       }
+      const full = (
+        Object.keys(PROFILE_LIMITS) as (keyof typeof PROFILE_LIMITS)[]
+      ).find((list) => input[list].length > PROFILE_LIMITS[list]);
+      if (full) {
+        throw new ConflictException({
+          code: 'profile_full',
+          message: `Your profile already has ${PROFILE_LIMITS[full]} ${full}, the most it holds: remove one on the profile page first`,
+        });
+      }
       try {
         return await this.profiles.save(input, current.version);
       } catch (err) {
@@ -248,7 +258,17 @@ export class SuggestionsService {
     const cv = await this.cvs.get(cvId);
     if (!cv) throw new NotFoundException(`CV ${cvId} not found`);
     const [pdf, profile] = await Promise.all([
-      this.disk.getBuffer(cv.storageKey),
+      this.disk.getBuffer(cv.storageKey).catch((err: unknown) => {
+        // The row outlived its file (a storage folder not restored with
+        // the database): say so instead of a 500
+        if (err instanceof StorageFileNotFoundError) {
+          throw new ConflictException({
+            code: 'cv_file_missing',
+            message: `The file of ${cv.filename} is missing from storage: delete this CV and upload it again`,
+          });
+        }
+        throw err;
+      }),
       this.profiles.get(),
     ]);
     return {
