@@ -314,7 +314,8 @@ def test_kinds_and_levels_match_the_profile() -> None:
     web = (
         Path(__file__).resolve().parents[3] / "apps/web/src/lib/profile.ts"
     ).read_text()
-    kinds = re.findall(r"\['(\w+)', '[^']+', '[^']+'\]", web.split("FACT_KINDS")[1])
+    fact_kinds = web.split("FACT_KINDS")[1].split("\n]")[0]
+    kinds = re.findall(r"\['(\w+)', '[^']+', '[^']+'\]", fact_kinds)
     levels = re.findall(r"'([^']+)'", web.split("ROLE_LEVELS = [")[1].split("]")[0])
     assert list(typing.get_args(FactKind)) == kinds
     assert list(typing.get_args(RoleLevel)) == levels
