@@ -9,6 +9,9 @@ export type BoardLink = { provider: Provider; boardId: string };
 // to the company's own posting (JobsRepository.linkDuplicates)
 export const AGGREGATORS: readonly Provider[] = ['himalayas'];
 
+// Teamtailor's own subdomains, not a company's career site
+const TEAMTAILOR_OWN = new Set(['www', 'app', 'api', 'support', 'docs']);
+
 // Board IDs seen so far: `stripe`, `wizinc`, `sourcegraph91`, `mistral.ai`
 const BOARD_ID = /^[a-z0-9][a-z0-9._-]*$/;
 
@@ -31,6 +34,15 @@ export function parseBoardLink(input: string): BoardLink | null {
   const host = url.hostname.toLowerCase();
   const [first, second, third] = url.pathname.split('/').filter(Boolean);
 
+  // Systems that give each company a subdomain: acme.jobs.personio.de (or
+  // .com), acme.teamtailor.com
+  const personio = /^([^.]+)\.jobs\.personio\.(?:de|com)$/.exec(host);
+  if (personio) return board('personio', personio[1]);
+  const teamtailor = /^([^.]+)\.teamtailor\.com$/.exec(host);
+  if (teamtailor && !TEAMTAILOR_OWN.has(teamtailor[1])) {
+    return board('teamtailor', teamtailor[1]);
+  }
+
   switch (host) {
     case 'boards.greenhouse.io':
     case 'job-boards.greenhouse.io':
@@ -47,6 +59,16 @@ export function parseBoardLink(input: string): BoardLink | null {
       return board('lever', first);
     case 'jobs.ashbyhq.com':
       return board('ashby', first);
+    case 'apply.workable.com':
+      // A job's short link (/j/CODE) names no account; the widget API's
+      // URL keeps it after /accounts/
+      if (first === 'j') return null;
+      if (first === 'api') {
+        const parts = url.pathname.split('/').filter(Boolean);
+        const at = parts.indexOf('accounts');
+        return at >= 0 ? board('workable', parts[at + 1]) : null;
+      }
+      return board('workable', first);
     case 'himalayas.app':
       // Only the API's search link: the site's own pages sit behind a bot
       // check, so their URLs can't be read reliably

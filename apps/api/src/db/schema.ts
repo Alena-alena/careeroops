@@ -36,6 +36,11 @@ export const sourceProvider = pgEnum('source_provider', [
   'ashby',
   // An aggregator: a source is a saved search, jobs of many companies
   'himalayas',
+  // Systems common in Europe (M3): Personio and Teamtailor give an XML
+  // feed, Workable its widget API, all without a key
+  'personio',
+  'teamtailor',
+  'workable',
 ]);
 
 export const applicationStatus = pgEnum('application_status', [

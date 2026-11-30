@@ -8,8 +8,16 @@ import { parseBoardLink, type BoardLink, type Provider } from './board-link.js';
 
 // Company boards a name is tried on: the systems whose board ID is usually
 // the company's name. Himalayas is an aggregator, never a company's board.
-const PROVIDERS: Provider[] = ['greenhouse', 'lever', 'ashby'];
-// Guesses per line: each is up to 3 requests, so a name costs at most 9
+const PROVIDERS: Provider[] = [
+  'greenhouse',
+  'lever',
+  'ashby',
+  'personio',
+  'teamtailor',
+  'workable',
+];
+// Guesses per line: each is up to 6 requests, sent at once, so a name
+// costs at most 18
 const MAX_GUESSES = 3;
 // A careers page is read up to here: links to the board are near the top or
 // in the job list, and a page can be megabytes of scripts
@@ -29,6 +37,12 @@ export function boardUrl({ provider, boardId }: BoardLink): string {
       return `https://jobs.ashbyhq.com/${boardId}`;
     case 'himalayas':
       return `https://himalayas.app/jobs/api/search?${boardId}`;
+    case 'personio':
+      return `https://${boardId}.jobs.personio.de`;
+    case 'teamtailor':
+      return `https://${boardId}.teamtailor.com/jobs`;
+    case 'workable':
+      return `https://apply.workable.com/${boardId}/`;
   }
 }
 
@@ -40,7 +54,7 @@ export type FoundBoard = BoardLink & {
 // Finds the job board of a company from its name ("Linear", "Eleven Labs")
 // or its site ("n8n.io", "https://www.notion.com/careers"), when no board
 // link was pasted:
-// 1. guess board IDs from the name and ask Greenhouse, Lever and Ashby
+// 1. guess board IDs from the name and ask each company board system
 //    (cheap API calls; most companies use their name as the ID). A name on
 //    two systems (an old, empty board) goes to the one with more jobs;
 // 2. for a site, read its page (and /careers) for a link to a board. Pages
@@ -170,7 +184,7 @@ export function guesses(text: string, site: URL | null): string[] {
 export function mostLinked(html: string): BoardLink | null {
   const counts = new Map<string, { board: BoardLink; n: number }>();
   const links = html.match(
-    /https?:\/\/(?:job-boards\.greenhouse\.io|boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com)\/[^\s"'<>)]+/gi,
+    /https?:\/\/(?:job-boards\.greenhouse\.io|boards\.greenhouse\.io|jobs\.lever\.co|jobs\.ashbyhq\.com|apply\.workable\.com|[a-z0-9-]+\.jobs\.personio\.(?:de|com)|[a-z0-9-]+\.teamtailor\.com)\/[^\s"'<>)]*/gi,
   );
   for (const link of links ?? []) {
     const board = parseBoardLink(link);

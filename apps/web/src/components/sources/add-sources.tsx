@@ -91,7 +91,7 @@ function describe(item: BatchItem, sources: Source[] | undefined): [label: strin
         // site: not finding one is what happened
         'No board found',
         'warn',
-        'No Greenhouse, Lever or Ashby board found: not a board link, no board under this name, and none linked on its page. Open any job on the company’s careers page: the job board link it leads to usually works. Himalayas searches are added in Aggregators below',
+        'No board found on Greenhouse, Lever, Ashby, Personio, Teamtailor or Workable: not a board link, no board under this name, and none linked on its page. Open any job on the company’s careers page: the job board link it leads to usually works. Himalayas searches are added in Aggregators below',
       ]
   }
 }
@@ -122,7 +122,7 @@ const timeFor = (n: number) => {
 const STEPS: [title: string, detail: string][] = [
   [
     'Recognise the link',
-    'Work out the system (Greenhouse, Lever or Ashby) and the board ID from the URL. A company name or site: try its name as a board on each system, then look for a board link on its careers page',
+    'Work out the system (Greenhouse, Lever, Ashby, Personio, Teamtailor or Workable) and the board ID from the URL. A company name or site: try its name as a board on each system, then look for a board link on its careers page',
   ],
   ['Fetch the public feed', 'Call the board’s public job feed once, without saving anything'],
   ['Read the jobs', 'Make sure the answer is a list of jobs we can read: title, location, link'],
@@ -343,7 +343,7 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
         </Button>
       </div>
       <p className="text-[12.5px] text-faint">
-        Greenhouse, Lever and Ashby links, company names and sites can be mixed. Nothing is saved until you tick rows
+        Greenhouse, Lever, Ashby, Personio, Teamtailor and Workable links, company names and sites can be mixed. Nothing is saved until you tick rows
         and press Add.
       </p>
       {checkError && (
