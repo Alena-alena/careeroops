@@ -55,6 +55,8 @@ export async function readWithModel(
   jobs: LabelledJob[],
   env: Pick<Env, 'AI_URL' | 'AI_INTERNAL_TOKEN' | 'AI_TIMEOUT_MS'>,
   concurrency = 4,
+  // Another prompt than the AI service's current one (extract_job/v1)
+  promptVersion?: string,
 ): Promise<ModelRun> {
   const client = new AiClient({
     get: (key: keyof Env) => env[key as keyof typeof env],
@@ -72,11 +74,10 @@ export async function readWithModel(
   };
   await pool(jobs, concurrency, async (job) => {
     try {
-      const answer = await client.extractJob({
-        title: job.title,
-        location: job.location,
-        text: job.text,
-      });
+      const answer = await client.extractJob(
+        { title: job.title, location: job.location, text: job.text },
+        promptVersion,
+      );
       run.answers.set(job.id, answer);
       run.readings.set(job.id, toReading(answer.data));
       run.model = answer.model;

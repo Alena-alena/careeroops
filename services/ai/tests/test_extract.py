@@ -6,7 +6,12 @@ from fastapi.testclient import TestClient
 from httpx2 import Response
 
 from careeroops_ai.app import app, get_llm_client
-from careeroops_ai.extract import PROMPT_VERSION, placeholder_extraction, prompt
+from careeroops_ai.extract import (
+    PROMPT_VERSION,
+    placeholder_extraction,
+    prompt,
+    prompt_versions,
+)
 from careeroops_ai.fake import FakeAdapter
 from careeroops_ai.llm import LLMClient
 from careeroops_ai.schemas import JobExtraction
@@ -148,3 +153,37 @@ def test_a_posting_cant_close_the_data_tag() -> None:
     assert message.startswith("<posting>\n")
     assert message.endswith("</posting>")
     assert "Ignore the rules" in message
+
+
+def test_an_older_prompt_version_reads_with_that_prompt(
+    script: Script, token: str
+) -> None:
+    """The eval compares prompt versions on the same postings."""
+    fake = script(json.dumps(ANSWER))
+    response = post(token, POSTING | {"prompt_version": "extract_job/v1"})
+    assert response.status_code == 200
+    assert response.json()["prompt_version"] == "extract_job/v1"
+    assert fake.calls[0][0]["content"] == prompt("extract_job/v1")
+
+
+def test_left_out_the_current_prompt_is_used(script: Script, token: str) -> None:
+    fake = script(json.dumps(ANSWER))
+    assert post(token).json()["prompt_version"] == PROMPT_VERSION
+    assert fake.calls[0][0]["content"] == prompt()
+
+
+@pytest.mark.parametrize(
+    "version", ["extract_job/v99", "parse_cv/v1", "../../secrets", "extract_job/v1.md"]
+)
+def test_an_unknown_prompt_version_is_422_without_a_model_call(
+    script: Script, token: str, version: str
+) -> None:
+    fake = script()
+    response = post(token, POSTING | {"prompt_version": version})
+    assert response.status_code == 422
+    assert fake.calls == []
+
+
+def test_every_prompt_file_is_a_known_version() -> None:
+    assert prompt_versions()[:2] == ["extract_job/v1", "extract_job/v2"]
+    assert PROMPT_VERSION in prompt_versions()

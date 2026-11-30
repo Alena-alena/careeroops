@@ -62,11 +62,11 @@ const jaccard = (a: string[], b: string[]) => {
   return shared / new Set([...a, ...b]).size;
 };
 
-const sameSet = (a: string[], b: string[]) =>
+export const sameSet = (a: string[], b: string[]) =>
   a.length === b.length && a.every((x) => b.includes(x));
 
 // "mid|senior" → ["mid", "senior"]
-const levels = (level: string) => level.split('|').map((l) => l.trim());
+export const levels = (level: string) => level.split('|').map((l) => l.trim());
 
 const key = (skill: string) => skillKey(normalizeSkill(skill.trim()));
 
