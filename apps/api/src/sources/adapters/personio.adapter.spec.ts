@@ -78,6 +78,11 @@ describe('PersonioAdapter', () => {
     await expect(adapter.fetchJobs('acme')).resolves.toEqual([]);
   });
 
+  it('asks nothing for a board ID with a dot, which no subdomain has', async () => {
+    await expect(adapter.fetchJobs('n8n.io')).resolves.toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('answers null for a company Personio does not know', async () => {
     fetch.mockResolvedValue(
       xml('<!DOCTYPE html><title>Not Found</title>', 404),

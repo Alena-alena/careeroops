@@ -50,6 +50,11 @@ describe('TeamtailorAdapter', () => {
     await expect(adapter.fetchJobs('acme')).resolves.toEqual([]);
   });
 
+  it('asks nothing for a board ID with a dot, which no subdomain has', async () => {
+    await expect(adapter.getBoard('n8n.io')).resolves.toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('answers null for a site Teamtailor does not know', async () => {
     fetch.mockResolvedValue(xml('<!DOCTYPE html><title>404</title>', 404));
     await expect(adapter.getBoard('typo')).resolves.toBeNull();

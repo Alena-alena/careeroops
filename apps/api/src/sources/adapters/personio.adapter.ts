@@ -69,6 +69,9 @@ export class PersonioAdapter implements SourceAdapter {
   private readonly logger = new Logger(PersonioAdapter.name);
 
   async getBoard(boardId: string): Promise<BoardInfo | null> {
+    // The board is a subdomain, which holds no dot: a guess like
+    // "n8n.io" (BoardFinder) can't be one, and its address has no certificate
+    if (boardId.includes('.')) return null;
     const answer = await getXml(
       feedUrl(boardId),
       feed,
@@ -88,6 +91,7 @@ export class PersonioAdapter implements SourceAdapter {
   }
 
   async fetchJobs(boardId: string): Promise<AdapterJob[] | null> {
+    if (boardId.includes('.')) return null;
     const answer = await getXml(feedUrl(boardId), feed, JOBS_TIMEOUT_MS, LISTS);
     if (!answer) return null;
     return collectJobs(
