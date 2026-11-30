@@ -95,6 +95,57 @@ export type Reading = {
   myLevels?: Record<string, SkillLevel>
 }
 
+// The model's verdict on how my profile fits a job (M7)
+export type FitVerdict = 'ready' | 'stretch' | 'not_yet'
+
+// The latest assessment as the card shows it (FitSummary in
+// apps/api/src/jobs/feed.repository.ts)
+export type FitSummary = {
+  verdict: FitVerdict
+  summary: string
+  coverage: number | null
+  // Met and listed must-haves, the level included
+  mustMet: number
+  mustTotal: number
+  // The first missing must-have, else the first partial one
+  mainGap: string | null
+  // My profile or the job changed since it was made
+  stale: boolean
+}
+
+// One requirement of the job as the model judged it, with the ids of my
+// facts that show it (apps/api/src/ai/extraction.ts)
+export type Requirement = {
+  requirement: string
+  importance: 'must' | 'nice'
+  status: 'met' | 'partial' | 'missing'
+  fact_ids: number[]
+  note: string
+}
+
+export type StoredAssessment = {
+  id: number
+  verdict: FitVerdict
+  summary: string
+  coverage: number | null
+  requirements: Requirement[]
+  model: string
+  promptVersion: string
+  profileVersion: number
+  contentHash: string
+  createdAt: string
+}
+
+// Where a job's assessment stands, for the "How you fit" block (FitView in
+// apps/api/src/ai/fit.service.ts)
+export type AssessmentState =
+  | { status: 'unavailable'; reason: 'not_extracted' | 'no_facts' }
+  | { status: 'none' }
+  | { status: 'running' }
+  | { status: 'error'; error: string; assessment: StoredAssessment | null }
+  | { status: 'ready'; assessment: StoredAssessment }
+  | { status: 'stale'; assessment: StoredAssessment; because: ('profile' | 'job')[] }
+
 export type JobListItem = {
   id: number
   title: string
@@ -111,6 +162,9 @@ export type JobListItem = {
   // Null until the profile is first saved; missing from an API older than
   // the fit score
   match?: Match | null
+  // The AI verdict (M7): null until the job is assessed, missing from an
+  // older API
+  fit?: FitSummary | null
 }
 
 export type JobDetail = JobListItem & {
@@ -124,6 +178,8 @@ export type JobDetail = JobListItem & {
   // What the model read out of the current posting; null until it is read,
   // missing from an older API
   reading?: Reading | null
+  // Where the AI assessment stands; missing from an older API
+  assessment?: AssessmentState
   // The posting as I applied to it, when it has changed since
   appliedVersion: {
     savedAt: string
@@ -154,6 +210,8 @@ export type Facets = {
   pay?: { stated: number; notBelow: number }
   // Jobs the model has read, under the other filters
   read?: number
+  // Jobs by the latest AI verdict; none: not assessed (M7)
+  fit?: Record<FitVerdict | 'none', number>
   new: number
   matching: number
   all: number
@@ -211,6 +269,27 @@ export const PAY_FILTERS: [PayFilter, string][] = [
 ]
 
 export type Sort = 'new' | 'fit'
+
+export const VERDICTS: [FitVerdict | 'none', string][] = [
+  ['ready', 'Ready'],
+  ['stretch', 'Stretch'],
+  ['not_yet', 'Not yet'],
+  ['none', 'Not assessed'],
+]
+
+// What each verdict means, for its tooltip (the prototype's V_HELP)
+export const VERDICT_HELP: Record<FitVerdict, string> = {
+  ready: 'The core of the role is covered and the level fits. Apply now.',
+  stretch: 'Most of the core is covered; a must-have or two are missing or partial. Worth applying; prepare to talk about the gaps.',
+  not_yet: 'The core of the role is missing. Better as a learning goal than an application.',
+}
+
+export type FitEstimate = { estimatedCostUsd: number; spentThisMonthUsd: number; budgetUsd: number }
+export type FitResult = { assessmentId: number | null; costUsd: number }
+
+// What assessing a job would cost (no model call), and assessing it now
+export const estimateFit = (id: number) => api<FitEstimate>(`/jobs/${id}/assess?dryRun=true`, { method: 'POST' })
+export const assessFit = (id: number) => api<FitResult>(`/jobs/${id}/assess`, { method: 'POST' })
 
 export const POSTED: [Posted, string][] = [
   ['1d', 'Last 24 hours'],

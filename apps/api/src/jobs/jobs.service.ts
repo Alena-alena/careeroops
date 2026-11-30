@@ -63,10 +63,12 @@ export class JobsService {
     return this.jobs.facets(filters);
   }
 
-  async get(id: number): Promise<JobDetail & { fit: FitView }> {
+  // The card's fields, the page's own, and where the AI assessment stands:
+  // `fit` is the card's summary of it, `assessment` the whole of it
+  async get(id: number): Promise<JobDetail & { assessment: FitView }> {
     const job = await this.jobs.findById(id);
     if (!job) throw notFound(id);
-    return { ...job, fit: await this.fit.view(id) };
+    return { ...job, assessment: await this.fit.view(id) };
   }
 
   async saveApplication(

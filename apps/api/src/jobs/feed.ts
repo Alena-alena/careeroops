@@ -9,6 +9,9 @@ const INT_MAX = 2_147_483_647;
 export const POSTED_DAYS = { '1d': 1, '7d': 7, '30d': 30 } as const;
 export type Posted = keyof typeof POSTED_DAYS;
 
+// The latest AI verdict of a job, or `none` for one not assessed
+export const FIT_FILTERS = ['ready', 'stretch', 'not_yet', 'none'] as const;
+
 // My status of a job, or `none` for a job I never touched
 export const STATUS_FILTERS = [
   ...applicationStatus.enumValues,
@@ -67,12 +70,20 @@ export const feedFilters = z.object({
   // stated: the posting names a pay; not_below: hide the jobs whose pay is
   // known to be below my minimum (unknown pay stays)
   pay: z.enum(['stated', 'not_below']).optional(),
+  // The latest AI verdict (M7), one or more: ?fit=ready&fit=stretch is
+  // "Worth applying"; none: not assessed
+  fit: z
+    .preprocess(
+      (v) => (v === undefined ? undefined : [v].flat()),
+      z.array(z.enum(FIT_FILTERS)).max(FIT_FILTERS.length),
+    )
+    .optional(),
 });
 export type FeedFilters = z.infer<typeof feedFilters>;
 
 export const feedQuery = feedFilters.extend({
-  // Newest first, or best fit first: by score, jobs a rule set aside after
-  // the rest, newest first within a score
+  // Newest first, or best fit first: by the AI verdict, then by score (jobs
+  // a rule set aside after the rest), newest first within a score
   sort: z.enum(['new', 'fit']).default('new'),
   cursor: z.string().max(200).optional(),
   limit: z.coerce.number().int().min(1).max(50).default(20),
@@ -110,7 +121,7 @@ export function decodeCursor(
     ) as unknown;
     if (sort === 'fit') {
       const [at, id, fit] = z
-        .tuple([...head, z.number().int().min(-1).max(1000)])
+        .tuple([...head, z.number().int().min(-1).max(10_000)])
         .parse(parts);
       return { at, id, fit };
     }

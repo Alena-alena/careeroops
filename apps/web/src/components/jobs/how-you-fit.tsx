@@ -1,0 +1,345 @@
+import { useState } from 'react'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Loader2 } from 'lucide-react'
+import { Link } from 'react-router'
+import { AiMark, VerdictPill } from '@/components/jobs/verdict'
+import { ApiError } from '@/lib/api'
+import { formatDate } from '@/lib/format'
+import {
+  assessFit,
+  estimateFit,
+  jobsKey,
+  VERDICT_HELP,
+  type AssessmentState,
+  type JobDetail,
+  type Requirement,
+  type StoredAssessment,
+} from '@/lib/jobs'
+import type { Fact } from '@/lib/profile'
+import { usd } from '@/lib/suggestions'
+import { BTN, BTN_SM, CARD, LINK_BTN, PILL } from '@/lib/styles'
+import { cn } from '@/lib/utils'
+
+// The prototype's "How you fit" block (M7): the AI's verdict on the job
+// against my confirmed profile, in each state the API reports. Every match
+// points at the facts behind it. A new assessment costs a call, so the
+// button shows its price and the month's budget first; nothing runs on its
+// own here.
+export function HowYouFit({ job, facts }: { job: JobDetail; facts: Fact[] }) {
+  const state = job.assessment
+  if (!state) return null
+  return (
+    <section className={CARD} aria-labelledby="fit-title">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id="fit-title" className="text-[17px]">
+          How you fit
+        </h2>
+        {'assessment' in state && state.assessment && (
+          <span className="flex items-center gap-2.5">
+            <AiMark>AI assessment</AiMark>
+            <VerdictPill verdict={state.assessment.verdict} stale={state.status === 'stale'} />
+          </span>
+        )}
+      </div>
+      <Body job={job} state={state} facts={facts} />
+    </section>
+  )
+}
+
+function Body({ job, state, facts }: { job: JobDetail; state: AssessmentState; facts: Fact[] }) {
+  switch (state.status) {
+    case 'unavailable':
+      return state.reason === 'no_facts' ? (
+        <p className="text-muted-foreground">
+          Not assessed: your profile has no facts yet, and an assessment cites them as evidence.{' '}
+          <Link to="/profile" className="text-primary">
+            Add facts or read a CV
+          </Link>
+          .
+        </p>
+      ) : (
+        <p className="text-muted-foreground">
+          Not assessed yet: the AI judges the fit from its reading of the posting, and this one isn’t read. New jobs
+          that pass your title filter are read after each sync.
+        </p>
+      )
+    case 'none':
+      return (
+        <>
+          <p className="text-muted-foreground">
+            Not assessed yet. New jobs that pass your rules are assessed after they are read; this one can be assessed
+            now.
+          </p>
+          <AssessButton job={job} label="Assess fit" />
+        </>
+      )
+    case 'running':
+      return (
+        <p role="status" className="flex items-center gap-2 text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" aria-hidden /> Assessing against your profile… usually 5–15
+          seconds. You can leave this page; the result is saved.
+        </p>
+      )
+    case 'error':
+      return (
+        <>
+          <div role="alert" className="flex flex-col gap-1 rounded-[10px] bg-bad-bg px-4 py-3 text-foreground">
+            <b className="font-semibold text-bad">The last assessment failed</b>
+            <span>{failedReason(state.error)} Nothing was saved from it.</span>
+          </div>
+          {state.assessment && <Assessment job={job} a={state.assessment} facts={facts} />}
+          <AssessButton job={job} label="Try again" />
+        </>
+      )
+    case 'stale':
+      return (
+        <>
+          <div className="flex flex-col gap-1 rounded-[10px] bg-warn-bg px-4 py-3 text-foreground">
+            <b className="font-semibold text-warn">
+              {state.because.includes('profile') && state.because.includes('job')
+                ? 'Your profile and the posting changed after this assessment'
+                : state.because.includes('profile')
+                  ? 'Your profile changed after this assessment'
+                  : 'The posting changed after this assessment'}
+            </b>
+            <span>The verdict may be different now. A new assessment is one more model call.</span>
+            <AssessButton job={job} label="Assess again" />
+          </div>
+          <Assessment job={job} a={state.assessment} facts={facts} />
+        </>
+      )
+    case 'ready':
+      return (
+        <>
+          <Assessment job={job} a={state.assessment} facts={facts} />
+          <AssessButton job={job} label="Re-run assessment" quiet />
+        </>
+      )
+  }
+}
+
+// The verdict's meaning, the summary, the requirements met (each with its
+// facts) and the gaps
+function Assessment({ job, a, facts }: { job: JobDetail; a: StoredAssessment; facts: Fact[] }) {
+  const byId = new Map(facts.flatMap((f) => (f.id === undefined ? [] : [[f.id, f] as const])))
+  const met = a.requirements.filter((r) => r.status === 'met')
+  const partial = a.requirements.filter((r) => r.status === 'partial')
+  const missing = a.requirements.filter((r) => r.status === 'missing')
+  const must = a.requirements.filter((r) => r.importance === 'must')
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="-mt-1 text-[13px] text-faint">{VERDICT_HELP[a.verdict]}</p>
+      <p className="text-foreground">{a.summary}</p>
+      {must.length > 0 && (
+        <p className="text-[13.5px] text-muted-foreground">
+          <b className="text-foreground tabular-nums">
+            {must.filter((r) => r.status === 'met').length} of {must.length}
+          </b>{' '}
+          must-haves met
+          {partial.some((r) => r.importance === 'must') &&
+            `, ${partial.filter((r) => r.importance === 'must').length} partly`}
+          {a.coverage !== null && ` · coverage ${Math.round(a.coverage * 100)}%`}
+        </p>
+      )}
+      {met.length > 0 && (
+        <Group title="Matches" hint="each one points to facts in your profile">
+          {met.map((r) => (
+            <Row key={r.requirement} r={r} byId={byId} />
+          ))}
+        </Group>
+      )}
+      {partial.length > 0 && (
+        <Group title="Partly there">
+          {partial.map((r) => (
+            <Row key={r.requirement} r={r} byId={byId} />
+          ))}
+        </Group>
+      )}
+      {missing.length > 0 && (
+        <Group title="Gaps">
+          {missing.map((r) => (
+            <Row key={r.requirement} r={r} byId={byId} />
+          ))}
+        </Group>
+      )}
+      <p className="text-[12.5px] text-faint">
+        {a.promptVersion} · {a.model} · profile v{a.profileVersion} · {formatDate(a.createdAt)}
+        {job.assessment?.status === 'stale' && ' · outdated'}
+      </p>
+    </div>
+  )
+}
+
+function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <h3 className="text-[15px] font-semibold">
+        {title}
+        {hint && <span className="ml-2 text-[12.5px] font-normal text-faint">{hint}</span>}
+      </h3>
+      <ul className="flex flex-col gap-2">{children}</ul>
+    </div>
+  )
+}
+
+function Row({ r, byId }: { r: Requirement; byId: Map<number, Fact> }) {
+  return (
+    <li className="flex flex-col gap-0.5 text-[14px]">
+      <span>
+        <b className="font-semibold text-foreground">{r.requirement}</b>
+        {r.importance === 'nice' && <span className={cn(PILL, 'ml-2 bg-muted text-muted-foreground')}>nice to have</span>}
+        <span className="text-muted-foreground"> · {r.note}</span>
+      </span>
+      {r.fact_ids.length > 0 && (
+        <ul className="flex flex-col gap-0.5 border-l-2 border-ai-line pl-3 text-[13px] text-muted-foreground">
+          {r.fact_ids.map((id) => {
+            const fact = byId.get(id)
+            return (
+              <li key={id}>
+                {/* A fact deleted after the assessment: the id stays, the
+                    text is gone */}
+                {fact ? fact.text : <span className="text-faint">a fact since removed from your profile</span>}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </li>
+  )
+}
+
+// The button and its confirmation: the cost and the month's budget first,
+// the call on the second click
+function AssessButton({ job, label, quiet }: { job: JobDetail; label: string; quiet?: boolean }) {
+  const queryClient = useQueryClient()
+  const [asking, setAsking] = useState(false)
+  const estimate = useQuery({
+    // Not under jobsKey: refreshing the job after an assessment must not
+    // ask for a new estimate
+    queryKey: ['assess-estimate', job.id],
+    queryFn: () => estimateFit(job.id),
+    enabled: asking,
+    gcTime: 0,
+    retry: false,
+  })
+  // An assessment still running from a moment ago: a second click pays twice
+  const running = useIsMutating({ mutationKey: ['assess', job.id] }) > 0
+  const assess = useMutation({
+    mutationKey: ['assess', job.id],
+    mutationFn: () => assessFit(job.id),
+    // The page, the card in the feed and the facets all change
+    onSettled: () => queryClient.invalidateQueries({ queryKey: jobsKey }),
+    onSuccess: () => setAsking(false),
+  })
+
+  if (!asking) {
+    return (
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className={cn(quiet ? cn(BTN, BTN_SM) : cn(BTN, 'border-primary bg-primary text-primary-foreground'), 'self-start')}
+          disabled={running}
+          onClick={() => setAsking(true)}
+        >
+          {running ? 'Assessing…' : label}
+        </button>
+        {assess.isError && (
+          <span role="alert" className="text-sm text-bad">
+            {assessError(assess.error)}
+          </span>
+        )}
+      </div>
+    )
+  }
+  const e = estimate.data
+  const left = e ? e.budgetUsd - e.spentThisMonthUsd : 0
+  return (
+    <div className="flex flex-col gap-2 rounded-[10px] border px-4 py-3 text-sm">
+      {estimate.isPending ? (
+        <p role="status" className="flex items-center gap-2 text-muted-foreground">
+          <Loader2 className="size-4 animate-spin" aria-hidden /> Checking the cost…
+        </p>
+      ) : estimate.isError ? (
+        <p role="alert" className="text-bad">
+          {assessError(estimate.error)}
+        </p>
+      ) : (
+        <p>
+          One model call: about <b className="font-semibold tabular-nums">{usd(e!.estimatedCostUsd)}</b>
+          <span className="text-muted-foreground"> at most</span>. This month:{' '}
+          <span className="tabular-nums">
+            {usd(e!.spentThisMonthUsd)} of {usd(e!.budgetUsd)}
+          </span>
+          .
+        </p>
+      )}
+      {e && left <= 0 && (
+        <p role="alert" className="text-bad">
+          This month’s AI budget is spent. Raise LLM_MONTHLY_BUDGET_USD in .env or wait for next month.
+        </p>
+      )}
+      {assess.isError && (
+        <p role="alert" className="text-bad">
+          {assessError(assess.error)}
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-3">
+        <button
+          type="button"
+          className={cn(BTN, 'border-primary bg-primary text-primary-foreground')}
+          disabled={!e || left <= 0 || running}
+          onClick={() => assess.mutate()}
+        >
+          {assess.isPending ? (
+            <span className="inline-flex items-center gap-1.5">
+              <Loader2 className="size-4 animate-spin" aria-hidden /> Assessing…
+            </span>
+          ) : (
+            'Assess'
+          )}
+        </button>
+        <button type="button" className={LINK_BTN} disabled={assess.isPending} onClick={() => setAsking(false)}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// What a failed call stored on the job means, in words
+function failedReason(code: string): string {
+  switch (code) {
+    case 'ai_bad_response':
+      return 'The model’s answer was refused: it cited something your profile doesn’t have, or broke the format.'
+    case 'llm_invalid_response':
+      return 'The model answered in the wrong shape twice.'
+    case 'ai_timeout':
+      return 'The AI service took too long.'
+    case 'llm_provider_error':
+    case 'ai_unavailable':
+      return 'The model provider failed.'
+    default:
+      return `The call failed (${code}).`
+  }
+}
+
+function assessError(err: unknown): string {
+  if (!(err instanceof ApiError)) return 'Could not reach the API. Nothing was spent.'
+  switch (err.code) {
+    case 'budget_exceeded':
+      return `${err.message}. Raise LLM_MONTHLY_BUDGET_USD in .env or wait for next month.`
+    case 'ai_not_configured':
+      return 'AI is off: set AI_INTERNAL_TOKEN in .env, and AI_PROVIDER=openai for a real model.'
+    case 'ai_unavailable':
+      return 'The AI service is not running. Start it with pnpm dev:ai and try again.'
+    case 'ai_timeout':
+      return 'The AI service took too long. Try again in a minute.'
+    case 'assessment_running':
+      return 'This job is being assessed already: the result appears here when it’s done.'
+    case 'job_not_extracted':
+    case 'profile_no_facts':
+      return err.message
+    default:
+      return `The assessment failed (${err.message}). Try again.`
+  }
+}

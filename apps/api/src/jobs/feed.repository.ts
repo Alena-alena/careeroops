@@ -34,7 +34,7 @@ import { normalizeSkill, skillKey } from '../profile/skills.js';
 import type { StoredSalary } from '../matching/salary.js';
 import type { Level, Role } from '../eval/baseline.js';
 import { LEVELS, ROLES } from '../eval/baseline.js';
-import type { JobExtraction } from '../ai/extraction.js';
+import type { FitVerdict, JobExtraction } from '../ai/extraction.js';
 import {
   likePattern,
   POSTED_DAYS,
@@ -82,6 +82,21 @@ export type SalaryView = StoredSalary & {
   } | null;
 };
 
+// The model's latest assessment of the job (M7), as the card shows it
+export type FitSummary = {
+  verdict: FitVerdict;
+  summary: string;
+  // Must-haves covered, 0–1; null when the job lists none
+  coverage: number | null;
+  // Met and listed must-haves, the level included ("3 of 5 must-haves")
+  mustMet: number;
+  mustTotal: number;
+  // The first must-have that is missing, else the first partial one
+  mainGap: string | null;
+  // My profile or the job changed since: the verdict may be different now
+  stale: boolean;
+};
+
 // One card of the feed
 export type JobListItem = {
   id: number;
@@ -99,6 +114,8 @@ export type JobListItem = {
   provider: Provider | null;
   // Null until my profile is first saved and the job is counted
   match: MatchView | null;
+  // Null until the model assesses the job
+  fit: FitSummary | null;
 };
 
 // The job page: the card plus the text and where it came from
@@ -146,6 +163,8 @@ export type Facets = {
   pay: { stated: number; notBelow: number };
   // Jobs with a reading of their current content, under the other filters
   read: number;
+  // Jobs by the latest AI verdict; none: not assessed (M7)
+  fit: Record<FitVerdict | 'none', number>;
   // Jobs by location label; all 0 while my profile names no countries
   locations: Record<'fits' | 'unclear' | 'no', number>;
   statuses: { value: StatusFilter; count: number }[];
@@ -168,7 +187,8 @@ type FacetName =
   | 'role'
   | 'level'
   | 'workMode'
-  | 'pay';
+  | 'pay'
+  | 'fit';
 
 // The model's reading of the job's current content (job_extractions), or
 // null: a reading of older content no longer describes the job
@@ -185,13 +205,37 @@ const postedOn = sql`coalesce(${jobs.postedAt}, ${jobs.firstSeenAt})`;
 // database clock, so both sides of the comparison use the same clock
 const daysAgo = (days: number) => sql`now() - make_interval(days => ${days})`;
 
+// The latest assessment of the job (fit_assessments, M7): a correlated
+// subquery on the (job_id, created_at desc) index, one row per card
+const latestFit = (column: SQL) =>
+  sql`(select ${column} from fit_assessments f where f.job_id = ${jobs.id} order by f.created_at desc, f.id desc limit 1)`;
+const fitVerdict = latestFit(sql`f.verdict::text`);
+// The card's view of it, built in SQL so a page is one query
+const fitJson = latestFit(sql`json_build_object(
+  'verdict', f.verdict,
+  'summary', f.summary,
+  'coverage', f.coverage::float8,
+  'mustMet', (select count(*) from jsonb_array_elements(f.requirements) r where r->>'importance' = 'must' and r->>'status' = 'met'),
+  'mustTotal', (select count(*) from jsonb_array_elements(f.requirements) r where r->>'importance' = 'must'),
+  'mainGap', (select r->>'requirement' from jsonb_array_elements(f.requirements) with ordinality as x(r, n)
+              where r->>'importance' = 'must' and r->>'status' <> 'met'
+              order by (r->>'status' = 'partial'), n limit 1),
+  'stale', f.profile_version is distinct from (select ${profile.version} from ${profile} where ${profile.id} = 1)
+           or f.content_hash <> ${jobs.contentHash}
+)`);
+// Verdicts best first, for "Best fit first"; a job not assessed is 0
+const verdictRank = sql`case ${fitVerdict} when 'ready' then 3 when 'stretch' then 2 when 'not_yet' then 1 else 0 end`;
+
 // "Best fit first" in one number, highest first: jobs no rule set aside
-// (101–201) above those a rule did (0–100), each by score; -1 for a job not
-// counted yet. One key keeps keyset pagination a single row comparison.
+// first (5000+), then those a rule did; within each, the AI verdict
+// (ready, stretch, not yet, none: thousands), then the score; -1 for a job
+// not counted yet. A rule outranks the verdict: a job set aside after it
+// was assessed (my countries changed) is not a best fit, whatever it got.
+// One key keeps keyset pagination a single row comparison.
 // Unlike first_seen_at the key can change between pages (a profile save
 // recounts it), so a job may shift across a page boundary; the web app
 // refetches every page after a save, which is enough for one user.
-const fitKey = sql<number>`coalesce(case when ${jobMatches.filteredBy} is null then 101 else 0 end + ${jobMatches.score}, -1)`;
+const fitKey = sql<number>`(case when ${jobMatches.score} is not null and ${jobMatches.filteredBy} is null then 5000 else 0 end + ${verdictRank} * 1000 + coalesce(${jobMatches.score}, -1))`;
 
 // The pay converted to my currency, at read time, by the latest rates: a
 // rate changes daily, so nothing converted is stored. The same currency
@@ -285,6 +329,10 @@ export class FeedRepository {
       f.pay === 'not_below' && skip !== 'pay'
         ? sql`${belowMin} is not true`
         : undefined,
+      // The latest verdict, stale or not; none: never assessed
+      f.fit?.length && skip !== 'fit'
+        ? inArray(sql`coalesce(${fitVerdict}, 'none')`, f.fit)
+        : undefined,
     );
   }
 
@@ -325,6 +373,7 @@ export class FeedRepository {
       >`case when ${salaryCurrency} = ${myCurrency} then null else (select ${exchangeRates.rateDate}::text from ${exchangeRates} where ${exchangeRates.currency} = ${salaryCurrency}) end`,
       matchBelowMin: belowMin,
       matchExtractedAt: jobMatches.extractedAt,
+      fit: sql<FitSummary | null>`${fitJson}`,
     };
   }
 
@@ -395,6 +444,7 @@ export class FeedRepository {
       [levels],
       [workModes],
       [pay],
+      [fits],
     ] = await Promise.all([
       this.db
         .select({ id: companies.id, name: companies.name, count: count() })
@@ -493,6 +543,12 @@ export class FeedRepository {
         notBelow: counted(sql`${belowMin} is not true`),
         read: counted(sql`${reading} is not null`),
       }),
+      this.facetCounts(filters, 'fit', {
+        ready: counted(sql`${fitVerdict} = 'ready'`),
+        stretch: counted(sql`${fitVerdict} = 'stretch'`),
+        not_yet: counted(sql`${fitVerdict} = 'not_yet'`),
+        none: counted(sql`${fitVerdict} is null`),
+      }),
     ]);
     const { read, ...payCounts } = pay;
     return {
@@ -502,6 +558,7 @@ export class FeedRepository {
       workModes,
       pay: payCounts,
       read,
+      fit: fits,
       locations,
       statuses: byStatus,
       posted,

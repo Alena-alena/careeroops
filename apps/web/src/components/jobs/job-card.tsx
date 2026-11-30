@@ -1,24 +1,31 @@
 import { Link } from 'react-router'
 import { BelowMinPill, FitScore, LocationPill, PayLine, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { StatusButtons } from '@/components/jobs/status-buttons'
+import { AiSummary, MustHaves, VerdictPill } from '@/components/jobs/verdict'
+import { verdictTone } from '@/lib/verdict-tone'
 import { daysAgo, formatDate, safeUrl, shortLocation } from '@/lib/format'
 import { aggregatorOf, type JobListItem } from '@/lib/jobs'
 import { PROVIDER_NAME } from '@/lib/sources'
 import { CARD, CARD_LOW, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
-// One job in the feed, as in the prototype minus what the AI adds later
-// (verdict, summary: M6). The fit score, location label and skills are
-// counted by code.
+// One job in the feed, as in the prototype: the fit score, location label
+// and skills counted by code, and from M7 the AI verdict, its summary and
+// the must-haves it found, which tint the card.
 export function JobCard({ job }: { job: JobListItem }) {
   const original = safeUrl(job.applyUrl)
   // An aggregator's terms: name it as the source, next to its link
   const via = aggregatorOf(job)
   const posted = job.postedAt ? daysAgo(job.postedAt) : `found ${daysAgo(job.firstSeenAt)}`
   const match = job.match
-  const low = job.closedAt || job.application?.status === 'not_interested' || match?.filteredBy
+  const fit = job.fit ?? null
+  const tone = low(job) ? {} : verdictTone(fit?.verdict)
+  const recede = low(job) || tone.className === 'low'
   return (
-    <article className={cn(CARD, job.isNew && !low && 'border-primary', low && CARD_LOW)}>
+    <article
+      className={cn(CARD, job.isNew && !recede && 'border-primary', recede && CARD_LOW)}
+      style={recede ? undefined : tone.style}
+    >
       <div className="flex items-start gap-3.5">
         <Logo name={job.company.name} />
         <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
@@ -39,9 +46,10 @@ export function JobCard({ job }: { job: JobListItem }) {
           </span>
         </div>
         {/* The prototype's .scorebox */}
-        {match && (
+        {(match || fit) && (
           <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <FitScore match={match} />
+            {match && <FitScore match={match} verdict={fit?.verdict} />}
+            {fit && <VerdictPill verdict={fit.verdict} stale={fit.stale} />}
           </div>
         )}
       </div>
@@ -57,7 +65,9 @@ export function JobCard({ job }: { job: JobListItem }) {
       )}
       {match?.salary && <PayLine match={match} />}
       {match && <RuleNote job={job} match={match} />}
-      {match && <SkillsRow match={match} />}
+      {fit && <AiSummary fit={fit} />}
+      {fit && <MustHaves fit={fit} />}
+      {match && <SkillsRow match={match} assessed={Boolean(fit)} />}
       {job.application?.note && (
         <p className="line-clamp-2 border-l-2 pl-3 text-[13px] text-muted-foreground">{job.application.note}</p>
       )}
@@ -89,6 +99,10 @@ export function JobCard({ job }: { job: JobListItem }) {
     </article>
   )
 }
+
+// Closed, set aside by me or by a rule: the card recedes whatever the AI says
+const low = (job: JobListItem) =>
+  Boolean(job.closedAt || job.application?.status === 'not_interested' || job.match?.filteredBy)
 
 // The prototype's .logo: the company's first letter on the soft accent
 export function Logo({ name }: { name: string }) {
