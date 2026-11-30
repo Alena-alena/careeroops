@@ -19,6 +19,14 @@ describe('locationFit', () => {
     expect(locationFit(raw, mine)).toBe('fits');
   });
 
+  it.each(['Baltics', 'Baltic States', 'Baltic countries'])(
+    'reads "%s" as Estonia, Latvia and Lithuania',
+    (raw) => {
+      expect(locationFit(raw, ['Latvia'])).toBe('fits');
+      expect(locationFit(raw, ['Poland'])).toBe('no');
+    },
+  );
+
   it.each([
     ['another country only', 'Remote · US only'],
     ['a city elsewhere', 'London, UK'],
