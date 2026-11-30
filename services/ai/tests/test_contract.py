@@ -38,3 +38,25 @@ def test_the_shared_parse_cv_example_is_a_valid_response() -> None:
     assert parsed.model_dump(mode="json") == raw
     assert set(ParseCvResponse.model_fields) == set(raw)
     assert set(CvDraft.model_fields) == set(raw["draft"])
+
+
+FIT_EXAMPLE = EXAMPLE.parent / "assess-fit.example.json"
+
+
+def test_the_shared_assess_fit_example_is_a_valid_response() -> None:
+    from careeroops_ai.fit import (
+        AssessFitResponse,
+        FitAssessment,
+        Requirement,
+        coverage,
+    )
+
+    raw = json.loads(FIT_EXAMPLE.read_text())
+    parsed = AssessFitResponse.model_validate(raw)
+    assert parsed.model_dump(mode="json") == raw
+    assert set(AssessFitResponse.model_fields) == set(raw)
+    assert set(FitAssessment.model_fields) == set(raw["assessment"])
+    assert set(Requirement.model_fields) == set(raw["assessment"]["requirements"][0])
+    # The example's coverage is the one code counts from its list
+    assert parsed.assessment is not None
+    assert coverage(parsed.assessment) == raw["coverage"]
