@@ -25,3 +25,16 @@ def test_the_response_has_exactly_the_example_fields() -> None:
     raw = json.loads(EXAMPLE.read_text())
     assert set(ExtractJobResponse.model_fields) == set(raw)
     assert set(JobExtraction.model_fields) == set(raw["data"])
+
+
+CV_EXAMPLE = EXAMPLE.parent / "parse-cv.example.json"
+
+
+def test_the_shared_parse_cv_example_is_a_valid_response() -> None:
+    from careeroops_ai.cv import CvDraft, ParseCvResponse
+
+    raw = json.loads(CV_EXAMPLE.read_text())
+    parsed = ParseCvResponse.model_validate(raw)
+    assert parsed.model_dump(mode="json") == raw
+    assert set(ParseCvResponse.model_fields) == set(raw)
+    assert set(CvDraft.model_fields) == set(raw["draft"])

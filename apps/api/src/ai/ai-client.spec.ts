@@ -2,6 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import { AiClient, AiError } from './ai-client.js';
 import example from './extract-job.example.json' with { type: 'json' };
+import cvExample from './parse-cv.example.json' with { type: 'json' };
 
 const TOKEN = 'test-token-0123456789';
 
@@ -233,5 +234,61 @@ describe('AiClient edge cases', () => {
       text: string;
     };
     expect(text).toBe('x'.repeat(39_999));
+  });
+});
+
+describe('AiClient.parseCv', () => {
+  const fetch = vi.fn<typeof globalThis.fetch>();
+  beforeEach(() => vi.stubGlobal('fetch', fetch));
+  afterEach(() => {
+    fetch.mockReset();
+    vi.unstubAllGlobals();
+  });
+  const input = {
+    pdf: Buffer.from('%PDF-1.4 cv'),
+    existingFacts: [{ id: 1, kind: 'role', text: 'Engineer, Acme' }],
+    existingSkills: ['React'],
+    existingRoles: [],
+    dryRun: false,
+  };
+
+  it('sends the file as base64 with the profile, and checks the draft', async () => {
+    fetch.mockResolvedValue(json(cvExample));
+    const result = await new AiClient(config()).parseCv(input);
+    expect(result.draft?.roles[0].level).toBe('Mid – Senior');
+    const [url, init = {}] = fetch.mock.calls[0];
+    expect(url).toBe('http://ai.test/v1/parse-cv');
+    expect(JSON.parse(init.body as string)).toEqual({
+      pdf_base64: Buffer.from('%PDF-1.4 cv').toString('base64'),
+      existing_facts: input.existingFacts,
+      existing_skills: ['React'],
+      existing_roles: [],
+      dry_run: false,
+    });
+  });
+
+  it('turns an unreadable CV into cv_unreadable with the reason', async () => {
+    fetch.mockResolvedValue(
+      json({ detail: { code: 'CV_NO_TEXT', message: 'Probably a scan' } }, 422),
+    );
+    const err = await caught(new AiClient(config()).parseCv(input));
+    expect(err.code).toBe('cv_unreadable');
+    expect(err.reason).toBe('CV_NO_TEXT');
+    expect(err.spent.costUsd).toBe(0);
+  });
+
+  it('keeps the cost of a draft outside the contract', async () => {
+    fetch.mockResolvedValue(
+      json({
+        ...cvExample,
+        draft: {
+          ...cvExample.draft,
+          roles: [{ title: 'X', level: 'Lead', reason: '' }],
+        },
+      }),
+    );
+    const err = await caught(new AiClient(config()).parseCv(input));
+    expect(err.code).toBe('ai_bad_response');
+    expect(err.spent.costUsd).toBe(cvExample.cost_usd);
   });
 });
