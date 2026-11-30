@@ -74,7 +74,8 @@ export function QualityPage() {
       ) : (
         <>
           <Agreement s={s!} />
-          <div className="grid items-start gap-4 lg:grid-cols-2">
+          {/* Always as tall as each other */}
+          <div className="grid items-stretch gap-4 lg:grid-cols-2">
             <Reading s={s!} />
             <Cost s={s!} />
           </div>
@@ -107,7 +108,8 @@ function Big({ value, children }: { value: string; children: ReactNode }) {
 
 function Next({ children }: { children: ReactNode }) {
   return (
-    <p className="rounded-[10px] border-l-[3px] border-primary bg-accent px-3.5 py-2.5 text-[14px] text-foreground">
+    // At the bottom: blocks side by side are as tall as each other
+    <p className="mt-auto rounded-[10px] border-l-[3px] border-primary bg-accent px-3.5 py-2.5 text-[14px] text-foreground">
       <b className="font-semibold">What to do next:</b> {children}
     </p>
   )
@@ -238,12 +240,12 @@ function Reading({ s }: { s: AiStats }) {
       </Big>
       <div className="flex flex-col gap-2.5">
         {fields.map((f) => (
-          <div key={f.label} className="grid grid-cols-[150px_minmax(0,1fr)_88px] items-center gap-2.5 text-[13.5px]">
+          <div key={f.label} className="grid grid-cols-[150px_minmax(0,1fr)_104px] items-center gap-2.5 text-[13.5px]">
             <span>{f.label}</span>
             <div className="h-2 overflow-hidden rounded-full bg-muted">
               <i className={cn('block h-full', f.value < 0.8 ? 'bg-warn' : 'bg-ok')} style={{ width: pct(f.value) }} />
             </div>
-            <span className="text-right tabular-nums">
+            <span className="text-right whitespace-nowrap tabular-nums">
               {pct(f.value)}
               {f.baseline !== null && <span className="text-faint"> / {pct(f.baseline)}</span>}
             </span>
@@ -278,7 +280,7 @@ function Cost({ s }: { s: AiStats }) {
       {c.byTask.length > 0 && (
         <div className="flex flex-col gap-2.5">
           {c.byTask.map((t) => (
-            <div key={t.task} className="grid grid-cols-[150px_minmax(0,1fr)_88px] items-center gap-2.5 text-[13.5px]">
+            <div key={t.task} className="grid grid-cols-[150px_minmax(0,1fr)_104px] items-center gap-2.5 text-[13.5px]">
               <span>
                 {TASK_NAMES[t.task] ?? t.task}
                 <span className="block font-mono text-[11.5px] text-faint">
@@ -289,7 +291,7 @@ function Cost({ s }: { s: AiStats }) {
               <div className="h-2 overflow-hidden rounded-full bg-muted">
                 <i className="block h-full bg-primary" style={{ width: pct(t.monthCostUsd / max) }} />
               </div>
-              <span className="text-right tabular-nums">{usd(t.monthCostUsd)}</span>
+              <span className="text-right whitespace-nowrap tabular-nums">{usd(t.monthCostUsd)}</span>
             </div>
           ))}
         </div>

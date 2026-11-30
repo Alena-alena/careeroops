@@ -58,6 +58,19 @@ type Dialog =
   | { type: 'country' }
   | { type: 'fact'; index: number | null }
 
+// A skill's chip by its level, so the level reads at a glance: strong in
+// the fit colour, some in the warm one, learning faint and dashed
+const SKILL_TONE: Record<Profile['skills'][number]['level'], string> = {
+  strong: 'bg-ok-bg text-ok font-semibold',
+  some: 'bg-warn-bg text-warn',
+  learning: 'border border-dashed border-faint bg-transparent text-muted-foreground',
+}
+const SKILL_DOT: Record<Profile['skills'][number]['level'], string> = {
+  strong: 'bg-ok',
+  some: 'bg-warn',
+  learning: 'border border-dashed border-faint',
+}
+
 // The prototype's short amounts: €75k, €62.5k
 const money = (n: number | null, currency: Profile['currency']) => {
   if (n === null) return '—'
@@ -236,8 +249,8 @@ export function ProfilePage() {
         </p>
       </section>
 
-      {/* The prototype's .grid2 */}
-      <div className="grid items-start gap-4 md:grid-cols-2">
+      {/* The prototype's .grid2; the two cards always as tall as each other */}
+      <div className="grid items-stretch gap-4 md:grid-cols-2">
         <section className={CARD}>
           <h2 className="text-[17px]">Where and how I work</h2>
           <div className="flex flex-col gap-1.5 text-[13px]">
@@ -294,9 +307,7 @@ export function ProfilePage() {
           </label>
         </section>
 
-        {/* Empty, it is as tall as the card next to it (the grid lines its
-            cards up at the top, so a full one keeps its own height) */}
-        <section className={cn(CARD, !p.skills.length && 'self-stretch')}>
+        <section className={CARD}>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[17px]">Skills</h2>
             <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'skill' })}>
@@ -312,7 +323,10 @@ export function ProfilePage() {
                     // The prototype's .skgroup and .sklabel
                     <div key={level} className="grid grid-cols-[120px_minmax(0,1fr)] items-start gap-2.5 border-t py-2.5 first:border-t-0 first:pt-0">
                       <span className="flex flex-col text-[13.5px] font-semibold">
-                        {label}
+                        <span className="inline-flex items-center gap-1.5">
+                          <i aria-hidden className={cn('size-2.5 rounded-full', SKILL_DOT[level])} />
+                          {label}
+                        </span>
                         <small className="text-xs font-normal text-faint">{hint}</small>
                       </span>
                       <div className="flex flex-wrap gap-1.5">
@@ -321,7 +335,7 @@ export function ProfilePage() {
                           <button
                             key={s.name}
                             type="button"
-                            className={cn(CHIP, 'hover:text-foreground')}
+                            className={cn(CHIP, SKILL_TONE[level], 'hover:brightness-95')}
                             onClick={() => setDialog({ type: 'skillEdit', name: s.name })}
                             aria-label={`Edit ${s.name}, level ${label}`}
                           >
