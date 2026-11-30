@@ -1,25 +1,26 @@
 import { formatDate, formatRange } from '@/lib/format'
-import type { JobListItem, Match } from '@/lib/jobs'
+import type { FitVerdict, JobListItem, Match } from '@/lib/jobs'
 import { CHIP, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
-// What code counted about a job's fit (no AI yet): the score, the location
+// What code counted about a job's fit: the score, the location
 // label, the rule that set it aside and the posting's skills. Shared by the
 // feed card and the job page.
 
 const SCORE_TIP =
-  'Fit score 0–100, counted by code: the skills the posting names that you have (weighted by your level), its location against your countries and its work format against yours.'
+  'Fit score 0–100, counted by code: the skills the posting names that you have (weighted by your level), its location against your countries and its work format against yours. The AI verdict next to it is a separate judgement of the whole posting.'
 
-// The prototype colours the score by the AI verdict; until there is one
-// (M6) it goes by the score itself. A job a rule set aside is grey.
-function band(match: Match): 'ready' | 'stretch' | 'low' {
+// The prototype colours the score by the AI verdict; before there is one it
+// goes by the score itself. A job a rule set aside is grey.
+function band(match: Match, verdict?: FitVerdict): 'ready' | 'stretch' | 'low' {
   if (match.filteredBy) return 'low'
+  if (verdict) return verdict === 'not_yet' ? 'low' : verdict
   return match.score >= 70 ? 'ready' : match.score >= 40 ? 'stretch' : 'low'
 }
 
 // The prototype's .score: the number in the heading font in a ring of its colour
-export function FitScore({ match }: { match: Match }) {
-  const tone = band(match)
+export function FitScore({ match, verdict }: { match: Match; verdict?: FitVerdict }) {
+  const tone = band(match, verdict)
   return (
     <span
       title={SCORE_TIP}
@@ -65,21 +66,23 @@ const SHOWN = 8
 
 // The prototype's requirements row: "2 of 5" in front, a chip per skill, the
 // main gap marked. Strong is a match, some half of one, learning a gap.
-export function SkillsRow({ match }: { match: Match }) {
+// `assessed`: the AI's verdict names the main gap (MustHaves), from the
+// whole posting; this row then shows the skills without a second one
+export function SkillsRow({ match, assessed }: { match: Match; assessed?: boolean }) {
   const { skills } = match
   if (!skills.length) {
     return <span className="text-[13px] text-faint">No skills from the dictionary found in this posting.</span>
   }
   const have = skills.filter((s) => s.level === 'strong' || s.level === 'some').length
   // The first skill I lack, else the first I'm only learning
-  const gap = skills.find((s) => !s.level) ?? skills.find((s) => s.level === 'learning')
+  const gap = assessed ? undefined : (skills.find((s) => !s.level) ?? skills.find((s) => s.level === 'learning'))
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="text-muted-foreground">
         <b className="font-semibold text-foreground">
           {have} of {skills.length}
         </b>{' '}
-        skills{gap ? '' : ' · no gaps'}
+        skills{gap || assessed ? '' : ' · no gaps'}
       </span>
       {skills.slice(0, SHOWN).map((s) =>
         s === gap ? (

@@ -21,6 +21,7 @@ const job = (
   isNew: false,
   application: null,
   match: null,
+  fit: null,
 });
 
 describe('JobsService', () => {

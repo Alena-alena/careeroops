@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { Link } from 'react-router'
 import { StableLabel } from '@/components/stable-label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { activeCount, BLANK, type FeedFilters } from '@/lib/feed-filters'
+import { activeCount, BLANK, isWorthApplying, type FeedFilters } from '@/lib/feed-filters'
 import {
   LEVEL_NAMES,
   LOCATIONS,
@@ -11,6 +11,7 @@ import {
   POSTED,
   ROLE_FAMILIES,
   STATUSES,
+  VERDICTS,
   WORK_MODE_NAMES,
   type Facets,
 } from '@/lib/jobs'
@@ -55,6 +56,14 @@ export function FilterBar({ filters, onChange, facets }: Props) {
             New in the last sync
           </Quick>
           <Quick
+            on={isWorthApplying(filters)}
+            count={facets?.fit && facets.fit.ready + facets.fit.stretch}
+            tip="Ready and Stretch jobs: the AI thinks you could apply"
+            onClick={() => set({ fit: isWorthApplying(filters) ? [] : ['ready', 'stretch'] })}
+          >
+            Worth applying
+          </Quick>
+          <Quick
             on={filters.status === 'applied'}
             count={statusCount('applied')}
             tip="Jobs you marked as Applied"
@@ -71,11 +80,32 @@ export function FilterBar({ filters, onChange, facets }: Props) {
           className={cn(SELECT, 'ml-auto w-auto')}
         >
           <option value="new">Newest first</option>
-          <option value="fit">Best fit first</option>
+          <option value="fit" title="By the AI verdict, then by fit score within each verdict">
+            Best fit first
+          </option>
         </select>
       </div>
 
       <div className="flex flex-wrap items-center gap-2" role="toolbar" aria-label="Filters">
+        <FilterPill label="Fit" value={picked(filters.fit, VERDICTS)} onClear={() => set({ fit: [] })}>
+          <Options label="Fit">
+            {VERDICTS.map(([value, label]) => (
+              <Option
+                key={value}
+                on={filters.fit.includes(value)}
+                count={facets?.fit?.[value]}
+                onClick={() => set({ fit: toggled(filters.fit, value) })}
+              >
+                {label}
+              </Option>
+            ))}
+          </Options>
+          <p className="text-[12.5px] text-faint">
+            The AI’s latest verdict on how your profile fits the job. New jobs that pass your rules are assessed after
+            they are read; “Not assessed” are the rest.
+          </p>
+        </FilterPill>
+
         <FilterPill label="Role" value={picked(filters.role, ROLE_FAMILIES)} onClear={() => set({ role: [] })}>
           <Options label="Role">
             {ROLE_FAMILIES.map(([value, label]) => (

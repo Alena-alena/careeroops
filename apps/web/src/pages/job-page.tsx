@@ -4,6 +4,8 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { SentWith, StatusButtons } from '@/components/jobs/status-buttons'
 import { PageTitle } from '@/components/page-title'
 import { AsksFor } from '@/components/jobs/asks-for'
+import { HowYouFit } from '@/components/jobs/how-you-fit'
+import { MustHaves, VerdictPill } from '@/components/jobs/verdict'
 import { BelowMinPill, FitScore, LocationPill, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { Logo } from '@/components/jobs/job-card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -215,7 +217,8 @@ export function JobPage() {
         {j.match && (
           <>
             <div className="flex flex-wrap items-center gap-2">
-              <FitScore match={j.match} />
+              <FitScore match={j.match} verdict={j.fit?.verdict} />
+              {j.fit && <VerdictPill verdict={j.fit.verdict} stale={j.fit.stale} />}
               {j.match.location === 'fits' ? (
                 <span className={cn(PILL, 'bg-ok-bg text-ok')}>
                   {countries.length === 1 ? `${countries[0]}: fits` : 'Location fits'}
@@ -227,7 +230,9 @@ export function JobPage() {
               <BelowMinPill match={j.match} />
             </div>
             <RuleNote job={j} match={j.match} />
-            <SkillsRow match={j.match} />
+            {/* The summary itself is in How you fit below, with the rest */}
+            {j.fit && <MustHaves fit={j.fit} />}
+            <SkillsRow match={j.match} assessed={Boolean(j.fit)} />
           </>
         )}
         <StatusButtons job={j} size="md" />
@@ -237,6 +242,7 @@ export function JobPage() {
       {/* The prototype's .cols: the posting, and a 300px column for my notes */}
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-4">
+        <HowYouFit job={j} facts={profile.data?.facts ?? []} />
         <AsksFor job={j} />
         <section className={CARD}>
           <h2 className="text-[17px]">The posting</h2>

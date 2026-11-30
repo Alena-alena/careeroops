@@ -1,4 +1,4 @@
-import type { ApplicationStatus, Level, LocationFit, PayFilter, Posted, RoleFamily, Sort, WorkMode } from '@/lib/jobs'
+import type { ApplicationStatus, FitVerdict, Level, LocationFit, PayFilter, Posted, RoleFamily, Sort, WorkMode } from '@/lib/jobs'
 
 // What the feed shows. Kept in the page URL (shareable, survives reload, the
 // Back button undoes a filter) and remembered in localStorage (opening the
@@ -21,6 +21,8 @@ export type FeedFilters = {
   level: Level[]
   workMode: WorkMode | null
   pay: PayFilter | null
+  // The latest AI verdict (M7); Worth applying is ready + stretch
+  fit: (FitVerdict | 'none')[]
   // Not a filter: Reset all keeps it
   sort: Sort
 }
@@ -38,6 +40,7 @@ export const BLANK: FeedFilters = {
   level: [],
   workMode: null,
   pay: null,
+  fit: [],
   sort: 'new',
 }
 
@@ -62,6 +65,7 @@ const ROLE_VALUES = [
 const LEVEL_VALUES = ['junior', 'mid', 'senior', 'staff', 'principal', 'lead', 'unstated'] as const
 const MODE_VALUES = ['remote', 'hybrid', 'office'] as const
 const PAY_VALUES = ['stated', 'not_below'] as const
+const FIT_VALUES = ['ready', 'stretch', 'not_yet', 'none'] as const
 
 // The page URL: short names, only what differs from BLANK
 export function toSearch(f: FeedFilters): URLSearchParams {
@@ -78,6 +82,7 @@ export function toSearch(f: FeedFilters): URLSearchParams {
   for (const l of f.level) p.append('level', l)
   if (f.workMode) p.set('mode', f.workMode)
   if (f.pay) p.set('pay', f.pay)
+  for (const v of f.fit) p.append('fit', v)
   if (f.sort === 'fit') p.set('sort', 'fit')
   return p
 }
@@ -101,6 +106,9 @@ export function fromSearch(p: URLSearchParams): FeedFilters {
     level: [...new Set(p.getAll('level'))].filter((v): v is Level => LEVEL_VALUES.includes(v as Level)),
     workMode: pick(MODE_VALUES, p.get('mode')),
     pay: pick(PAY_VALUES, p.get('pay')),
+    fit: [...new Set(p.getAll('fit'))].filter((v): v is FitVerdict | 'none' =>
+      FIT_VALUES.includes(v as FitVerdict | 'none'),
+    ),
     sort: p.get('sort') === 'fit' ? 'fit' : 'new',
   }
 }
@@ -120,6 +128,7 @@ export function toApiParams(f: FeedFilters): URLSearchParams {
   for (const l of f.level) p.append('level', l)
   if (f.workMode) p.set('workMode', f.workMode)
   if (f.pay) p.set('pay', f.pay)
+  for (const v of f.fit) p.append('fit', v)
   // The facets ignore it
   if (f.sort === 'fit') p.set('sort', 'fit')
   return p
@@ -139,11 +148,16 @@ export function activeCount(f: FeedFilters): number {
     f.role.length +
     f.level.length +
     (f.workMode ? 1 : 0) +
-    (f.pay ? 1 : 0)
+    (f.pay ? 1 : 0) +
+    f.fit.length
   )
 }
 
 const STORAGE_KEY = 'feed-filters'
+
+// "Worth applying": exactly Ready and Stretch, the prototype's quick filter
+export const isWorthApplying = (f: FeedFilters) =>
+  f.fit.length === 2 && f.fit.includes('ready') && f.fit.includes('stretch')
 
 // localStorage can throw (private mode, blocked storage): then the filters
 // simply aren't remembered
