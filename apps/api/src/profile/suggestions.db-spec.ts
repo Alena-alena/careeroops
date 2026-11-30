@@ -177,16 +177,80 @@ describe('SuggestionsService (database)', () => {
     expect((await profiles.get()).facts).toHaveLength(1);
   });
 
+  // A second CV file, as when I upload a newer version of my CV
+  const secondCv = async () => {
+    await disk.put('cvs/two.pdf', Buffer.from('%PDF-1.4 my newer cv'));
+    const [{ id }] = await db
+      .insert(cvFiles)
+      .values({
+        filename: 'cv2.pdf',
+        storageKey: 'cvs/two.pdf',
+        size: 20,
+        sha256: 'b',
+      })
+      .returning({ id: cvFiles.id });
+    return id;
+  };
+
   it('never suggests an item twice, nor one I rejected', async () => {
     const s = service();
     const first = await s.analyse(cvId);
     const angular = first.added.find((x) => x.kind === 'skill')!;
     await s.reject(angular.id);
 
-    const again = await s.analyse(cvId);
+    // Another CV saying the same: nothing new
+    const again = await s.analyse(await secondCv());
     expect(again.added).toEqual([]);
     expect(again.suggestedBefore).toBe(4);
     expect((await s.list()).map((x) => x.id)).not.toContain(angular.id);
+  });
+
+  it('never suggests a fact again in other words', async () => {
+    const s = service();
+    await s.analyse(cvId);
+    // The next read words the achievement anew
+    answer = async (dryRun) =>
+      response(
+        dryRun
+          ? null
+          : {
+              ...DRAFT,
+              facts: [
+                {
+                  kind: 'achievement',
+                  text: 'Cut the page load time by 40% using code splitting',
+                  skills: ['React'],
+                },
+              ],
+            },
+      );
+    const again = await s.analyse(await secondCv());
+    expect(again.added.filter((x) => x.kind === 'fact')).toEqual([]);
+  });
+
+  it('a new read of the same CV replaces what it left pending', async () => {
+    const s = service();
+    const first = await s.analyse(cvId);
+    const again = await s.analyse(cvId);
+    const pending = await s.list();
+    // The same items once, from the newer read
+    expect(pending).toHaveLength(first.added.length);
+    expect(pending.map((x) => x.id)).toEqual(
+      expect.arrayContaining(again.added.map((x) => x.id)),
+    );
+    expect(pending.some((x) => first.added.some((f) => f.id === x.id))).toBe(
+      false,
+    );
+  });
+
+  it('deleting a CV takes what it left pending, and keeps what I decided', async () => {
+    const s = service();
+    const { added } = await s.analyse(cvId);
+    await s.reject(added[0].id);
+    await new CvsRepository(db).delete(cvId);
+    expect(await s.list()).toEqual([]);
+    const rows = await db.select().from(cvSuggestions);
+    expect(rows.map((r) => [r.status, r.cvId])).toEqual([['rejected', null]]);
   });
 
   it('deletes a suggestion without a verdict: a later read may suggest it again', async () => {
@@ -196,8 +260,8 @@ describe('SuggestionsService (database)', () => {
     await s.remove(skill.id);
     expect((await s.list()).map((x) => x.id)).not.toContain(skill.id);
 
-    // Unlike a rejected one, it comes back with the next read
-    const again = await s.analyse(cvId);
+    // Unlike a rejected one, it comes back with the next read of another CV
+    const again = await s.analyse(await secondCv());
     expect(again.added.map((x) => x.kind)).toEqual(['skill']);
 
     // Decided ones stay: they keep an item from being suggested twice
@@ -222,7 +286,7 @@ describe('SuggestionsService (database)', () => {
     expect(left.some((x) => x.kind === 'fact')).toBe(false);
     expect(left.length).toBe(added.length - facts.length);
     // The rejected fact still blocks it from coming back
-    const again = await s.analyse(cvId);
+    const again = await s.analyse(await secondCv());
     expect(again.added.map((x) => x.kind)).toEqual(
       Array(facts.length - 1).fill('fact'),
     );

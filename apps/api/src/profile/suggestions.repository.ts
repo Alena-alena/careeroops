@@ -113,7 +113,7 @@ export class SuggestionsRepository {
   // kind; answers how many went. Accepted and rejected rows stay: they are
   // what keeps an item from being suggested twice
   async remove(
-    where: { id: number } | { kind: SuggestionKind },
+    where: { id: number } | { kind: SuggestionKind } | { cvId: number },
   ): Promise<number> {
     const rows = await this.db
       .delete(cvSuggestions)
@@ -122,11 +122,23 @@ export class SuggestionsRepository {
           eq(cvSuggestions.status, 'pending'),
           'id' in where
             ? eq(cvSuggestions.id, where.id)
-            : eq(cvSuggestions.kind, where.kind),
+            : 'cvId' in where
+              ? eq(cvSuggestions.cvId, where.cvId)
+              : eq(cvSuggestions.kind, where.kind),
         ),
       )
       .returning({ id: cvSuggestions.id });
     return rows.length;
+  }
+
+  // The text of every fact ever suggested, in any status: a new read's
+  // fact that rewords one of them is not suggested again
+  async factTexts(): Promise<string[]> {
+    const rows = await this.db
+      .select({ text: sql<string>`${cvSuggestions.data}->>'text'` })
+      .from(cvSuggestions)
+      .where(eq(cvSuggestions.kind, 'fact'));
+    return rows.map((r) => r.text);
   }
 
   // Back to pending, when applying an accepted one to the profile failed

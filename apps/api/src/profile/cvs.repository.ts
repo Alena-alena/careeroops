@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { and, count, desc, eq, inArray } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../db/db.module.js';
-import { applications, cvFiles } from '../db/schema.js';
+import { applications, cvFiles, cvSuggestions } from '../db/schema.js';
 
 export type CvView = {
   id: number;
@@ -67,11 +67,21 @@ export class CvsRepository {
 
   // The removed row's storage key, or null if there was none. Applications
   // sent with it keep their mark; their cv_id empties (ON DELETE SET NULL).
+  // What its reads left pending goes with it: a suggestion from a CV I
+  // deleted is nothing I still mean to review. Accepted and rejected ones
+  // stay (their cv_id goes null): they keep an item from coming back
   async delete(id: number): Promise<string | null> {
-    const [row] = await this.db
-      .delete(cvFiles)
-      .where(eq(cvFiles.id, id))
-      .returning({ storageKey: cvFiles.storageKey });
-    return row?.storageKey ?? null;
+    return this.db.transaction(async (tx) => {
+      await tx
+        .delete(cvSuggestions)
+        .where(
+          and(eq(cvSuggestions.cvId, id), eq(cvSuggestions.status, 'pending')),
+        );
+      const [row] = await tx
+        .delete(cvFiles)
+        .where(eq(cvFiles.id, id))
+        .returning({ storageKey: cvFiles.storageKey });
+      return row?.storageKey ?? null;
+    });
   }
 }

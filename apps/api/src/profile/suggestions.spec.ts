@@ -3,6 +3,7 @@ import {
   factKey,
   newSuggestions,
   roleKey,
+  sameFact,
   skillItemKey,
 } from './suggestions.js';
 
@@ -105,5 +106,90 @@ describe('newSuggestions', () => {
       empty,
     );
     expect(items).toEqual([]);
+  });
+});
+
+describe('sameFact', () => {
+  it.each([
+    [
+      'Integrated Vee, an LLM assistant (LibreChat fork), into five Angular applications, embedding the React app',
+      'Integrated Vee, a LibreChat-fork LLM assistant, into five Angular applications by embedding the React app',
+    ],
+    [
+      'Built the Prompt Library across Angular and React (catalog, search, saved prompts)',
+      'Built the Prompt Library across Angular and React, with a catalog, search, and saved prompts',
+    ],
+    [
+      'Cut the Playwright visual-regression pipeline from 90 to 40 minutes',
+      'Cut the Playwright visual-regression pipeline (130+ screenshot tests across four apps) from 90 to 40 minutes',
+    ],
+  ])('reads two wordings of one fact as one: %s', (a, b) => {
+    expect(sameFact(a, b)).toBe(true);
+  });
+
+  it.each([
+    [
+      'Frontend Team Lead, Revuze Project via AllstarsIT, March 2025–Present',
+      'Senior Frontend Developer, Revuze Project via AllstarsIT, June 2022–March 2025',
+    ],
+    [
+      'Frontend Developer, GettyImages Project via Luxoft, March 2018–December 2021',
+      'Frontend Developer, Exponexy, September 2016–March 2018',
+    ],
+    ['—', 'Something real here'],
+  ])('keeps different facts apart: %s', (a, b) => {
+    expect(sameFact(a, b)).toBe(false);
+  });
+});
+
+describe('newSuggestions and reworded facts', () => {
+  const fact = (text: string) => ({
+    kind: 'project' as const,
+    text,
+    skills: [],
+  });
+
+  it('leaves out a fact the profile or an earlier read has in other words, and a repeat in one draft', () => {
+    const { items, inProfile, suggestedBefore } = newSuggestions(
+      draft({
+        facts: [
+          fact(
+            'Built the Prompt Library across Angular and React, with a catalog, search, and saved prompts',
+          ),
+          fact(
+            'Cut the Playwright visual-regression pipeline from 90 to 40 minutes',
+          ),
+          fact(
+            'Created a shared component library with Storybook for six apps',
+          ),
+          fact(
+            'Created a shared component library with Storybook across six apps',
+          ),
+          fact(
+            'Designed a config-driven block architecture with 19 block types',
+          ),
+        ],
+      }),
+      {
+        ...empty,
+        facts: [
+          {
+            id: 1,
+            kind: 'project',
+            text: 'Built the Prompt Library across Angular and React (catalog, search, saved prompts)',
+            skills: [],
+          },
+        ],
+      },
+      [
+        'Cut the Playwright visual-regression pipeline (130+ screenshot tests) from 90 to 40 minutes',
+      ],
+    );
+    expect(items.map((i) => (i.data as { text: string }).text)).toEqual([
+      'Created a shared component library with Storybook for six apps',
+      'Designed a config-driven block architecture with 19 block types',
+    ]);
+    expect(inProfile).toBe(1);
+    expect(suggestedBefore).toBe(1);
   });
 });

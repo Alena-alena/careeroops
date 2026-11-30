@@ -103,15 +103,25 @@ export class SuggestionsService {
     } catch (err) {
       throw aiHttpError(err);
     }
+    // A new read of this CV replaces what its earlier read left pending:
+    // the same CV would otherwise suggest each fact twice, worded twice
+    await this.suggestions.remove({ cvId });
     // Compared with the profile as it is now, not as it was sent: a save
     // during the call may have added an item
-    const profile = await this.profiles.get();
-    const { items, inProfile } = newSuggestions(parsed.draft, profile);
+    const [profile, earlier] = await Promise.all([
+      this.profiles.get(),
+      this.suggestions.factTexts(),
+    ]);
+    const { items, inProfile, suggestedBefore } = newSuggestions(
+      parsed.draft,
+      profile,
+      earlier,
+    );
     const added = await this.suggestions.add(cvId, parsed.callId, items);
     return {
       added,
       inProfile,
-      suggestedBefore: items.length - added.length,
+      suggestedBefore: suggestedBefore + items.length - added.length,
       costUsd: parsed.costUsd,
       ...(await this.ai.budget()),
     };
