@@ -1,3 +1,4 @@
+import type { FitService } from '../ai/fit.service.js';
 import { BadRequestException, ConflictException } from '@nestjs/common';
 import { InMemoryDisk } from '@nestjs/storage';
 import type { Pool } from 'pg';
@@ -139,7 +140,7 @@ describe('CVs (database)', () => {
     await feed.saveApplication(jobId, { status: null, note: 'Sent on Monday' });
     expect((await cvs.list())[0].sentWith).toBe(0);
 
-    const service = new JobsService(feed);
+    const service = new JobsService(feed, {} as FitService);
     await expect(
       service.saveApplication(jobId, {
         status: 'applied',

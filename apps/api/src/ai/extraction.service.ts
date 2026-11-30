@@ -5,6 +5,8 @@ import { AiError, type AiErrorCode } from './ai-client.js';
 import { AiService, type JobToExtract } from './ai.service.js';
 import { MatchingService } from '../matching/matching.service.js';
 import { ExtractionsRepository } from './extractions.repository.js';
+import { FitService } from './fit.service.js';
+import { pool } from './pool.js';
 
 // Errors that can't come from the job: nothing was asked of the model, and
 // every next call would fail the same way. The run stops at the first, and
@@ -51,6 +53,7 @@ export class ExtractionService implements OnApplicationBootstrap {
     private readonly ai: AiService,
     private readonly repo: ExtractionsRepository,
     private readonly matching: MatchingService,
+    private readonly fit: FitService,
     config: ConfigService<Env, true>,
   ) {
     this.concurrency = config.get('AI_CONCURRENCY', { infer: true });
@@ -84,6 +87,17 @@ export class ExtractionService implements OnApplicationBootstrap {
   private async run(): Promise<ExtractionRun | null> {
     // Without the AI service there is nothing to do, and nothing to log
     if (!this.ai.configured) return null;
+    try {
+      return await this.read();
+    } finally {
+      // New readings are assessed next (M7), and so are jobs a stopped run
+      // left unassessed: in the background, the same queue whatever the
+      // outcome here
+      void this.fit.refresh();
+    }
+  }
+
+  private async read(): Promise<ExtractionRun> {
     const jobs = await this.repo.stale(this.maxPerRun, this.maxAgeDays);
     const result: ExtractionRun = { extracted: 0, failed: 0, stoppedBy: null };
     if (!jobs.length) return result;
@@ -126,29 +140,4 @@ export class ExtractionService implements OnApplicationBootstrap {
       }
     });
   }
-}
-
-// Runs `work` over `items`, at most `size` at a time. A thrown error
-// rejects after the ones in flight settle; no new item starts after it
-export async function pool<T>(
-  items: T[],
-  size: number,
-  work: (item: T) => Promise<void>,
-): Promise<void> {
-  let next = 0;
-  let failure: { err: unknown } | null = null;
-  const worker = async () => {
-    while (!failure && next < items.length) {
-      const item = items[next++];
-      try {
-        await work(item);
-      } catch (err) {
-        failure ??= { err };
-      }
-    }
-  };
-  await Promise.all(
-    Array.from({ length: Math.min(size, items.length) }, worker),
-  );
-  if (failure) throw (failure as { err: unknown }).err;
 }

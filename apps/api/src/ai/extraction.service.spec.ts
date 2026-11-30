@@ -1,4 +1,4 @@
-import { pool } from './extraction.service.js';
+import { pool } from './pool.js';
 
 describe('pool', () => {
   it('runs every item, never more than `size` at a time', async () => {

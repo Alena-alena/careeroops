@@ -1,4 +1,6 @@
 import type { ConfigService } from '@nestjs/config';
+import { FitRepository } from './fit.repository.js';
+import type { FitService } from './fit.service.js';
 import { eq } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import { connectTestDb, resetTestDb } from '../../test/test-db.js';
@@ -43,6 +45,11 @@ const config = (values: Partial<Env> = {}) =>
 const fitRefresh = vi.fn(async () => undefined);
 const matching = { refresh: fitRefresh } as unknown as MatchingService;
 
+// Assessing after a run is FitService's own test (fit.db-spec.ts)
+const noFit = {
+  refresh: () => Promise.resolve(null),
+} as unknown as FitService;
+
 describe('ExtractionService (database)', () => {
   let db: Db;
   let pool: Pool;
@@ -60,11 +67,17 @@ describe('ExtractionService (database)', () => {
         return answer(p);
       },
     } as unknown as AiClient;
-    const ai = new AiService(client, new AiRepository(db), config(values));
+    const ai = new AiService(
+      client,
+      new AiRepository(db),
+      new FitRepository(db),
+      config(values),
+    );
     return new ExtractionService(
       ai,
       new ExtractionsRepository(db),
       matching,
+      noFit,
       config(values),
     );
   };
@@ -160,6 +173,16 @@ describe('ExtractionService (database)', () => {
       stoppedBy: null,
     });
     expect(calls).toEqual([]);
+  });
+
+  it('asks for the new readings to be assessed after every run', async () => {
+    const assess = vi.spyOn(noFit, 'refresh');
+    await addJob('Frontend');
+    await service().refresh();
+    // Even a run with nothing to read: jobs a stopped run left unassessed
+    await service().refresh();
+    expect(assess).toHaveBeenCalledTimes(2);
+    assess.mockRestore();
   });
 
   it('reads a job again when its content changed', async () => {
@@ -377,9 +400,15 @@ describe('ExtractionService (database)', () => {
       extractJob: (p: PostingInput) => answer(p),
     } as unknown as AiClient;
     const s = new ExtractionService(
-      new AiService(client, new AiRepository(db), config()),
+      new AiService(
+        client,
+        new AiRepository(db),
+        new FitRepository(db),
+        config(),
+      ),
       new ExtractionsRepository(db),
       slowFit,
+      noFit,
       config(),
     );
     s.onApplicationBootstrap();

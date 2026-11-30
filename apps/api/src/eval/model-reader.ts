@@ -2,7 +2,7 @@ import type { ConfigService } from '@nestjs/config';
 import { AiClient, AiError } from '../ai/ai-client.js';
 import type { ExtractJobResponse, JobExtraction } from '../ai/extraction.js';
 import type { Env } from '../config/env.js';
-import { pool } from '../ai/extraction.service.js';
+import { pool } from '../ai/pool.js';
 import { countriesIn, type Reading } from './baseline.js';
 import type { LabelledJob } from './metrics.js';
 

@@ -22,6 +22,7 @@ import type {
   DraftRole,
   DraftSkill,
   JobExtraction,
+  Requirement,
 } from '../ai/extraction.js';
 import type { StoredSalary } from '../matching/salary.js';
 
@@ -531,6 +532,45 @@ export const jobExtractions = pgTable('job_extractions', {
   llmCallId: integer().references(() => llmCalls.id, { onDelete: 'set null' }),
   extractedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+export const fitVerdict = pgEnum('fit_verdict', [
+  'ready',
+  'stretch',
+  'not_yet',
+]);
+
+// How my confirmed profile fits a job, as the model judged it (M7). One row
+// per assessment, newest last: my feedback on a verdict will point at the
+// one I saw. A row is stale when my profile changed since (profileVersion)
+// or the job did (contentHash); a new one is made by the button, never
+// behind my back, since each costs a call. New jobs are assessed once
+// automatically after they are read.
+export const fitAssessments = pgTable(
+  'fit_assessments',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    jobId: integer()
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    // What it was judged from
+    profileVersion: integer().notNull(),
+    contentHash: text().notNull(),
+    verdict: fitVerdict().notNull(),
+    summary: text().notNull(),
+    // Must-haves covered, 0–1; null when the job lists none
+    coverage: numeric({ precision: 3, scale: 2, mode: 'number' }),
+    // Each requirement with its status and the facts that show it,
+    // checked against the profile before it was stored
+    requirements: jsonb().$type<Requirement[]>().notNull(),
+    model: text().notNull(),
+    promptVersion: text().notNull(),
+    llmCallId: integer().references(() => llmCalls.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: createdAt(),
+  },
+  (t) => [index().on(t.jobId, t.createdAt.desc())],
+);
 
 // Euro reference rates of the European Central Bank (M6): how many units of
 // each currency one euro buys, refreshed every working day (RatesService).

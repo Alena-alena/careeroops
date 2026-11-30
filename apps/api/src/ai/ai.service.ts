@@ -3,7 +3,17 @@ import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import { AiClient, AiError, type AiErrorCode } from './ai-client.js';
 import { AiRepository, type LlmCallRow } from './ai.repository.js';
-import type { CvDraft, JobExtraction, Usage } from './extraction.js';
+import {
+  FitRepository,
+  type JobToAssess,
+  type ProfileForFit,
+} from './fit.repository.js';
+import type {
+  CvDraft,
+  FitAssessment,
+  JobExtraction,
+  Usage,
+} from './extraction.js';
 
 export type JobToExtract = {
   id: number;
@@ -33,6 +43,20 @@ export type CvInput = {
   existingRoles: string[];
 };
 
+export type FitEstimate = {
+  estimatedCostUsd: number;
+  spentThisMonthUsd: number;
+  budgetUsd: number;
+};
+
+export type FitResult = {
+  // Null when the job changed or went during the call: nothing stored
+  assessmentId: number | null;
+  assessment: FitAssessment;
+  coverage: number | null;
+  costUsd: number;
+};
+
 export type CvEstimate = {
   // An upper estimate: the call usually costs less
   estimatedCostUsd: number;
@@ -51,6 +75,7 @@ export class AiService {
   constructor(
     private readonly client: AiClient,
     private readonly repo: AiRepository,
+    private readonly fits: FitRepository,
     config: ConfigService<Env, true>,
   ) {
     this.budgetUsd = config.get('LLM_MONTHLY_BUDGET_USD', { infer: true });
@@ -128,6 +153,80 @@ export class AiService {
     });
     const callId = await this.repo.logCall(call);
     return { draft: result.draft, callId, costUsd: result.cost_usd };
+  }
+
+  // What assessing a job would cost, and where the budget stands. No model
+  // call, nothing spent, nothing logged. Throws AiError.
+  async estimateFit(
+    job: JobToAssess,
+    profile: ProfileForFit,
+  ): Promise<FitEstimate> {
+    this.requireConfigured();
+    const answer = await this.client.assessFit(fitInput(job, profile, true));
+    return {
+      estimatedCostUsd: answer.estimated_cost_usd,
+      ...(await this.budget()),
+    };
+  }
+
+  // Judge how my profile fits a job and store it with its call. Every fact
+  // the answer cites must be one we sent: the AI service checks that, and
+  // so does this side, since a citation is the only evidence behind a
+  // "met". An answer citing anything else is refused and logged as a bad
+  // response, its cost counted. Throws AiError.
+  async assessFit(
+    job: JobToAssess,
+    profile: ProfileForFit,
+  ): Promise<FitResult> {
+    const sent = new Set(profile.facts.map((f) => f.id));
+    const { result, call } = await this.run('assess_fit', job.id, async () => {
+      const answer = await this.client.assessFit(fitInput(job, profile, false));
+      const spent = {
+        inputTokens: answer.input_tokens,
+        outputTokens: answer.output_tokens,
+        costUsd: answer.cost_usd,
+        attempts: answer.attempts,
+      };
+      if (!answer.assessment) {
+        throw new AiError(
+          'ai_bad_response',
+          'assess-fit answered without an assessment',
+          spent,
+        );
+      }
+      const unknown = answer.assessment.requirements
+        .flatMap((r) => r.fact_ids)
+        .filter((id) => !sent.has(id));
+      if (unknown.length) {
+        throw new AiError(
+          'ai_bad_response',
+          `assess-fit cited facts the profile doesn't have: ${[...new Set(unknown)].join(', ')}`,
+          spent,
+        );
+      }
+      return { ...answer, assessment: answer.assessment };
+    });
+    let assessmentId: number | null;
+    try {
+      assessmentId = await this.fits.save(call, job, profile.version, {
+        assessment: result.assessment,
+        coverage: result.coverage,
+        model: result.model,
+        promptVersion: result.prompt_version,
+      });
+    } catch (err) {
+      await this.repo.logCall({
+        ...call,
+        error: `not stored: ${String(err)}`.slice(0, 1000),
+      });
+      throw err;
+    }
+    return {
+      assessmentId,
+      assessment: result.assessment,
+      coverage: result.coverage,
+      costUsd: result.cost_usd,
+    };
   }
 
   // The month's spending and the cap, for a page to show next to a cost
@@ -224,3 +323,17 @@ export class AiService {
     }
   }
 }
+
+const fitInput = (
+  job: JobToAssess,
+  profile: ProfileForFit,
+  dryRun: boolean,
+) => ({
+  title: job.title,
+  company: job.company,
+  extraction: job.extraction,
+  facts: profile.facts,
+  skills: profile.skills,
+  targetRoles: profile.targetRoles,
+  dryRun,
+});

@@ -1,4 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
+import { FitRepository } from './fit.repository.js';
 import { eq, sql } from 'drizzle-orm';
 import type { Pool } from 'pg';
 import { connectTestDb, resetTestDb } from '../../test/test-db.js';
@@ -83,7 +84,7 @@ describe('AiService (database)', () => {
   });
 
   const service = (c: AiClient, values: Partial<Env> = {}) =>
-    new AiService(c, repo, config(values));
+    new AiService(c, repo, new FitRepository(db), config(values));
 
   const logCost = (costUsd: number, createdAt?: Date) =>
     db.insert(llmCalls).values({
@@ -167,7 +168,9 @@ describe('AiService (database)', () => {
     );
     const c = client(async () => answer({ cost_usd: 0.0003 }));
     await expect(
-      new AiService(c, failing, config()).extractJob(job),
+      new AiService(c, failing, new FitRepository(db), config()).extractJob(
+        job,
+      ),
     ).rejects.toThrow('deadlock');
     const [call] = await db.select().from(llmCalls);
     expect(call).toMatchObject({ status: 'ok', costUsd: 0.0003 });

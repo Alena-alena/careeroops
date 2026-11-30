@@ -1,4 +1,5 @@
 import type { ConfigService } from '@nestjs/config';
+import { FitRepository } from '../ai/fit.repository.js';
 import { InMemoryDisk } from '@nestjs/storage';
 import type { Pool } from 'pg';
 import { connectTestDb, resetTestDb } from '../../test/test-db.js';
@@ -80,7 +81,12 @@ describe('SuggestionsService (database)', () => {
         ({ LLM_MONTHLY_BUDGET_USD: 5, NODE_ENV: 'test' })[key as string],
     } as unknown as ConfigService<Env, true>;
     return new SuggestionsService(
-      new AiService(client, new AiRepository(db), config),
+      new AiService(
+        client,
+        new AiRepository(db),
+        new FitRepository(db),
+        config,
+      ),
       new CvsRepository(db),
       disk,
       profiles,
