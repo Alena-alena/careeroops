@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -12,6 +13,7 @@ import { pool } from './pool.js';
 import {
   FitRepository,
   type AssessmentState,
+  type Feedback,
   type JobToAssess,
   type StoredAssessment,
 } from './fit.repository.js';
@@ -112,6 +114,39 @@ export class FitService {
     } finally {
       this.running.delete(jobId);
     }
+  }
+
+  // My feedback on an assessment: agree, or disagree with my own verdict
+  // (Ready or Not yet), with an optional comment. 404 for no such
+  // assessment; 400 same_verdict for "disagreeing" with the AI's own verdict
+  async saveFeedback(
+    assessmentId: number,
+    input: {
+      agree: boolean;
+      myVerdict: 'ready' | 'not_yet' | null;
+      comment: string | null;
+    },
+  ): Promise<Feedback> {
+    const verdict = await this.repo.verdictOf(assessmentId);
+    if (!verdict)
+      throw new NotFoundException(`Assessment ${assessmentId} not found`);
+    if (!input.agree && input.myVerdict === verdict) {
+      throw new BadRequestException({
+        code: 'same_verdict',
+        message: `The AI said ${verdict} too: that is agreeing`,
+      });
+    }
+    return this.repo.saveFeedback(assessmentId, {
+      ...input,
+      myVerdict: input.agree ? null : input.myVerdict,
+    });
+  }
+
+  async deleteFeedback(assessmentId: number): Promise<void> {
+    if (!(await this.repo.verdictOf(assessmentId))) {
+      throw new NotFoundException(`Assessment ${assessmentId} not found`);
+    }
+    await this.repo.deleteFeedback(assessmentId);
   }
 
   async view(jobId: number): Promise<FitView> {

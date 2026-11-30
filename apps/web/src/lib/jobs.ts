@@ -111,6 +111,8 @@ export type FitSummary = {
   mainGap: string | null
   // My profile or the job changed since it was made
   stale: boolean
+  // My own verdict when I disagreed; missing from an older API
+  myVerdict?: FitVerdict | null
 }
 
 // One requirement of the job as the model judged it, with the ids of my
@@ -134,7 +136,20 @@ export type StoredAssessment = {
   profileVersion: number
   contentHash: string
   createdAt: string
+  // What I said about it; missing from an older API
+  feedback?: Feedback | null
 }
+
+export type Feedback = {
+  agree: boolean
+  myVerdict: FitVerdict | null
+  comment: string | null
+  updatedAt: string
+}
+
+export type FeedbackInput =
+  | { agree: true; comment: string | null }
+  | { agree: false; myVerdict: 'ready' | 'not_yet'; comment: string | null }
 
 // Where a job's assessment stands, for the "How you fit" block (FitView in
 // apps/api/src/ai/fit.service.ts)
@@ -290,6 +305,10 @@ export type FitResult = { assessmentId: number | null; costUsd: number }
 // What assessing a job would cost (no model call), and assessing it now
 export const estimateFit = (id: number) => api<FitEstimate>(`/jobs/${id}/assess?dryRun=true`, { method: 'POST' })
 export const assessFit = (id: number) => api<FitResult>(`/jobs/${id}/assess`, { method: 'POST' })
+export const saveFeedback = (assessmentId: number, body: FeedbackInput) =>
+  api<Feedback>(`/assessments/${assessmentId}/feedback`, { method: 'PUT', body })
+export const deleteFeedback = (assessmentId: number) =>
+  api<void>(`/assessments/${assessmentId}/feedback`, { method: 'DELETE' })
 
 export const POSTED: [Posted, string][] = [
   ['1d', 'Last 24 hours'],

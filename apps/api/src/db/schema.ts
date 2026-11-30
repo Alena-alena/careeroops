@@ -3,6 +3,7 @@ import {
   type AnyPgColumn,
   bigint,
   boolean,
+  check,
   date,
   index,
   integer,
@@ -570,6 +571,32 @@ export const fitAssessments = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index().on(t.jobId, t.createdAt.desc())],
+);
+
+// My view of an assessment (M7): agree, or disagree with my own verdict
+// (Ready or Not yet) and why. One per assessment, changed in place if I
+// change my mind; a re-run is a new assessment with no feedback yet. The
+// AI quality page counts agreement from these rows.
+export const fitFeedback = pgTable(
+  'fit_feedback',
+  {
+    assessmentId: integer()
+      .primaryKey()
+      .references(() => fitAssessments.id, { onDelete: 'cascade' }),
+    agree: boolean().notNull(),
+    // Null when I agree
+    myVerdict: fitVerdict(),
+    comment: text(),
+    createdAt: createdAt(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  // A verdict of my own exactly when I disagree
+  (t) => [
+    check(
+      'fit_feedback_verdict_when_disagreeing',
+      sql`${t.agree} = (${t.myVerdict} is null)`,
+    ),
+  ],
 );
 
 // Euro reference rates of the European Central Bank (M6): how many units of

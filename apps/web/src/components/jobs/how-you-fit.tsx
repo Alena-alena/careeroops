@@ -7,17 +7,21 @@ import { ApiError } from '@/lib/api'
 import { formatDate } from '@/lib/format'
 import {
   assessFit,
+  deleteFeedback,
   estimateFit,
   jobsKey,
+  saveFeedback,
   VERDICT_HELP,
   type AssessmentState,
+  type FeedbackInput,
+  type FitVerdict,
   type JobDetail,
   type Requirement,
   type StoredAssessment,
 } from '@/lib/jobs'
 import type { Fact } from '@/lib/profile'
 import { usd } from '@/lib/suggestions'
-import { BTN, BTN_SM, CARD, LINK_BTN, PILL } from '@/lib/styles'
+import { BTN, BTN_ON, BTN_SM, CARD, INPUT, LINK_BTN, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The prototype's "How you fit" block (M7): the AI's verdict on the job
@@ -162,10 +166,140 @@ function Assessment({ job, a, facts }: { job: JobDetail; a: StoredAssessment; fa
           ))}
         </Group>
       )}
+      {/* Keyed: a re-run is a new assessment, its feedback starts blank */}
+      <FeedbackBlock key={a.id} jobId={job.id} a={a} />
       <p className="text-[12.5px] text-faint">
         {a.promptVersion} · {a.model} · profile v{a.profileVersion} · {formatDate(a.createdAt)}
         {job.assessment?.status === 'stale' && ' · outdated'}
       </p>
+    </div>
+  )
+}
+
+const VERDICT_LABEL: Record<FitVerdict, string> = { ready: 'Ready', stretch: 'Stretch', not_yet: 'Not yet' }
+
+// The prototype's "Do you agree with this assessment?": Agree saves at once;
+// Disagree asks for my own verdict (Ready or Not yet, never the AI's own)
+// and an optional reason. It feeds the agreement rate on the AI quality
+// page; the feed keeps the AI's verdict and shows mine next to it.
+function FeedbackBlock({ jobId, a }: { jobId: number; a: StoredAssessment }) {
+  const queryClient = useQueryClient()
+  const saved = a.feedback ?? null
+  const [disagreeing, setDisagreeing] = useState(saved ? !saved.agree : false)
+  const [myVerdict, setMyVerdict] = useState<'ready' | 'not_yet' | null>(
+    saved && !saved.agree ? (saved.myVerdict as 'ready' | 'not_yet') : null,
+  )
+  const [comment, setComment] = useState(saved?.comment ?? '')
+  const refresh = () => queryClient.invalidateQueries({ queryKey: jobsKey })
+  const save = useMutation({
+    mutationFn: (body: FeedbackInput) => saveFeedback(a.id, body),
+    onSuccess: refresh,
+  })
+  const clear = useMutation({
+    mutationFn: () => deleteFeedback(a.id),
+    onSuccess: () => {
+      setDisagreeing(false)
+      setMyVerdict(null)
+      setComment('')
+      return refresh()
+    },
+  })
+  // A verdict of my own differs from the AI's: from Stretch, either
+  const choices = (['ready', 'not_yet'] as const).filter((v) => v !== a.verdict)
+  const busy = save.isPending || clear.isPending
+  const commentChanged = (comment.trim() || null) !== (saved?.comment ?? null)
+
+  return (
+    <div className="flex flex-col gap-2.5 border-t pt-3" aria-labelledby={`fb-${jobId}`}>
+      <b id={`fb-${jobId}`} className="text-[14px] font-semibold">
+        Do you agree with this assessment?
+      </b>
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Your view">
+        <button
+          type="button"
+          aria-pressed={saved?.agree === true && !disagreeing}
+          disabled={busy}
+          className={cn(BTN, BTN_SM, saved?.agree === true && !disagreeing && BTN_ON)}
+          onClick={() => {
+            setDisagreeing(false)
+            setMyVerdict(null)
+            save.mutate({ agree: true, comment: null })
+          }}
+        >
+          Agree
+        </button>
+        <button
+          type="button"
+          aria-pressed={disagreeing}
+          disabled={busy}
+          className={cn(BTN, BTN_SM, disagreeing && BTN_ON)}
+          onClick={() => {
+            setDisagreeing(true)
+            if (choices.length === 1) setMyVerdict(choices[0])
+          }}
+        >
+          Disagree
+        </button>
+      </div>
+      {disagreeing && (
+        <div className="flex flex-col gap-2.5">
+          <div className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
+            What should the verdict be?
+            <div className="flex gap-2" role="radiogroup" aria-label="My verdict">
+              {choices.map((v) => (
+                <button
+                  key={v}
+                  type="button"
+                  role="radio"
+                  aria-checked={myVerdict === v}
+                  disabled={busy}
+                  className={cn(BTN, BTN_SM, myVerdict === v && BTN_ON)}
+                  onClick={() => setMyVerdict(v)}
+                >
+                  {VERDICT_LABEL[v]}
+                </button>
+              ))}
+            </div>
+          </div>
+          <label className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
+            Why? Optional, but it helps when improving the prompt
+            <textarea
+              className={cn(INPUT, 'min-h-[70px] resize-y')}
+              maxLength={1000}
+              value={comment}
+              placeholder="For example: it undervalues the customer-facing rollout"
+              onChange={(e) => setComment(e.target.value)}
+            />
+          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className={cn(BTN, BTN_SM, 'border-primary bg-primary text-primary-foreground')}
+              disabled={!myVerdict || busy || (saved?.agree === false && saved.myVerdict === myVerdict && !commentChanged)}
+              onClick={() =>
+                myVerdict && save.mutate({ agree: false, myVerdict, comment: comment.trim() || null })
+              }
+            >
+              {save.isPending ? 'Saving…' : 'Save my verdict'}
+            </button>
+          </div>
+        </div>
+      )}
+      {save.isError && (
+        <p role="alert" className="text-sm text-bad">
+          {save.error instanceof ApiError ? save.error.message : 'Could not reach the API.'} Nothing was saved.
+        </p>
+      )}
+      {saved && (
+        <p className="text-[12.5px] text-faint">
+          {saved.agree
+            ? 'Saved: you agree. It counts toward the agreement rate on the AI quality page.'
+            : `Saved: your verdict is ${VERDICT_LABEL[saved.myVerdict!]}. It counts as a disagreement on the AI quality page, and the feed shows it next to the AI’s.`}{' '}
+          <button type="button" className={LINK_BTN} disabled={busy} onClick={() => clear.mutate()}>
+            Take it back
+          </button>
+        </p>
+      )}
     </div>
   )
 }

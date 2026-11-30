@@ -5,7 +5,7 @@ import { SentWith, StatusButtons } from '@/components/jobs/status-buttons'
 import { PageTitle } from '@/components/page-title'
 import { AsksFor } from '@/components/jobs/asks-for'
 import { HowYouFit } from '@/components/jobs/how-you-fit'
-import { MustHaves, VerdictPill } from '@/components/jobs/verdict'
+import { MustHaves, MyVerdict, VerdictPill } from '@/components/jobs/verdict'
 import { BelowMinPill, FitScore, LocationPill, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { Logo } from '@/components/jobs/job-card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -219,6 +219,7 @@ export function JobPage() {
             <div className="flex flex-wrap items-center gap-2">
               <FitScore match={j.match} verdict={j.fit?.verdict} />
               {j.fit && <VerdictPill verdict={j.fit.verdict} stale={j.fit.stale} />}
+              {j.fit?.myVerdict && <MyVerdict verdict={j.fit.myVerdict} />}
               {j.match.location === 'fits' ? (
                 <span className={cn(PILL, 'bg-ok-bg text-ok')}>
                   {countries.length === 1 ? `${countries[0]}: fits` : 'Location fits'}

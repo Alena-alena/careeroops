@@ -6,6 +6,7 @@ import { AiService } from './ai.service.js';
 import { ExtractionService } from './extraction.service.js';
 import { ExtractionsRepository } from './extractions.repository.js';
 import { FitRepository } from './fit.repository.js';
+import { FeedbackController } from './feedback.controller.js';
 import { FitController } from './fit.controller.js';
 import { FitService } from './fit.service.js';
 
@@ -15,7 +16,7 @@ import { FitService } from './fit.service.js';
 @Module({
   // The startup run waits for the fit's own startup refresh
   imports: [MatchingModule],
-  controllers: [FitController],
+  controllers: [FitController, FeedbackController],
   providers: [
     AiClient,
     AiRepository,

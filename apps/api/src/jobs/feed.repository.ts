@@ -95,6 +95,8 @@ export type FitSummary = {
   mainGap: string | null;
   // My profile or the job changed since: the verdict may be different now
   stale: boolean;
+  // My own verdict when I disagreed with this one; the card shows both
+  myVerdict: FitVerdict | null;
 };
 
 // One card of the feed
@@ -220,6 +222,7 @@ const fitJson = latestFit(sql`json_build_object(
   'mainGap', (select r->>'requirement' from jsonb_array_elements(f.requirements) with ordinality as x(r, n)
               where r->>'importance' = 'must' and r->>'status' <> 'met'
               order by (r->>'status' = 'partial'), n limit 1),
+  'myVerdict', (select fb.my_verdict from fit_feedback fb where fb.assessment_id = f.id),
   'stale', f.profile_version is distinct from (select ${profile.version} from ${profile} where ${profile.id} = 1)
            or f.content_hash <> ${jobs.contentHash}
 )`);

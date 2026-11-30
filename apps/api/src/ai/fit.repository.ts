@@ -44,6 +44,16 @@ export type StoredAssessment = {
   profileVersion: number;
   contentHash: string;
   createdAt: Date;
+  // What I said about it, if anything
+  feedback: Feedback | null;
+};
+
+export type Feedback = {
+  agree: boolean;
+  // Null when I agree
+  myVerdict: FitVerdict | null;
+  comment: string | null;
+  updatedAt: Date;
 };
 
 // The latest assessment of a job, whether it still fits what it was judged
@@ -216,6 +226,12 @@ export class FitRepository {
         created_at: string;
       } | null;
       failed: string | null;
+      feedback: {
+        agree: boolean;
+        my_verdict: FitVerdict | null;
+        comment: string | null;
+        updated_at: string;
+      } | null;
     }>(sql`
       with latest as (
         select * from fit_assessments where job_id = ${jobId}
@@ -229,6 +245,8 @@ export class FitRepository {
         (select content_hash from jobs where id = ${jobId}) as job_hash,
         (select version from profile where id = 1) as profile_version,
         (select row_to_json(latest) from latest) as latest,
+        (select row_to_json(fb) from fit_feedback fb
+          where fb.assessment_id = (select id from latest)) as feedback,
         (select split_part(l.error, ':', 1) from llm_calls l
           where l.job_id = ${jobId} and l.task = 'assess_fit' and l.status <> 'ok'
             and l.created_at > coalesce((select created_at from latest), '-infinity')
@@ -247,6 +265,14 @@ export class FitRepository {
       profileVersion: l.profile_version,
       contentHash: l.content_hash,
       createdAt: new Date(l.created_at),
+      feedback: row?.feedback
+        ? {
+            agree: row.feedback.agree,
+            myVerdict: row.feedback.my_verdict,
+            comment: row.feedback.comment,
+            updatedAt: new Date(row.feedback.updated_at),
+          }
+        : null,
     };
     const staleBecause: AssessmentState['staleBecause'] = [];
     if (latest && latest.profileVersion !== (row?.profile_version ?? 0)) {
@@ -261,5 +287,54 @@ export class FitRepository {
       failed: row?.failed ?? null,
       extracted: row?.extracted ?? false,
     };
+  }
+
+  // The verdict of an assessment, or null when there is no such one
+  async verdictOf(assessmentId: number): Promise<FitVerdict | null> {
+    const { rows } = await this.db.execute<{ verdict: FitVerdict }>(
+      sql`select verdict from fit_assessments where id = ${assessmentId}`,
+    );
+    return rows[0]?.verdict ?? null;
+  }
+
+  // My feedback on an assessment, replacing what I said before
+  async saveFeedback(
+    assessmentId: number,
+    input: {
+      agree: boolean;
+      myVerdict: FitVerdict | null;
+      comment: string | null;
+    },
+  ): Promise<Feedback> {
+    const { rows } = await this.db.execute<{
+      agree: boolean;
+      my_verdict: FitVerdict | null;
+      comment: string | null;
+      updated_at: string;
+    }>(sql`
+      insert into fit_feedback (assessment_id, agree, my_verdict, comment)
+      values (${assessmentId}, ${input.agree}, ${input.myVerdict}::fit_verdict, ${input.comment})
+      on conflict (assessment_id) do update set
+        agree = excluded.agree,
+        my_verdict = excluded.my_verdict,
+        comment = excluded.comment,
+        updated_at = now()
+      returning agree, my_verdict, comment, updated_at::text
+    `);
+    const r = rows[0]!;
+    return {
+      agree: r.agree,
+      myVerdict: r.my_verdict,
+      comment: r.comment,
+      updatedAt: new Date(r.updated_at),
+    };
+  }
+
+  // Take my feedback back; false when there was none
+  async deleteFeedback(assessmentId: number): Promise<boolean> {
+    const { rowCount } = await this.db.execute(
+      sql`delete from fit_feedback where assessment_id = ${assessmentId}`,
+    );
+    return (rowCount ?? 0) > 0;
   }
 }
