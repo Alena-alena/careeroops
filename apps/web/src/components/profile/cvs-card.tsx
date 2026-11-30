@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
+import { AnalyseCvDialog } from '@/components/profile/analyse-cv-dialog'
 import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ApiError } from '@/lib/api'
@@ -21,9 +22,9 @@ function uploadError(err: unknown): string {
   return 'Could not reach the API. The file was not uploaded.'
 }
 
-// The prototype's "Your CVs" card: the files I uploaded, kept as they are.
-// The analysis that turns a CV into facts comes later; for now a CV is the
-// file I sent, which an Applied mark can name.
+// The prototype's "Your CVs" card: the files I uploaded, kept as they are,
+// which an Applied mark can name. "Read with AI" turns one into
+// suggestions for the profile (M7), the cost shown first.
 export function CvsCard() {
   const queryClient = useQueryClient()
   const cvs = useQuery({ queryKey: cvsKey, queryFn: fetchCvs })
@@ -32,6 +33,7 @@ export function CvsCard() {
   // A file refused here, before it is sent: too big or not a PDF
   const [refused, setRefused] = useState('')
   const [removing, setRemoving] = useState<Cv | null>(null)
+  const [analysing, setAnalysing] = useState<Cv | null>(null)
 
   const upload = useMutation({
     mutationFn: uploadCv,
@@ -158,6 +160,14 @@ export function CvsCard() {
                   {cv.sentWith > 0 && ` · sent with ${cv.sentWith} ${cv.sentWith === 1 ? 'application' : 'applications'}`}
                 </span>
               </div>
+              <button
+                type="button"
+                className={cn(BTN_SM, BTN_PLAIN)}
+                onClick={() => setAnalysing(cv)}
+                aria-label={`Read ${cv.filename} with AI`}
+              >
+                Read with AI
+              </button>
               <a className={cn(BTN_SM, BTN_PLAIN)} href={cvFileUrl(cv.id)} target="_blank" rel="noreferrer" aria-label={`Open ${cv.filename}`}>
                 Open
               </a>
@@ -171,9 +181,11 @@ export function CvsCard() {
 
       <p className="text-[12.5px] text-faint">
         {list.length
-          ? 'When you mark a job Applied, you pick the CV you sent. Turning a CV into facts with AI comes later.'
+          ? 'Read with AI suggests facts, skills and target roles from a CV; you check each one before it enters your profile. When you mark a job Applied, you pick the CV you sent.'
           : 'Your CV is kept as a file. When you mark a job Applied, you can say which CV you sent.'}
       </p>
+
+      {analysing && <AnalyseCvDialog cv={analysing} onClose={() => setAnalysing(null)} />}
 
       {removing && (
         <Modal

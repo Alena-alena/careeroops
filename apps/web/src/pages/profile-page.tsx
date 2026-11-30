@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import { useBlocker } from 'react-router'
 import { PageTitle } from '@/components/page-title'
 import { CvsCard } from '@/components/profile/cvs-card'
+import { SuggestionsCard } from '@/components/profile/suggestions-card'
 import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
@@ -176,6 +177,7 @@ export function ProfilePage() {
       {/* Saved on its own, not with the profile: an upload is a file, not a
           profile change */}
       <CvsCard />
+      <SuggestionsCard dirty={dirty} />
 
       {/* Nothing is edited while a save is on its way: its answer replaces
           the draft, so a change made meanwhile would be lost */}

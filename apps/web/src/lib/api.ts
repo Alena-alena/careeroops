@@ -6,12 +6,19 @@ export class ApiError extends Error {
   readonly status: number
   readonly code: string
   readonly requestId: string | undefined
+  // More detail where the API gives it: the AI service's code for a CV it
+  // couldn't read (CV_NO_TEXT…)
+  readonly reason: string | undefined
 
-  constructor(status: number, body: { code?: unknown; message?: unknown; requestId?: unknown } | null) {
+  constructor(
+    status: number,
+    body: { code?: unknown; message?: unknown; requestId?: unknown; reason?: unknown } | null,
+  ) {
     super(typeof body?.message === 'string' ? body.message : `API answered ${status}`)
     this.status = status
     this.code = typeof body?.code === 'string' ? body.code : `http_${status}`
     this.requestId = typeof body?.requestId === 'string' ? body.requestId : undefined
+    this.reason = typeof body?.reason === 'string' ? body.reason : undefined
   }
 }
 
