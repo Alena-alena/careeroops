@@ -93,3 +93,75 @@ export const llmErrorSchema = z.object({
     ...usage,
   }),
 });
+
+// POST /v1/parse-cv (M7): a draft for my profile out of a CV. Mirrors
+// CvDraft and ParseCvResponse in services/ai/src/careeroops_ai/cv.py; both
+// sides check parse-cv.example.json.
+export const FACT_KINDS = [
+  'role',
+  'project',
+  'achievement',
+  'education',
+  'certification',
+  'language',
+] as const;
+export const SKILL_LEVELS = ['strong', 'some', 'learning'] as const;
+// The profile's own spelling, the en dash included
+export const ROLE_LEVELS = [
+  'Junior',
+  'Mid',
+  'Mid – Senior',
+  'Senior',
+  'Staff+',
+] as const;
+
+export const draftFactSchema = z.strictObject({
+  kind: z.enum(FACT_KINDS),
+  text: z.string().min(1).max(600),
+  skills: z.array(z.string().min(1).max(60)).max(12),
+});
+export const draftSkillSchema = z.strictObject({
+  name: z.string().min(1).max(60),
+  level: z.enum(SKILL_LEVELS),
+  evidence: z.string().max(200),
+});
+export const draftRoleSchema = z.strictObject({
+  title: z.string().min(1).max(80),
+  level: z.enum(ROLE_LEVELS),
+  reason: z.string().max(200),
+});
+export const cvDraftSchema = z.strictObject({
+  facts: z.array(draftFactSchema).max(60),
+  skills: z.array(draftSkillSchema).max(60),
+  roles: z.array(draftRoleSchema).max(5),
+});
+export type CvDraft = z.infer<typeof cvDraftSchema>;
+export type DraftFact = z.infer<typeof draftFactSchema>;
+export type DraftSkill = z.infer<typeof draftSkillSchema>;
+export type DraftRole = z.infer<typeof draftRoleSchema>;
+
+export const parseCvResponseSchema = z.strictObject({
+  // Null on a dry run
+  draft: cvDraftSchema.nullable(),
+  model: z.string().min(1),
+  prompt_version: z.string().min(1),
+  pages: z.number().int().nonnegative(),
+  characters: z.number().int().nonnegative(),
+  estimated_cost_usd: z.number().nonnegative(),
+  latency_ms: z.number().int().nonnegative(),
+  ...usage,
+});
+export type ParseCvResponse = z.infer<typeof parseCvResponseSchema>;
+
+// A CV the AI service couldn't read (422): no model call, nothing spent
+export const cvErrorSchema = z.object({
+  detail: z.object({
+    code: z.enum([
+      'CV_NO_TEXT',
+      'CV_ENCRYPTED',
+      'CV_TOO_LONG',
+      'CV_UNREADABLE',
+    ]),
+    message: z.string(),
+  }),
+});

@@ -42,6 +42,10 @@ All routes live under `/api`. Configuration comes from the root `.env` and is va
 | `GET /api/profile/cvs` | My CVs, newest first: `id`, `filename`, `size`, `uploadedAt`, and `sentWith` (applications marked as sent with it) |
 | `POST /api/profile/cvs` | `multipart/form-data` with the PDF in the field `file`: 201 with the CV. 400 `not_pdf` (checked by its first bytes), 409 `cv_duplicate` (the same file again, under any name), 413 over 5 MB |
 | `GET /api/profile/cvs/:id/file` | The PDF itself, shown inline, with ETag and ranges; 404 if there is none |
+| `POST /api/profile/cvs/:id/analyse` | Reads the CV with the model into pending suggestions (M7, see "Suggestions from my CVs"): `{ added, inProfile, suggestedBefore, costUsd, spentThisMonthUsd, budgetUsd }`. `?dryRun=true`: only `{ estimatedCostUsd, pages, spentThisMonthUsd, budgetUsd }`, no model call. 404 no such CV; 422 `cv_unreadable` with `reason` (`CV_NO_TEXT` a scan, `CV_ENCRYPTED`, `CV_TOO_LONG`, `CV_UNREADABLE`); 402 `budget_exceeded`; 503 `ai_not_configured` / `ai_unavailable`; 504 `ai_timeout`; 502 a failed model call |
+| `GET /api/profile/suggestions` | Pending suggestions, newest first: `id`, `kind` (`fact`, `skill`, `role`), `data` (the item as drafted), `cv` (`id`, `filename`, or null once the CV is deleted) |
+| `POST /api/profile/suggestions/:id/accept` | `{ data? }` (the item as I edited it): writes that one item into the profile and answers `{ suggestion, profile }`. 400 `validation_failed` for an item outside the profile's limits (a fact under 10 characters: edit it first); 409 `suggestion_decided` once accepted or rejected |
+| `POST /api/profile/suggestions/:id/reject` | 200 with the suggestion; it never comes back. 409 `suggestion_decided` |
 | `DELETE /api/profile/cvs/:id` | 204: the CV and its file are deleted; applications sent with it keep their mark without the CV. 404 if there is none |
 | `GET /api/skills` | The skill dictionary: `{ name, aliases }` per skill. Skill names are saved in their dictionary spelling |
 
@@ -104,6 +108,17 @@ My CVs are kept as files, unread until the analysis in M7 ([decision 007](../../
 - **Order.** An upload writes the file, then the row, and deletes the file if the row fails; a removal deletes the row, then the file. A row never points at a missing file.
 - **Checks.** A PDF by its first bytes, not its name or declared type; 5 MB at most, enforced while reading; the same file twice is refused.
 - **Applied.** `applications.cv_id` names the CV I sent. Removing that CV empties it (`ON DELETE SET NULL`); the mark stays.
+
+## Suggestions from my CVs
+
+`src/profile/suggestions*.ts` (M7). The model reads a CV into a draft (`services/ai`, `/v1/parse-cv`); the draft never writes the profile.
+
+1. **The cost first.** `analyse?dryRun=true` reads the file and answers what the call would cost (an upper estimate) next to the month's spending and budget, without the model.
+2. **Only what's new.** The profile's facts, skills and target roles go with the CV, and the answer is filtered again by code (`newSuggestions`): an item is the same as one in the profile by a key — a skill by the dictionary (`React.js` is React, `Postgres` is PostgreSQL), a role by its title's words, a fact by its kind and words, whatever the punctuation or case.
+3. **Pending, once ever.** New items land in `cv_suggestions` as `pending`. `(kind, key)` is unique over every status, so a second CV, or the same CV again, never suggests an item twice, and an item I rejected never comes back.
+4. **I decide each one.** Accept (as suggested, or as I edited it) or reject. Accepting writes that one item through the same save the profile page uses (a new profile version, the fit recounted, new target roles read by the model); a save that lost a race to another is tried again on the newer profile. A skill or role the profile got by hand meanwhile stays as I set it. Facts already confirmed are never changed or removed here.
+5. **Each decision once.** A suggestion is claimed with a conditional update (`pending` → `accepted`), so two clicks can't apply it twice; if writing the profile then fails, it goes back to pending.
+6. **The call** is logged in `llm_calls` (`task: parse_cv`) before the suggestions are stored, so its cost counts even if storing fails; every suggestion points at its call. AI errors become HTTP statuses by whose problem they are (`src/ai/ai-http.ts`): 422 the file, 402 the budget, 503/504 the AI service, 502 the model.
 
 ## Daily radar
 

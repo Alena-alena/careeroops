@@ -17,7 +17,12 @@ import {
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import type { JobExtraction } from '../ai/extraction.js';
+import type {
+  DraftFact,
+  DraftRole,
+  DraftSkill,
+  JobExtraction,
+} from '../ai/extraction.js';
 import type { StoredSalary } from '../matching/salary.js';
 
 // Columns are camelCase here and snake_case in Postgres: `casing` in
@@ -533,3 +538,48 @@ export const exchangeRates = pgTable('exchange_rates', {
   rateDate: date({ mode: 'string' }).notNull(),
   fetchedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
+
+export const suggestionKind = pgEnum('suggestion_kind', [
+  'fact',
+  'skill',
+  'role',
+]);
+export const suggestionStatus = pgEnum('suggestion_status', [
+  'pending',
+  'accepted',
+  'rejected',
+]);
+
+// What the model suggested from my CVs (M7): each a fact, a skill or a
+// target role, waiting for me. Nothing here is the profile: accepting one
+// writes it into profile_facts, profile_skills or target_roles, and the
+// model never touches those. Kept after a decision, so a CV analysed again
+// doesn't suggest what I already rejected or accepted.
+export const cvSuggestions = pgTable(
+  'cv_suggestions',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // The CV it came from; null once that CV is deleted
+    cvId: integer().references(() => cvFiles.id, { onDelete: 'set null' }),
+    kind: suggestionKind().notNull(),
+    // The item as the model drafted it: a DraftFact, DraftSkill or
+    // DraftRole (src/ai/extraction.ts)
+    data: jsonb().$type<DraftFact | DraftSkill | DraftRole>().notNull(),
+    // What makes two suggestions the same item: the skill's dictionary key,
+    // the role's title, the fact's kind and words (suggestions.ts)
+    key: text().notNull(),
+    status: suggestionStatus().notNull().default('pending'),
+    // The model call that made it, for its cost
+    llmCallId: integer().references(() => llmCalls.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: createdAt(),
+    decidedAt: timestamp({ withTimezone: true }),
+  },
+  // One suggestion per item ever: a later CV saying it again adds nothing
+  (t) => [
+    unique('cv_suggestions_kind_key_unique').on(t.kind, t.key),
+    // Deleting a CV sets its suggestions' cv_id to NULL
+    index().on(t.cvId),
+  ],
+);

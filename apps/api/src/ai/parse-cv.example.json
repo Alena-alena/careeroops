@@ -1,0 +1,35 @@
+{
+  "draft": {
+    "facts": [
+      {
+        "kind": "achievement",
+        "text": "Cut page load time by 40% with code splitting",
+        "skills": ["React"]
+      }
+    ],
+    "skills": [
+      {
+        "name": "Angular",
+        "level": "some",
+        "evidence": "Frontend Developer at Beta"
+      }
+    ],
+    "roles": [
+      {
+        "title": "Frontend Engineer",
+        "level": "Mid – Senior",
+        "reason": "Six years of frontend work, three in a senior role"
+      }
+    ]
+  },
+  "model": "fake",
+  "prompt_version": "parse_cv/v1",
+  "pages": 1,
+  "characters": 1200,
+  "estimated_cost_usd": 0.0013,
+  "input_tokens": 1034,
+  "output_tokens": 490,
+  "cost_usd": 0.00035,
+  "latency_ms": 12383,
+  "attempts": 1
+}

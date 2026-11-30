@@ -2,9 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import {
+  cvErrorSchema,
   type ExtractJobResponse,
   extractJobResponseSchema,
   llmErrorSchema,
+  type ParseCvResponse,
+  parseCvResponseSchema,
   type Usage,
   usageSchema,
 } from './extraction.js';
@@ -22,7 +25,10 @@ export type AiErrorCode =
   // The model's answer failed the schema twice
   | 'llm_invalid_response'
   // The provider behind the AI service failed
-  | 'llm_provider_error';
+  | 'llm_provider_error'
+  // The CV can't be read (a scan, a password, too long, broken): `reason`
+  // holds the AI service's code. Nothing was spent
+  | 'cv_unreadable';
 
 // What a failed call spent, as the AI service reports it: a failed call is
 // still paid for, and the budget counts it
@@ -45,6 +51,8 @@ export class AiError extends Error {
     readonly code: AiErrorCode,
     message: string,
     readonly spent: Spent = NOTHING,
+    // The AI service's own code, where it says more (CV_NO_TEXT…)
+    readonly reason?: string,
   ) {
     super(message);
     this.name = 'AiError';
@@ -100,6 +108,35 @@ export class AiClient {
       throw new AiError(
         'ai_bad_response',
         `extract-job answered outside the contract: ${issue ? `${issue.path.join('.')}: ${issue.message}` : ''}`,
+        spent.success ? toSpent(spent.data) : undefined,
+      );
+    }
+    return parsed.data;
+  }
+
+  // A CV read into a draft for the profile, or with dryRun only what that
+  // would cost. The file goes as base64, with what the profile already has
+  async parseCv(input: {
+    pdf: Buffer;
+    existingFacts: { id: number; kind: string; text: string }[];
+    existingSkills: string[];
+    existingRoles: string[];
+    dryRun: boolean;
+  }): Promise<ParseCvResponse> {
+    const json = await this.post('/v1/parse-cv', {
+      pdf_base64: input.pdf.toString('base64'),
+      existing_facts: input.existingFacts,
+      existing_skills: input.existingSkills,
+      existing_roles: input.existingRoles,
+      dry_run: input.dryRun,
+    });
+    const parsed = parseCvResponseSchema.safeParse(json);
+    if (!parsed.success) {
+      const spent = usageSchema.safeParse(json);
+      const issue = parsed.error.issues[0];
+      throw new AiError(
+        'ai_bad_response',
+        `parse-cv answered outside the contract: ${issue ? `${issue.path.join('.')}: ${issue.message}` : ''}`,
         spent.success ? toSpent(spent.data) : undefined,
       );
     }
@@ -166,6 +203,16 @@ export class AiClient {
       }
     }
     if (res.status === 422) {
+      // A CV the service couldn't read: the file's fault, nothing spent
+      const cv = cvErrorSchema.safeParse(json);
+      if (cv.success) {
+        throw new AiError(
+          'cv_unreadable',
+          cv.data.detail.message,
+          undefined,
+          cv.data.detail.code,
+        );
+      }
       // Our request broke the contract: a bug on this side
       throw new AiError(
         'ai_bad_response',

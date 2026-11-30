@@ -2,11 +2,20 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { LEVELS, ROLES } from '../eval/baseline.js';
 import example from './extract-job.example.json' with { type: 'json' };
-import { extractJobResponseSchema, jobExtractionSchema } from './extraction.js';
+import {
+  extractJobResponseSchema,
+  jobExtractionSchema,
+  parseCvResponseSchema,
+} from './extraction.js';
+import cvExample from './parse-cv.example.json' with { type: 'json' };
 
 describe('the contract with the AI service', () => {
   it('accepts the shared example (services/ai checks the same file)', () => {
     expect(extractJobResponseSchema.parse(example)).toEqual(example);
+  });
+
+  it('accepts the shared parse-cv example (services/ai checks it too)', () => {
+    expect(parseCvResponseSchema.parse(cvExample)).toEqual(cvExample);
   });
 
   it('names the same roles and levels as the eval baseline', () => {
