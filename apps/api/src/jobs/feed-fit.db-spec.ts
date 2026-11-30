@@ -125,6 +125,7 @@ describe('FeedRepository and fit assessments (database)', () => {
       // A missing must-have before a partial one; nice-to-haves never
       mainGap: 'GraphQL',
       stale: false,
+      myVerdict: null,
     });
 
     // A newer assessment replaces it on the card

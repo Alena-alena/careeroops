@@ -7,6 +7,7 @@ import type { Db } from '../db/db.module.js';
 import {
   companies,
   fitAssessments,
+  fitFeedback,
   jobExtractions,
   jobMatches,
   jobs,
@@ -24,6 +25,7 @@ import extractExample from './extract-job.example.json' with { type: 'json' };
 import type { AssessFitResponse } from './extraction.js';
 import { FitRepository, MAX_FIT_FAILURES } from './fit.repository.js';
 import { FitService } from './fit.service.js';
+import { FeedRepository } from '../jobs/feed.repository.js';
 
 const settings: Partial<Env> = {
   LLM_MONTHLY_BUDGET_USD: 5,
@@ -348,5 +350,81 @@ describe('Assessing fit (database)', () => {
       failed: 0,
     });
     expect(calls).toHaveLength(MAX_FIT_FAILURES);
+  });
+
+  it('keeps my feedback on an assessment: agree, or disagree with my own verdict', async () => {
+    const job = await addJob('Frontend');
+    const s = service();
+    await s.assess(job.id);
+    const [{ id }] = await db.select().from(fitAssessments);
+
+    await expect(
+      s.saveFeedback(id, { agree: true, myVerdict: null, comment: null }),
+    ).resolves.toMatchObject({
+      agree: true,
+      myVerdict: null,
+    });
+    // Changing my mind replaces it: one row per assessment
+    await s.saveFeedback(id, {
+      agree: false,
+      myVerdict: 'ready',
+      comment: 'It undervalues the React work',
+    });
+    expect(await db.select().from(fitFeedback)).toHaveLength(1);
+    await expect(s.view(job.id)).resolves.toMatchObject({
+      status: 'ready',
+      assessment: {
+        feedback: {
+          agree: false,
+          myVerdict: 'ready',
+          comment: 'It undervalues the React work',
+        },
+      },
+    });
+    // The feed card shows my verdict next to the AI's
+    const [card] = await new FeedRepository(db).feed(
+      { q: undefined, new: false, closed: 'hide', notInterested: 'show' },
+      undefined,
+      10,
+    );
+    expect(card.fit).toMatchObject({ verdict: 'stretch', myVerdict: 'ready' });
+
+    // A re-run is a new assessment, with no feedback yet
+    await s.assess(job.id);
+    await expect(s.view(job.id)).resolves.toMatchObject({
+      assessment: { feedback: null },
+    });
+
+    await s.deleteFeedback(id);
+    expect(await db.select().from(fitFeedback)).toEqual([]);
+  });
+
+  it('refuses disagreeing with the verdict the AI gave, and an unknown assessment', async () => {
+    const job = await addJob('Frontend');
+    await service().assess(job.id);
+    const [{ id }] = await db.select().from(fitAssessments);
+    // The example's verdict is stretch: "Not yet" disagrees, "stretch" is no
+    // choice, and a verdict of my own must differ
+    await db.update(fitAssessments).set({ verdict: 'ready' });
+    await expect(
+      service().saveFeedback(id, {
+        agree: false,
+        myVerdict: 'ready',
+        comment: null,
+      }),
+    ).rejects.toMatchObject({ response: { code: 'same_verdict' } });
+    await expect(
+      service().saveFeedback(999_999, {
+        agree: true,
+        myVerdict: null,
+        comment: null,
+      }),
+    ).rejects.toMatchObject({ status: 404 });
+    // The database holds the rule too: a verdict exactly when disagreeing
+    await expect(
+      db
+        .insert(fitFeedback)
+        .values({ assessmentId: id, agree: true, myVerdict: 'ready' }),
+    ).rejects.toThrow();
   });
 });

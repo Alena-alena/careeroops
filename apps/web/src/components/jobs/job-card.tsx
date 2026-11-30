@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { BelowMinPill, FitScore, LocationPill, PayLine, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { StatusButtons } from '@/components/jobs/status-buttons'
-import { AiSummary, MustHaves, VerdictPill } from '@/components/jobs/verdict'
+import { AiSummary, MustHaves, MyVerdict, VerdictPill } from '@/components/jobs/verdict'
 import { verdictTone } from '@/lib/verdict-tone'
 import { daysAgo, formatDate, safeUrl, shortLocation } from '@/lib/format'
 import { aggregatorOf, type JobListItem } from '@/lib/jobs'
@@ -50,6 +50,7 @@ export function JobCard({ job }: { job: JobListItem }) {
           <div className="flex shrink-0 flex-col items-end gap-1.5">
             {match && <FitScore match={match} verdict={fit?.verdict} />}
             {fit && <VerdictPill verdict={fit.verdict} stale={fit.stale} />}
+            {fit?.myVerdict && <MyVerdict verdict={fit.myVerdict} />}
           </div>
         )}
       </div>
