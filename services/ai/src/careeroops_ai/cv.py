@@ -7,6 +7,7 @@ a posting (see extract.clean), and the model's only power is returning
 JSON of the CvDraft shape.
 """
 
+import asyncio
 import base64
 import binascii
 import io
@@ -17,7 +18,6 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 from pypdf import PdfReader
-from pypdf.errors import PdfReadError
 
 from careeroops_ai.extract import clean
 from careeroops_ai.llm import Completion, LLMClient
@@ -70,8 +70,11 @@ def cv_text(pdf: bytes) -> tuple[str, int]:
         pages = [page.extract_text() or "" for page in reader.pages]
     except CvError:
         raise
-    except (PdfReadError, ValueError, KeyError, TypeError) as err:
-        log.warning("Unreadable PDF: %s", err)
+    except Exception as err:
+        # A broken or crafted file makes pypdf raise all kinds of errors
+        # (PdfReadError, zlib, struct, IndexError, RecursionError...): any
+        # of them is a file we can't read, never a 500
+        log.warning("Unreadable PDF: %s: %s", type(err).__name__, err)
         raise CvError("CV_UNREADABLE", "The PDF couldn't be read") from err
     text = "\n\n".join(p.strip() for p in pages if p.strip())
     if len(text) < MIN_CHARS:
@@ -208,7 +211,9 @@ def estimate(client: LLMClient, message: str) -> tuple[int, float]:
 
 
 async def parse_cv(client: LLMClient, request: ParseCvRequest) -> ParseCvResponse:
-    text, pages = cv_text(request.pdf())
+    # pypdf's parsing is CPU-bound: in a thread, so other requests to this
+    # service aren't held up while a long CV is read
+    text, pages = await asyncio.to_thread(cv_text, request.pdf())
     message = user_message(text, request)
     input_estimate, estimated = estimate(client, message)
     if request.dry_run:

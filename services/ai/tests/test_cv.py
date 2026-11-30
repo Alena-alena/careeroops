@@ -153,6 +153,8 @@ def test_reads_the_text_and_pages_of_a_pdf() -> None:
         (blank_pdf(pages=16), "CV_TOO_LONG"),
         (b"%PDF-1.4 this is not really a pdf", "CV_UNREADABLE"),
         (b"just text", "CV_UNREADABLE"),
+        # A real header and a body cut off mid-stream
+        (text_pdf(CV_LINES)[:400], "CV_UNREADABLE"),
     ],
 )
 def test_an_unreadable_cv_is_a_typed_error(pdf: bytes, code: str) -> None:
