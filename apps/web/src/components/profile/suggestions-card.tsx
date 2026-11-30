@@ -57,6 +57,20 @@ export function SuggestionsCard({ dirty }: { dirty: boolean }) {
     onSuccess: () => after(),
   })
 
+  if (suggestions.isError) {
+    return (
+      <section className={CARD}>
+        <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-bad-bg px-4 py-[11px] text-sm">
+          <span>
+            <b className="text-bad">Could not load the suggestions from your CVs.</b> The API did not answer.
+          </span>
+          <Button size="sm" variant="outline" onClick={() => suggestions.refetch()}>
+            Try again
+          </Button>
+        </div>
+      </section>
+    )
+  }
   const list = suggestions.data ?? []
   if (!list.length) return null
   const busy = accept.isPending || reject.isPending

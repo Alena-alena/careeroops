@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
@@ -18,7 +18,11 @@ export function AnalyseCvDialog({ cv, onClose }: { cv: Cv; onClose: () => void }
     gcTime: 0,
     retry: false,
   })
+  // A read still running from a dialog closed meanwhile: a second click
+  // would pay for the same CV again
+  const running = useIsMutating({ mutationKey: ['analyse', cv.id] }) > 0
   const analyse = useMutation({
+    mutationKey: ['analyse', cv.id],
     mutationFn: () => analyseCv(cv.id),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: suggestionsKey }),
   })
@@ -39,7 +43,7 @@ export function AnalyseCvDialog({ cv, onClose }: { cv: Cv; onClose: () => void }
             <Button variant="outline" onClick={onClose} disabled={analyse.isPending}>
               Cancel
             </Button>
-            <Button disabled={!e || analyse.isPending || left <= 0} onClick={() => analyse.mutate()}>
+            <Button disabled={!e || running || left <= 0} onClick={() => analyse.mutate()}>
               <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Reading…</>, 'Read the CV']}>
                 {analyse.isPending && <Loader2 className="animate-spin" aria-hidden />}
                 {analyse.isPending ? 'Reading…' : 'Read the CV'}
@@ -100,9 +104,11 @@ export function AnalyseCvDialog({ cv, onClose }: { cv: Cv; onClose: () => void }
               This month’s AI budget is spent. Raise LLM_MONTHLY_BUDGET_USD in .env or wait for next month.
             </p>
           )}
-          {analyse.isPending && (
+          {running && (
             <p role="status" className="text-muted-foreground">
-              Reading takes about 10–20 seconds.
+              {analyse.isPending
+                ? 'Reading takes about 10–20 seconds.'
+                : 'This CV is being read already: its suggestions appear below when it’s done.'}
             </p>
           )}
           {analyse.isError && (
