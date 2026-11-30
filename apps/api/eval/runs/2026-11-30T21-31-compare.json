@@ -1,0 +1,108 @@
+{
+  "at": "2026-11-30T21:31:09.319Z",
+  "reader": "compare",
+  "matcherVersion": 3,
+  "commit": "7596ea0",
+  "postings": 20,
+  "model": "gpt-6-luna",
+  "baseline": {
+    "role": 0.9,
+    "level": 0.55,
+    "workMode": 1,
+    "whereExact": 0.8,
+    "whereOverlap": 0.931888146610093,
+    "skills": {
+      "precision": 0.5827814569536424,
+      "recall": 0.7184466019417476,
+      "f1": 0.6435418519616563
+    }
+  },
+  "versions": [
+    {
+      "promptVersion": "extract_job/v1",
+      "costUsd": 0.00676378,
+      "inputTokens": 45421,
+      "outputTokens": 8772,
+      "failures": [],
+      "fields": {
+        "role": 0.85,
+        "level": 0.9,
+        "workMode": 1,
+        "whereExact": 0.85,
+        "whereOverlap": 0.957915447482595,
+        "skills": {
+          "precision": 0.3970037453183521,
+          "recall": 0.8155339805825242,
+          "f1": 0.5340370659149524
+        }
+      }
+    },
+    {
+      "promptVersion": "extract_job/v2",
+      "costUsd": 0.006743899999999999,
+      "inputTokens": 50481,
+      "outputTokens": 9112,
+      "failures": [],
+      "fields": {
+        "role": 0.95,
+        "level": 1,
+        "workMode": 0.95,
+        "whereExact": 0.85,
+        "whereOverlap": 0.957915447482595,
+        "skills": {
+          "precision": 0.5227272727272727,
+          "recall": 0.9029126213592233,
+          "f1": 0.6621266057885776
+        }
+      }
+    }
+  ],
+  "changes": [
+    {
+      "version": "extract_job/v2",
+      "changes": [
+        {
+          "id": 3760,
+          "title": "Senior Backend Product Engineer (Elixir)",
+          "fixed": [],
+          "broken": [
+            "work format"
+          ]
+        },
+        {
+          "id": 3925,
+          "title": "Solutions Architect (Java/Node/.NET)",
+          "fixed": [
+            "role",
+            "level"
+          ],
+          "broken": []
+        },
+        {
+          "id": 3676,
+          "title": "Senior Angular Developer",
+          "fixed": [
+            "must-haves"
+          ],
+          "broken": []
+        },
+        {
+          "id": 3992,
+          "title": "Senior Full-Stack AI Engineer – DeepLaw",
+          "fixed": [
+            "role"
+          ],
+          "broken": []
+        },
+        {
+          "id": 2669,
+          "title": "Senior Demand Generation Marketing Manager",
+          "fixed": [
+            "level"
+          ],
+          "broken": []
+        }
+      ]
+    }
+  ]
+}

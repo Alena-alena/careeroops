@@ -105,7 +105,12 @@ export class AiClient {
     return Boolean(this.token);
   }
 
-  async extractJob(posting: PostingInput): Promise<ExtractJobResponse> {
+  // `promptVersion`: another prompt than the service's current one; only
+  // the eval passes it, to compare versions on the same postings
+  async extractJob(
+    posting: PostingInput,
+    promptVersion?: string,
+  ): Promise<ExtractJobResponse> {
     const title = cut(posting.title, LIMITS.title);
     const body = {
       title,
@@ -115,6 +120,7 @@ export class AiClient {
           : cut(posting.location, LIMITS.location),
       // An empty description still has a title worth reading
       text: cut(posting.text.trim() || title, LIMITS.text),
+      ...(promptVersion ? { prompt_version: promptVersion } : {}),
     };
     const json = await this.post('/v1/extract-job', body);
     const parsed = extractJobResponseSchema.safeParse(json);

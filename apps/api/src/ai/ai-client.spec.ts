@@ -68,6 +68,15 @@ describe('AiClient', () => {
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
 
+  it('asks for another prompt version only when the eval passes one', async () => {
+    fetch.mockResolvedValue(json(example));
+    await new AiClient(config()).extractJob(posting, 'extract_job/v1');
+    expect(JSON.parse(fetch.mock.calls[0][1]?.body as string)).toEqual({
+      ...posting,
+      prompt_version: 'extract_job/v1',
+    });
+  });
+
   it('cuts a posting to the service limits and reads the title when there is no text', async () => {
     fetch.mockResolvedValue(json(example));
     await new AiClient(config()).extractJob({

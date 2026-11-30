@@ -4,7 +4,7 @@ import json
 from functools import cache
 from importlib.resources import files
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from careeroops_ai.llm import Completion, LLMClient, Message
 from careeroops_ai.schemas import JobExtraction
@@ -20,6 +20,16 @@ def prompt(version: str = PROMPT_VERSION) -> str:
     return (files("careeroops_ai") / "prompts" / task / f"{name}.md").read_text()
 
 
+@cache
+def prompt_versions() -> list[str]:
+    """Every extract_job prompt there is a file for, oldest first."""
+    folder = files("careeroops_ai") / "prompts" / "extract_job"
+    names = [
+        f.name.removesuffix(".md") for f in folder.iterdir() if f.name.endswith(".md")
+    ]
+    return [f"extract_job/{n}" for n in sorted(names, key=lambda n: int(n[1:]))]
+
+
 class Posting(BaseModel):
     """What NestJS sends: the posting as stored, nothing about the user."""
 
@@ -27,6 +37,19 @@ class Posting(BaseModel):
     location: str | None = Field(default=None, max_length=1000)
     # A long posting is about 20 000 characters; the cap keeps one call cheap
     text: str = Field(min_length=1, max_length=40_000)
+    # Another version of the prompt than the current one: only the eval
+    # sends it, to compare versions on the same postings. Left out: the
+    # current one (PROMPT_VERSION), as the API always reads
+    prompt_version: str | None = Field(default=None, pattern=r"^extract_job/v\d+$")
+
+    @field_validator("prompt_version")
+    @classmethod
+    def known_version(cls, version: str | None) -> str | None:
+        if version is not None and version not in prompt_versions():
+            raise ValueError(
+                f"no prompt {version}; known: {', '.join(prompt_versions())}"
+            )
+        return version
 
 
 class ExtractJobResponse(BaseModel):
@@ -59,13 +82,14 @@ def user_message(posting: Posting) -> str:
 
 
 async def extract_job(client: LLMClient, posting: Posting) -> ExtractJobResponse:
+    version = posting.prompt_version or PROMPT_VERSION
     result: Completion[JobExtraction] = await client.complete(
-        prompt(), user_message(posting), JobExtraction
+        prompt(version), user_message(posting), JobExtraction
     )
     return ExtractJobResponse(
         data=result.data,
         model=result.model,
-        prompt_version=PROMPT_VERSION,
+        prompt_version=version,
         input_tokens=result.usage.input_tokens,
         output_tokens=result.usage.output_tokens,
         cost_usd=result.usage.cost_usd,
