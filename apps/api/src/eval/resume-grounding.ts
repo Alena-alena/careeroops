@@ -83,6 +83,13 @@ export function support(text: string, sources: string[]): number {
   return own.filter((w) => known.has(w)).length / own.length;
 }
 
+// Whether a text names a company as whole words: "AI" is not in "maintained"
+const namesWord = (text: string, name: string) =>
+  new RegExp(
+    `(^|[^\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`,
+    'u',
+  ).test(text);
+
 // The company a role section names, as a word to look for in a fact
 const companyKey = (company: string) => company.trim().toLowerCase();
 
@@ -118,10 +125,11 @@ export function checkResume(
         support: support(b.text, text([...b.fact_ids, role.role_fact_id])),
       });
       const cited = text(b.fact_ids).map((t) => t.toLowerCase());
+      const names = (c: string) => cited.some((t) => namesWord(t, c));
       const others = companies.filter(
-        (c, k) => k !== r && c !== own && cited.some((t) => t.includes(c)),
+        (c, k) => k !== r && c !== own && names(c),
       );
-      if (others.length && !cited.some((t) => own && t.includes(own))) {
+      if (others.length && !(own && names(own))) {
         misplaced.push({ where, text: b.text, names: others.join(', ') });
       }
     });

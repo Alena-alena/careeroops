@@ -61,22 +61,21 @@ const client = new AiClient({
 } as unknown as ConfigService<Env, true>);
 
 // The jobs I'd apply to: open, read, the latest verdict Ready or Stretch
-const { rows } = await db.execute<{
+const { rows: picked } = await db.execute<{
   job_id: number;
   title: string;
-  verdict: string;
-  created_at: string;
 }>(sql`
-  select distinct on (fa.job_id) fa.job_id, j.title, fa.verdict, fa.created_at
-  from fit_assessments fa
-  join jobs j on j.id = fa.job_id
-  where j.closed_at is null and j.duplicate_of_id is null
-  order by fa.job_id, fa.created_at desc
+  select job_id, title from (
+    select distinct on (fa.job_id) fa.job_id, j.title, fa.verdict, fa.created_at
+    from fit_assessments fa
+    join jobs j on j.id = fa.job_id
+    where j.closed_at is null and j.duplicate_of_id is null
+    order by fa.job_id, fa.created_at desc
+  ) latest
+  where verdict in ('ready', 'stretch')
+  order by created_at desc
+  limit ${limit}
 `);
-const picked = rows
-  .filter((r) => r.verdict === 'ready' || r.verdict === 'stretch')
-  .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
-  .slice(0, limit);
 if (!picked.length) {
   console.log('No open job with a Ready or Stretch verdict to write for.');
   await pg.end();

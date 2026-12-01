@@ -85,6 +85,18 @@ describe('checkResume', () => {
     ]);
   });
 
+  it('matches a company as a whole word, not inside another', () => {
+    const r = resume();
+    r.experience[1].company = 'AI';
+    // "maintained" holds "ai" but doesn't name the company
+    r.experience[0].bullets[0].fact_ids = [7];
+    const more = [
+      ...facts,
+      { id: 7, kind: 'achievement', text: 'Maintained the design system' },
+    ];
+    expect(checkResume(r, more, []).misplaced).toEqual([]);
+  });
+
   it('counts a must-have met by any skill of its group', () => {
     expect(
       checkResume(resume(), facts, [['Vue', 'react'], ['GraphQL']]).mustHaves,

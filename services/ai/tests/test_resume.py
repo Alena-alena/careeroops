@@ -195,7 +195,6 @@ def test_the_retry_can_fix_it(script: Script, token: str) -> None:
         (lambda r: r["experience"][0].update(dates="2019 - Present"), "2019"),
         (lambda r: r["summary"].update(text="15 years building frontends."), "15"),
         (lambda r: r.update(skills=["React", "Kubernetes"]), "Kubernetes"),
-        (lambda r: r.update(skills=["React", "react"]), "twice"),
         (lambda r: r["other"][0].update(kind="certification"), "is education"),
         (lambda r: r.update(headline=" "), "headline"),
     ],
@@ -214,6 +213,8 @@ def test_a_skill_copied_with_its_level_is_the_skill() -> None:
     # written, it is still my skill, stored without the level
     parsed = check(resume(skills=["React (strong)", "Playwright (some)", "Angular"]))
     assert parsed.skills == ["React", "Playwright", "Angular"]
+    # The same skill with and without its level is listed once
+    assert check(resume(skills=["React", "React (some)", "react"])).skills == ["React"]
 
 
 def test_numbers_written_differently_are_the_same() -> None:
