@@ -68,6 +68,34 @@ describe('RadarService', () => {
   });
   afterEach(() => vi.restoreAllMocks());
 
+  it('reads sources just added right away, once each, without the lock', async () => {
+    const synced = { id: 1, lastRun: { status: 'succeeded' } } as SourceView;
+    const fresh = (id: number) =>
+      ({ id, paused: false, lastRun: null }) as SourceView;
+    list
+      .mockResolvedValueOnce([synced, fresh(2), { ...fresh(3), paused: true }])
+      .mockResolvedValueOnce([synced, fresh(4)]);
+    let release!: () => void;
+    syncSource
+      .mockImplementationOnce(
+        () => new Promise((r) => (release = () => r({} as never))),
+      )
+      .mockResolvedValue({} as never);
+    const radar = service();
+    expect(radar.syncNew()).toEqual({ started: true });
+    await vi.waitFor(() =>
+      expect(syncSource).toHaveBeenCalledWith(2, { retry: true }),
+    );
+    // Another add while it works: one more round at the end, not a second loop
+    expect(radar.syncNew()).toEqual({ started: false });
+    release();
+    await vi.waitFor(() =>
+      expect(syncSource).toHaveBeenCalledWith(4, { retry: true }),
+    );
+    expect(syncSource).toHaveBeenCalledTimes(2);
+    expect(acquire).not.toHaveBeenCalled();
+  });
+
   it('syncs every watched source, skips paused ones, and records the totals', async () => {
     list.mockResolvedValue([source(1), source(2, true), source(3)]);
     syncSource.mockResolvedValue({ newCount: 2, closedCount: 1 } as never);

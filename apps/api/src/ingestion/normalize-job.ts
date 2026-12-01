@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { decodeHTML } from 'entities';
 import { convert } from 'html-to-text';
 import type { AdapterJob } from '../sources/adapters/source-adapter.js';
 
@@ -58,9 +59,30 @@ export function normalizeJob(job: AdapterJob): NormalizedJob {
   };
 }
 
+// No paragraph, line break or list tag, but line breaks in the text: a
+// posting written as plain text or Markdown (some Himalayas jobs), perhaps
+// in one wrapping <div>. Read as HTML, its line breaks would be spaces and
+// "## Job Title" would run into the text before it.
+const BLOCK_TAG = /<(p|br|li|ul|ol|h[1-6]|tr|table|pre)\b/i;
+const isPlainText = (html: string) =>
+  !BLOCK_TAG.test(html) && html.includes('\n');
+
+// Plain text or Markdown as plain text: tags and entities out, line breaks
+// kept, Markdown's marks dropped ("## Role" is "Role", "**must**" is "must",
+// "* item" is "• item")
+function plainText(text: string): string {
+  return decodeHTML(text.replace(/<[^>]+>/g, ''))
+    .replace(/\r\n?/g, '\n')
+    .replace(/^[ \t]*#{1,6}[ \t]+/gm, '')
+    .replace(/\*\*(.+?)\*\*/g, '$1')
+    .replace(/^[ \t]*[*-][ \t]+/gm, '• ');
+}
+
 // contentHtml is plain HTML: each adapter undoes its board's own encoding
 export function htmlToText(html: string): string {
-  const text = convert(html, TEXT_OPTIONS);
+  const text = isPlainText(html)
+    ? plainText(html)
+    : convert(html, TEXT_OPTIONS);
   return text
     .replace(/\u00a0/g, ' ') // non-breaking spaces from &nbsp;
     .replace(/[ \t]+\n/g, '\n') // trailing spaces on a line

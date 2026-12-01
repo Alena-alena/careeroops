@@ -232,7 +232,7 @@ const fitJson = latestFit(sql`json_build_object(
               order by (r->>'status' = 'partial'), n limit 1),
   'myVerdict', (select fb.my_verdict from fit_feedback fb where fb.assessment_id = f.id),
   'rated', exists (select 1 from fit_feedback fb where fb.assessment_id = f.id),
-  'stale', f.profile_version is distinct from (select ${profile.version} from ${profile} where ${profile.id} = 1)
+  'stale', f.profile_version is distinct from (select ${profile.fitVersion} from ${profile} where ${profile.id} = 1)
            or f.content_hash <> ${jobs.contentHash}
 )`);
 // Verdicts best first, for "Best fit first"; a job not assessed is 0

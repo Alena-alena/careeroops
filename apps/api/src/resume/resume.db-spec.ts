@@ -90,7 +90,7 @@ describe('Resumes (database)', () => {
       promptVersion: 'extract_job/v2',
       data: extractExample.data as never,
     });
-    await db.insert(profile).values({ id: 1, version: 3 });
+    await db.insert(profile).values({ id: 1, version: 3, fitVersion: 3 });
     // The ids the example cites
     await db
       .insert(profileFacts)
@@ -152,7 +152,7 @@ describe('Resumes (database)', () => {
     ]);
 
     // My profile changed: the versions are marked, newest first
-    await db.update(profile).set({ version: 4 });
+    await db.update(profile).set({ version: 4, fitVersion: 4 });
     const list = await resumes.list(jobId);
     expect(list.running).toBe(false);
     expect(list.versions.map((v) => [v.version, v.stale])).toEqual([
@@ -215,7 +215,7 @@ describe('Resumes (database)', () => {
 
     // An edit of an outdated version is made from the same old facts: it
     // stays outdated
-    await db.update(profile).set({ version: 4 });
+    await db.update(profile).set({ version: 4, fitVersion: 4 });
     const later = await resumes.edit(jobId, ai.id, content);
     expect(later).toMatchObject({ version: 3, profileVersion: 3, stale: true });
   });

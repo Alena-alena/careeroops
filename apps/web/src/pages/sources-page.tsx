@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Building2, Loader2 } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRadar } from '@/hooks/use-radar'
 import { duration, nextRunAt, syncedAt } from '@/lib/format'
-import { radarProblem, runTone, type RadarLatest } from '@/lib/radar'
+import { radarProblem, runTone, syncNewSources, type RadarLatest } from '@/lib/radar'
 import { fetchImport, fetchSources, importKey, sourcesKey } from '@/lib/sources'
 import { CARD } from '@/lib/styles'
 import { cn } from '@/lib/utils'
@@ -25,9 +25,19 @@ export function SourcesPage() {
     queryFn: fetchSources,
     // While the radar or a single sync runs, poll so each row turns into its
     // result as soon as that source is done
+    // Sources not read yet are being read in the background right after
+    // they were added: polled too, until each has its first sync
     refetchInterval: (query) =>
-      radar.running || query.state.data?.some((s) => s.lastRun?.status === 'running') ? 3_000 : false,
+      radar.running || query.state.data?.some((s) => s.lastRun?.status === 'running' || (!s.paused && !s.lastRun))
+        ? 3_000
+        : false,
   })
+  // Sources added before the first sync started on adding (or while the
+  // API was down) are read when the page opens
+  const unread = data?.some((s) => !s.paused && !s.lastRun) ?? false
+  useEffect(() => {
+    if (unread) void syncNewSources().catch(() => undefined)
+  }, [unread])
   const [addOpen, setAddOpen] = useState(false)
   const addButton = useRef<HTMLButtonElement>(null)
   // Opening lands in the links box; closing returns to the button

@@ -13,6 +13,14 @@ export class RadarController {
     return this.radar.start('manual');
   }
 
+  // Sources just added: read them now, in the background, instead of at the
+  // next run. 202; the Sources page shows each one's sync as it lands.
+  @Post('new')
+  @HttpCode(202)
+  syncNew() {
+    return this.radar.syncNew();
+  }
+
   // The newest run, finished or not (null before the first one), and when
   // the schedule runs next (null with INGEST_CRON=off)
   @Get('latest')

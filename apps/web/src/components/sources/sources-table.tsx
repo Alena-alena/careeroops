@@ -44,7 +44,7 @@ function SourceStatus({ source, syncing }: StatusProps) {
   } else if (source.paused) {
     line = `Paused${run ? ` · last synced ${when.format(new Date(run.startedAt))}` : ''}`
   } else if (!run) {
-    line = 'Never synced: press Sync to read it'
+    line = 'Reading it for the first time…'
   } else if (run.status === 'failed') {
     const days = source.failingDays
     line = (

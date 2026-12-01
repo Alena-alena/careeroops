@@ -26,6 +26,9 @@ export const radarKey = ['radar'] as const
 export const fetchRadarLatest = () => api<RadarLatest>('/radar/latest')
 // 202 with the new run; 409 radar_busy while another one is going
 export const startRadarRun = () => api<RadarRun>('/radar/runs', { method: 'POST' })
+// Sources just added: the API reads them now, in the background, instead
+// of at the next scheduled run
+export const syncNewSources = () => api<{ started: boolean }>('/radar/new', { method: 'POST' })
 
 // What the latest run left to report: some sources failed, or the whole
 // run. Nothing once every source that failed has synced since (or was

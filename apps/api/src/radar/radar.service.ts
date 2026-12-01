@@ -122,6 +122,44 @@ export class RadarService implements OnApplicationBootstrap {
     }
   }
 
+  // Sources just added, read now instead of at the next scheduled run: in
+  // the background, one after another like the radar, each never synced and
+  // not paused. Called again while it works (more were added), it goes
+  // round once more at the end. Doesn't take the radar's lock, so Sync all
+  // now still works; a source both try at once is synced once (409).
+  syncNew(): { started: boolean } {
+    if (this.fresh) {
+      this.freshAgain = true;
+      return { started: false };
+    }
+    this.fresh = this.syncFresh().finally(() => {
+      this.fresh = null;
+    });
+    return { started: true };
+  }
+
+  private fresh: Promise<void> | null = null;
+  private freshAgain = false;
+
+  private async syncFresh(): Promise<void> {
+    do {
+      this.freshAgain = false;
+      const fresh = (await this.sources.list()).filter(
+        (s) => !s.paused && !s.lastRun,
+      );
+      for (const source of fresh) {
+        try {
+          await this.sync.syncSource(source.id, { retry: true });
+        } catch (err) {
+          // Its run row says why; the next radar run tries it again
+          this.logger.warn(
+            `First sync of source ${source.id} failed: ${(err as Error).message}`,
+          );
+        }
+      }
+    } while (this.freshAgain);
+  }
+
   // Holds the lock for the whole run (it renews itself) and releases it at
   // the end, whatever happened
   private async runAll(run: RadarRunView, lock: Lock): Promise<void> {

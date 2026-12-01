@@ -49,6 +49,37 @@ describe('ProfileRepository (database)', () => {
   afterAll(() => pool.end());
   beforeEach(() => resetTestDb(db));
 
+  it('marks what the model read outdated only when that part changes', async () => {
+    const fitVersion = async () =>
+      (
+        await db.execute<{ v: number }>(
+          sql`select fit_version as v from profile where id = 1`,
+        )
+      ).rows[0].v;
+    const first = await repo.save(input(), 0);
+    expect(await fitVersion()).toBe(1);
+
+    // A salary, the language, a country: not told to the model
+    const second = await repo.save(
+      input({
+        language: 'Polish',
+        countries: ['Poland', 'Germany'],
+        roles: [{ ...input().roles[0], minSalary: 70_000 }],
+        facts: first.facts,
+      }),
+      first.version,
+    );
+    expect(second.version).toBe(2);
+    expect(await fitVersion()).toBe(1);
+
+    // A fact reworded: what the model read is different now
+    await repo.save(
+      input({ facts: [{ ...second.facts[0], text: 'Cut it to 35 minutes.' }] }),
+      second.version,
+    );
+    expect(await fitVersion()).toBe(2);
+  });
+
   it('is empty at version 0 before the first save', async () => {
     expect(await repo.get()).toMatchObject({
       version: 0,
