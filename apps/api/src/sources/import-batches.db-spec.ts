@@ -11,6 +11,7 @@ import { ImportBatchesService } from './import-batches.service.js';
 import { SourcesRepository } from './sources.repository.js';
 import type { AggregatorWishesRepository } from './aggregator-wishes.repository.js';
 import type { BoardFinder } from './board-finder.js';
+import { MissesRepository } from './misses.repository.js';
 import { SourcesService } from './sources.service.js';
 
 const board = (id: string) => `https://job-boards.greenhouse.io/${id}`;
@@ -35,6 +36,7 @@ describe('ImportBatchesService (database)', () => {
       // Names and sites find no board here: no requests leave the test
       { find: vi.fn().mockResolvedValue(null) } as unknown as BoardFinder,
       { add: vi.fn() } as unknown as AggregatorWishesRepository,
+      new MissesRepository(db),
     );
     service = new ImportBatchesService(repo, checker);
     service.pauseMs = 0;

@@ -16,17 +16,20 @@ import { ImportBatchesService } from './import-batches.service.js';
 import { AggregatorWishesRepository } from './aggregator-wishes.repository.js';
 import { AggregatorsController } from './aggregators.controller.js';
 import { BoardFinder } from './board-finder.js';
+import { MissesController } from './misses.controller.js';
+import { MissesRepository } from './misses.repository.js';
 import { SourcesController } from './sources.controller.js';
 import { SourcesRepository } from './sources.repository.js';
 import { SourcesService } from './sources.service.js';
 
 @Module({
-  controllers: [SourcesController, AggregatorsController],
+  controllers: [SourcesController, AggregatorsController, MissesController],
   providers: [
     SourcesService,
     SourcesRepository,
     BoardFinder,
     AggregatorWishesRepository,
+    MissesRepository,
     ImportBatchesService,
     ImportBatchesRepository,
     GreenhouseAdapter,

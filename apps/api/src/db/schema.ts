@@ -706,3 +706,36 @@ export const resumes = pgTable(
   },
   (t) => [unique('resumes_job_version_unique').on(t.jobId, t.version)],
 );
+
+// Lines a check couldn't add (no board found, not found, no answer, a
+// system or aggregator not supported), kept so I can see them later and
+// what I may already get from a job-site search. One row per line as I
+// typed it (case and spaces aside); a later check that finds its board
+// removes it.
+export const sourceMissStatus = pgEnum('source_miss_status', [
+  'not_found',
+  'unsupported',
+  'unavailable',
+  'aggregator',
+]);
+
+export const sourceMisses = pgTable(
+  'source_misses',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    // The line as typed the last time
+    input: text().notNull(),
+    // lower(trim(input)): one row per line however it was typed
+    inputKey: text().notNull(),
+    status: sourceMissStatus().notNull(),
+    // The board it pointed to, when it was a board link or one was guessed
+    provider: sourceProvider(),
+    boardId: text(),
+    // The aggregator's name, for status aggregator
+    detail: text(),
+    times: integer().notNull().default(1),
+    firstSeenAt: createdAt(),
+    lastCheckedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('source_misses_input_key_unique').on(t.inputKey)],
+);

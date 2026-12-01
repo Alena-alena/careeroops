@@ -13,6 +13,7 @@ import { knownAggregatorOf } from './aggregator-catalog.js';
 import { AggregatorWishesRepository } from './aggregator-wishes.repository.js';
 import { BoardFinder, boardUrl } from './board-finder.js';
 import { mapLimit } from './map-limit.js';
+import { isMiss, MissesRepository } from './misses.repository.js';
 import {
   DuplicateSourceError,
   SourcesRepository,
@@ -97,6 +98,7 @@ export class SourcesService {
     private readonly adapters: AdapterRegistry,
     private readonly finder: BoardFinder,
     private readonly wishes: AggregatorWishesRepository,
+    private readonly misses: MissesRepository,
   ) {}
 
   // Checks a pasted link without saving anything
@@ -125,8 +127,17 @@ export class SourcesService {
   }
 
   // The check itself; a board that did not answer is a result, not an error.
-  // Public for the background list check (ImportBatchesService).
+  // Public for the background list check (ImportBatchesService). A line it
+  // couldn't add is remembered in source_misses (the Sources page lists
+  // them); one whose board it finds is no longer a miss.
   async inspect(link: string): Promise<InspectResult> {
+    const result = await this.inspectBoard(link);
+    if (isMiss(result)) await this.misses.record(link, result);
+    else await this.misses.clear(link);
+    return result;
+  }
+
+  private async inspectBoard(link: string): Promise<InspectResult> {
     const parsed = parseBoardLink(link);
     // A known aggregator we can't read yet: onto the wishlist, not searched
     const aggregator = parsed ? null : knownAggregatorOf(link);

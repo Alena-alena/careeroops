@@ -12,7 +12,14 @@ import {
 } from './sources.repository.js';
 import type { AggregatorWishesRepository } from './aggregator-wishes.repository.js';
 import type { BoardFinder } from './board-finder.js';
+import type { MissesRepository } from './misses.repository.js';
 import { SourcesService } from './sources.service.js';
+
+// Remembering lines a check couldn't add is the repository's job (DB test)
+const misses = {
+  record: vi.fn(),
+  clear: vi.fn(),
+} as unknown as MissesRepository;
 
 describe('SourcesService: add, pause, delete', () => {
   const repository = {
@@ -31,6 +38,7 @@ describe('SourcesService: add, pause, delete', () => {
     // Names and sites find no board here: no requests leave the test
     { find: vi.fn().mockResolvedValue(null) } as unknown as BoardFinder,
     { add: vi.fn() } as unknown as AggregatorWishesRepository,
+    misses,
   );
   const link = 'https://job-boards.greenhouse.io/netlify';
   const view: SourceView = {

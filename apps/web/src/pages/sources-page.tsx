@@ -4,6 +4,7 @@ import { Loader2 } from 'lucide-react'
 import { PageTitle } from '@/components/page-title'
 import { RadarBanner } from '@/components/radar-banner'
 import { AddSources } from '@/components/sources/add-sources'
+import { MissesCard } from '@/components/sources/misses-card'
 import { Aggregators } from '@/components/sources/aggregators'
 import { SourcesTable } from '@/components/sources/sources-table'
 import { StableLabel } from '@/components/stable-label'
@@ -128,6 +129,7 @@ export function SourcesPage() {
 
       {/* The prototype's Aggregators card, under the table */}
       {data && <Aggregators sources={data} />}
+      <MissesCard />
     </div>
   )
 }
