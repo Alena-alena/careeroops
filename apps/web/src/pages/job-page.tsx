@@ -224,7 +224,8 @@ export function JobPage() {
           <>
             {/* Location and role as one quiet line, coloured by whether they fit */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
-              <span
+              {/* No countries in the profile: no location verdict to show */}
+              {j.match.location && <span
                 className={cn(
                   'inline-flex items-center gap-1.5',
                   j.match.location === 'fits' ? 'text-ok' : j.match.location === 'no' ? 'text-bad' : 'text-warn',
@@ -238,7 +239,7 @@ export function JobPage() {
                   : j.match.location === 'no'
                     ? 'Outside your countries'
                     : 'Location unclear'}
-              </span>
+              </span>}
               {j.match.role && (
                 <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <Target className="size-3.5" aria-hidden /> Target role: {j.match.role}

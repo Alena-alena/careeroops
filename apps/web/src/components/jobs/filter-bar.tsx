@@ -182,7 +182,7 @@ export function FilterBar({ filters, onChange, facets }: Props) {
               </Option>
             ))}
           </Options>
-          <Hint>
+          <Hint link>
             {facets?.locations && !Object.values(facets.locations).some(Boolean) ? (
               <>
                 Name the countries you can work from in your{' '}
@@ -217,7 +217,7 @@ export function FilterBar({ filters, onChange, facets }: Props) {
               </Option>
             ))}
           </Options>
-          <Hint>
+          <Hint link>
             “Not below my minimum” hides only jobs whose pay, in your currency at today’s exchange rate, is under the
             minimum of the matched target role in your{' '}
             <Link to="/profile" className="text-primary">
@@ -354,7 +354,10 @@ const toggled = <T,>(values: T[], value: T): T[] =>
 
 // What a filter means, behind a "?" at the bottom of its popover: there
 // when wanted, without a paragraph of grey text in every filter
-function Hint({ children }: { children: ReactNode }) {
+function Hint({ link, children }: { link?: boolean; children: ReactNode }) {
+  // A hint with a link stays as text: a link inside a tooltip can't be
+  // reached by keyboard, a screen reader or a finger
+  if (link) return <p className="text-[12.5px] text-faint">{children}</p>
   return (
     <div className="flex items-center gap-1.5 pt-0.5 text-[12.5px] text-faint">
       <InfoTip label="About this filter">{children}</InfoTip>
