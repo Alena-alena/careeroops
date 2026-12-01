@@ -3,6 +3,13 @@ import type { ApplicationStatus, FitVerdict, Level, LocationFit, PayFilter, Post
 // What the feed shows. Kept in the page URL (shareable, survives reload, the
 // Back button undoes a filter) and remembered in localStorage (opening the
 // feed from the sidebar brings the last filters back).
+export type ClosedFilter = 'hide' | 'include' | 'only'
+export const CLOSED_FILTERS: [ClosedFilter, string][] = [
+  ['hide', 'Hide'],
+  ['include', 'Include'],
+  ['only', 'Only closed'],
+]
+
 export type FeedFilters = {
   q: string
   company: number[]
@@ -10,8 +17,8 @@ export type FeedFilters = {
   posted: Posted | null
   // Only jobs the last sync of their source brought in
   fresh: boolean
-  // Show closed jobs too
-  closed: boolean
+  // Closed jobs: hidden (the default), shown with the open ones, or alone
+  closed: ClosedFilter
   // Jobs I marked Not interested stay hidden unless I turn this off
   hideSkipped: boolean
   // The location label against my countries
@@ -33,7 +40,7 @@ export const BLANK: FeedFilters = {
   status: null,
   posted: null,
   fresh: false,
-  closed: false,
+  closed: 'hide',
   hideSkipped: true,
   location: null,
   role: [],
@@ -75,7 +82,7 @@ export function toSearch(f: FeedFilters): URLSearchParams {
   if (f.status) p.set('status', f.status)
   if (f.posted) p.set('posted', f.posted)
   if (f.fresh) p.set('new', '1')
-  if (f.closed) p.set('closed', '1')
+  if (f.closed !== 'hide') p.set('closed', f.closed)
   if (!f.hideSkipped) p.set('skipped', 'show')
   if (f.location) p.set('location', f.location)
   for (const r of f.role) p.append('role', r)
@@ -99,7 +106,8 @@ export function fromSearch(p: URLSearchParams): FeedFilters {
     status: pick(STATUS_VALUES, p.get('status')),
     posted: pick(POSTED_VALUES, p.get('posted')),
     fresh: p.get('new') === '1',
-    closed: p.get('closed') === '1',
+    // '1' is the older link for include
+    closed: p.get('closed') === 'only' ? 'only' : p.get('closed') === 'include' || p.get('closed') === '1' ? 'include' : 'hide',
     hideSkipped: p.get('skipped') !== 'show',
     location: pick(LOCATION_VALUES, p.get('location')),
     role: [...new Set(p.getAll('role'))].filter((v): v is RoleFamily => ROLE_VALUES.includes(v as RoleFamily)),
@@ -121,7 +129,7 @@ export function toApiParams(f: FeedFilters): URLSearchParams {
   if (f.status) p.set('status', f.status)
   if (f.posted) p.set('posted', f.posted)
   if (f.fresh) p.set('new', 'true')
-  if (f.closed) p.set('closed', 'include')
+  if (f.closed !== 'hide') p.set('closed', f.closed)
   if (f.hideSkipped) p.set('notInterested', 'hide')
   if (f.location) p.set('location', f.location)
   for (const r of f.role) p.append('role', r)
@@ -142,7 +150,7 @@ export function activeCount(f: FeedFilters): number {
     (f.status ? 1 : 0) +
     (f.posted ? 1 : 0) +
     (f.fresh ? 1 : 0) +
-    (f.closed ? 1 : 0) +
+    (f.closed !== 'hide' ? 1 : 0) +
     (f.hideSkipped ? 0 : 1) +
     (f.location ? 1 : 0) +
     f.role.length +

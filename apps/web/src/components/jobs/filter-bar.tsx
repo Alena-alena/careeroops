@@ -3,7 +3,7 @@ import { ChevronDown } from 'lucide-react'
 import { Link } from 'react-router'
 import { StableLabel } from '@/components/stable-label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { activeCount, BLANK, isWorthApplying, type FeedFilters } from '@/lib/feed-filters'
+import { activeCount, BLANK, CLOSED_FILTERS, isWorthApplying, type FeedFilters } from '@/lib/feed-filters'
 import {
   LEVEL_NAMES,
   LOCATIONS,
@@ -15,7 +15,7 @@ import {
   WORK_MODE_NAMES,
   type Facets,
 } from '@/lib/jobs'
-import { BTN_ON, BTN_SM, INPUT, LINK_BTN, MAIN_BLEED_X, MAIN_PAD_X, SELECT } from '@/lib/styles'
+import { BTN_ON, BTN_SM, INPUT, LINK_BTN, MAIN_BLEED_X, MAIN_PAD_X, SEG, SEG_ITEM, SEG_ON, SELECT } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -294,12 +294,27 @@ export function FilterBar({ filters, onChange, facets }: Props) {
 
         <FilterPill
           label="More"
-          value={filters.closed ? '1' : undefined}
+          value={filters.closed === 'hide' ? undefined : filters.closed === 'only' ? 'Only closed' : 'With closed'}
           separator=" · "
-          onClear={() => set({ closed: false })}
+          onClear={() => set({ closed: 'hide' })}
         >
           <span className="text-xs text-faint">Closed jobs</span>
-          <Toggle label="Show closed jobs" on={filters.closed} onChange={(closed) => set({ closed })} />
+          {/* Three ways, not a toggle: with a couple of closed jobs among
+              hundreds, "include" alone looked like nothing happened */}
+          <div className={SEG} role="radiogroup" aria-label="Closed jobs">
+            {CLOSED_FILTERS.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={filters.closed === value}
+                className={cn(SEG_ITEM, filters.closed === value && SEG_ON)}
+                onClick={() => set({ closed: value })}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
           <p className="text-[12.5px] text-faint">
             Jobs that left their board. Your status and notes on them are kept.
           </p>

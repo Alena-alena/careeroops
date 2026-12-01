@@ -1,6 +1,7 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { Link } from 'react-router'
+import { useLayoutEffect, useRef } from 'react'
+import { Link, useNavigationType } from 'react-router'
 import { FilterBar } from '@/components/jobs/filter-bar'
 import { JobCard } from '@/components/jobs/job-card'
 import { PageTitle } from '@/components/page-title'
@@ -15,7 +16,7 @@ import { BLANK, toApiParams } from '@/lib/feed-filters'
 import { fetchFacets, fetchFeed, jobsKey } from '@/lib/jobs'
 import { syncedAt } from '@/lib/format'
 import { fetchSources, sourcesKey } from '@/lib/sources'
-import { BTN, BTN_ON } from '@/lib/styles'
+import { BTN, BTN_ON, MAIN_BLEED_X, MAIN_PAD_X } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 export function FeedPage() {
@@ -50,10 +51,14 @@ export function FeedPage() {
   // A failed run says so in the subtitle too, not "Radar ran"
   const problem = radarProblem(run, sources.data)
   const order = filters.sort === 'fit' ? 'best fit first' : 'newest first'
+  const listRef = useListScroll()
 
   return (
-    // The prototype's .main gap (18px) and .head: title and button aligned at the bottom
-    <div className="flex flex-col gap-[18px]">
+    // The prototype's .main gap (18px) and .head: title and button aligned at the bottom.
+    // As tall as the window less the main area's padding (py-7): the head,
+    // the banner and the filters stay, only the list scrolls. On a narrow
+    // screen the window scrolls, as there is no room to keep them
+    <div className="flex h-[calc(100svh-3.5rem)] flex-col gap-[18px] narrow:h-auto">
       <div className="flex flex-wrap items-end justify-between gap-3.5">
         <div className="flex min-w-0 flex-col gap-1.5">
           <PageTitle title="Feed" />
@@ -90,6 +95,12 @@ export function FeedPage() {
       ) : (
         <>
           <FilterBar filters={filters} onChange={setFilters} facets={facets.data} />
+          {/* The list's own scroll, out to the window's edge so the scrollbar
+              sits there and not next to the cards */}
+          <div
+            ref={listRef}
+            className={cn('-mt-[18px] min-h-0 flex-1 overflow-y-auto pt-[18px] pb-4 narrow:overflow-visible', MAIN_BLEED_X, MAIN_PAD_X)}
+          >
           {feed.isPending ? (
             <div className="flex flex-col gap-3.5" aria-label="Loading jobs">
               {[0, 1, 2].map((i) => (
@@ -140,10 +151,41 @@ export function FeedPage() {
               )}
             </div>
           )}
+          </div>
         </>
       )}
     </div>
   )
+}
+
+// Where the list was scrolled, kept for Back from a job: the list is its
+// own scroll box, which the browser does not restore. A new visit to the
+// feed starts at the top.
+const SCROLL_KEY = 'feed-scroll'
+
+function useListScroll() {
+  const ref = useRef<HTMLDivElement>(null)
+  const navigation = useNavigationType()
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    try {
+      const saved = Number(sessionStorage.getItem(SCROLL_KEY))
+      if (navigation === 'POP' && saved) el.scrollTop = saved
+    } catch {
+      // Storage blocked: the list starts at the top
+    }
+    return () => {
+      try {
+        sessionStorage.setItem(SCROLL_KEY, String(el.scrollTop))
+      } catch {
+        // As above
+      }
+    }
+    // Once per visit to the page
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  return ref
 }
 
 // The prototype's .card.state: a roomy centred message, the title in the heading font
