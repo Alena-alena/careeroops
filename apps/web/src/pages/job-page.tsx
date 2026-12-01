@@ -304,14 +304,14 @@ export function JobPage() {
               aria-labelledby="work-from-title"
               className="flex flex-col gap-1 rounded-[9px] bg-muted px-3.5 py-2.5 text-sm"
             >
-              <h3 id="work-from-title" className="font-semibold text-foreground">{shortLocation(j.locationRaw)}: where you can work from</h3>
+              <h3 id="work-from-title" className="font-sans font-semibold tracking-normal text-foreground">{shortLocation(j.locationRaw)}: where you can work from</h3>
               <p className="text-muted-foreground">{j.locationRaw.split(' · ')[1]}</p>
             </section>
           )}
           {shown.descriptionText ? (
             // Plain text from the board: paragraphs and lists kept by the
             // normalizer, shown as text, never as HTML
-            <div className="whitespace-pre-wrap text-foreground">{shown.descriptionText}</div>
+            <div className="text-[14px] leading-relaxed whitespace-pre-wrap text-foreground">{shown.descriptionText}</div>
           ) : (
             <p className="text-muted-foreground">The board sent no description for this job.</p>
           )}

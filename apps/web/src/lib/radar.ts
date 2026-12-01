@@ -45,3 +45,8 @@ export function radarProblem(run: RadarRun | null | undefined, sources: Source[]
 export function failedIn(run: RadarRun, sources: Source[] | undefined): Source[] {
   return (sources ?? []).filter((s) => s.lastRun?.status === 'failed' && s.lastRun.startedAt >= run.startedAt)
 }
+
+// The colour of a page's "last run" line, the same on Feed and Sources:
+// red when the run failed, amber when some sources did, otherwise none
+export const runTone = (problem: ReturnType<typeof radarProblem>) =>
+  problem === 'failed' ? 'font-medium text-bad' : problem === 'partial' ? 'font-medium text-warn' : ''

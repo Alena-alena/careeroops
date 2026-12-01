@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFeedFilters } from '@/hooks/use-feed-filters'
 import { useRadar } from '@/hooks/use-radar'
-import { radarProblem } from '@/lib/radar'
+import { radarProblem, runTone } from '@/lib/radar'
 import { BLANK, toApiParams } from '@/lib/feed-filters'
 import { fetchFacets, fetchFeed, jobsKey } from '@/lib/jobs'
 import { syncedAt } from '@/lib/format'
@@ -57,7 +57,7 @@ export function FeedPage() {
       <div className="flex flex-wrap items-end justify-between gap-3.5">
         <div className="flex min-w-0 flex-col gap-1.5">
           <PageTitle title="Feed" />
-          <p className={cn('text-muted-foreground', run?.status === 'failed' && problem && 'font-medium text-bad')}>
+          <p className={cn('text-muted-foreground', runTone(problem))}>
             {noSources
               ? 'The radar has nothing to check yet.'
               : run?.status === 'running'

@@ -43,7 +43,7 @@ export function AsksFor({ job }: { job: JobDetail }) {
         </span>
       </div>
       {d.summary && <p className="text-[14px] leading-relaxed text-foreground">{d.summary}</p>}
-      <p className="flex flex-wrap items-center gap-x-1.5 text-[13.5px] text-muted-foreground">
+      <p className="flex flex-wrap items-center gap-x-1.5 text-[13px] text-muted-foreground">
         {facts.join(' · ')}
         {places.length > 0 && (
           <>

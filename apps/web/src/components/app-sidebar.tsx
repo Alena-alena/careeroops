@@ -43,13 +43,17 @@ export function AppSidebar() {
       className="narrow:static narrow:h-auto narrow:w-full narrow:border-r-0! narrow:border-b"
     >
       <SidebarHeader className="gap-0 px-3 pt-[22px] pb-0 narrow:px-4 narrow:pt-3.5">
-        {/* .brand: padding 0 10px; collapsed, the initials sit in the middle */}
-        <div className="flex items-center px-2.5 font-heading text-xl leading-normal font-bold whitespace-nowrap">
-          {/* Two spellings: the full name open, the initials when collapsed */}
-          <span className="group-data-[collapsible=icon]:hidden">
+        {/* .brand: padding 0 10px. Two spellings that fade into each other:
+            the full name open, the initials collapsed, centred on the 60px
+            rail (30px in, less the header's 12px), so neither one jumps */}
+        <div className="relative flex items-center px-2.5 font-heading text-xl leading-normal font-bold whitespace-nowrap">
+          <span className="transition-opacity duration-200 group-data-[collapsible=icon]:opacity-0">
             Career<span className="text-primary">Oops</span>
           </span>
-          <span className="hidden group-data-[collapsible=icon]:inline">
+          <span
+            aria-hidden
+            className="pointer-events-none absolute left-[18px] -translate-x-1/2 opacity-0 transition-opacity duration-200 group-data-[collapsible=icon]:opacity-100 narrow:hidden"
+          >
             C<span className="text-primary">O</span>
           </span>
         </div>
@@ -58,7 +62,7 @@ export function AppSidebar() {
         <nav aria-label="Main">
           <SidebarMenu className={MENU}>
             {NAV.map((item) => (
-              <NavItem key={item.to} {...item} mark={item.to === '/sources' ? problem : null} />
+              <NavItem key={item.to} {...item} mark={item.to === '/sources' || item.to === '/feed' ? problem : null} />
             ))}
           </SidebarMenu>
         </nav>
@@ -97,8 +101,9 @@ function CollapseButton() {
   )
 }
 
-// A failed radar run, seen from every page: a dot on Sources, where it is
-// fixed. The same test as the banner on the Feed and Sources pages
+// A failed radar run, seen from every page: a dot on Feed, where its jobs
+// are missing, and on Sources, where it is fixed. The same test as the
+// banner on both pages
 function useRadarProblem() {
   const latest = useQuery({ queryKey: radarKey, queryFn: fetchRadarLatest, refetchInterval: 60_000 })
   const sources = useQuery({ queryKey: sourcesKey, queryFn: fetchSources })

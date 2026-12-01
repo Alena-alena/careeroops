@@ -104,9 +104,10 @@ function Body({ job, state, facts }: { job: JobDetail; state: AssessmentState; f
     case 'stale':
       return (
         <>
-          {/* About the AI's assessment, so in the AI's violet */}
-          <div className="flex flex-col gap-1 rounded-[10px] border border-ai-line bg-ai-bg px-4 py-3 text-foreground">
-            <b className="font-semibold text-ai">
+          {/* A warning, so amber like every other; only its button, which
+              calls the model, is in the AI's violet */}
+          <div className="flex flex-col gap-1 rounded-[10px] bg-warn-bg px-4 py-3 text-foreground">
+            <b className="font-semibold text-warn">
               {state.because.includes('profile') && state.because.includes('job')
                 ? 'Your profile and the posting changed after this assessment'
                 : state.because.includes('profile')
@@ -139,10 +140,10 @@ function Assessment({ job, a, facts }: { job: JobDetail; a: StoredAssessment; fa
   const must = a.requirements.filter((r) => r.importance === 'must')
   return (
     <div className="flex flex-col gap-3">
-      <p className="-mt-1 text-[13px] text-faint">{VERDICT_HELP[a.verdict]}</p>
-      <p className="text-foreground">{a.summary}</p>
+      <p className="-mt-1 text-[13px] text-muted-foreground">{VERDICT_HELP[a.verdict]}</p>
+      <p className="text-[14px] leading-relaxed text-foreground">{a.summary}</p>
       {must.length > 0 && (
-        <p className="text-[13.5px] text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           <b className="text-foreground tabular-nums">
             {must.filter((r) => r.status === 'met').length} of {must.length}
           </b>{' '}
@@ -310,9 +311,10 @@ function FeedbackBlock({ jobId, a }: { jobId: number; a: StoredAssessment }) {
 function Group({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h3 className="text-[15px] font-semibold">
+      {/* Sub-heads in the text font: the heading font is for section titles */}
+      <h3 className="font-sans text-[14px] font-semibold tracking-normal">
         {title}
-        {hint && <span className="ml-2 text-[12.5px] font-normal text-faint">{hint}</span>}
+        {hint && <span className="ml-2 text-[13px] font-normal text-muted-foreground">{hint}</span>}
       </h3>
       <ul className="flex flex-col gap-2">{children}</ul>
     </div>
