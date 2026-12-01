@@ -205,6 +205,11 @@ export const applications = pgTable('applications', {
   // The CV I sent; it stays empty when I don't say, and empties if that CV
   // is removed, the mark itself stays
   cvId: integer().references(() => cvFiles.id, { onDelete: 'set null' }),
+  // Or the resume version tailored to this job that I sent (S2). One of the
+  // two at most; the API checks it is one of this job's versions
+  resumeId: integer().references((): AnyPgColumn => resumes.id, {
+    onDelete: 'set null',
+  }),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 

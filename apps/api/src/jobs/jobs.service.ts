@@ -21,6 +21,7 @@ import {
 // Postgres error code for a foreign key violation
 const FOREIGN_KEY_VIOLATION = '23503';
 const CV_FOREIGN_KEY = 'applications_cv_id_cv_files_id_fk';
+const RESUME_FOREIGN_KEY = 'applications_resume_id_resumes_id_fk';
 
 @Injectable()
 export class JobsService {
@@ -77,11 +78,34 @@ export class JobsService {
       status: ApplicationView['status'];
       note: string | null;
       cvId?: number | null;
+      resumeId?: number | null;
     },
   ): Promise<{ application: ApplicationView | null }> {
     if (!(await this.jobs.exists(id))) throw notFound(id);
+    if (input.cvId != null && input.resumeId != null) {
+      throw new BadRequestException({
+        code: 'cv_and_resume',
+        message:
+          'An application is sent with a CV or a tailored resume, not both',
+      });
+    }
+    if (
+      input.resumeId != null &&
+      !(await this.jobs.isResumeOf(id, input.resumeId))
+    ) {
+      throw new BadRequestException({
+        code: 'unknown_resume',
+        message: `Resume ${input.resumeId} isn't one of this job's versions`,
+      });
+    }
+    // One sent document: naming one clears the other
+    const sent = {
+      ...input,
+      ...(input.cvId != null && { resumeId: null }),
+      ...(input.resumeId != null && { cvId: null }),
+    };
     try {
-      return { application: await this.jobs.saveApplication(id, input) };
+      return { application: await this.jobs.saveApplication(id, sent) };
     } catch (err) {
       const cause = (err as { cause?: { code?: string; constraint?: string } })
         .cause;
@@ -91,6 +115,12 @@ export class JobsService {
           throw new BadRequestException({
             code: 'unknown_cv',
             message: `CV ${input.cvId} no longer exists: pick another`,
+          });
+        }
+        if (cause.constraint === RESUME_FOREIGN_KEY) {
+          throw new BadRequestException({
+            code: 'unknown_resume',
+            message: `Resume ${input.resumeId} no longer exists: pick another`,
           });
         }
         // Deleted with its source between the check and the insert
