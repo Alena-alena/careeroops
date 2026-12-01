@@ -2,12 +2,13 @@ import type { Completeness } from '@/lib/profile'
 import { CARD } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
-// The bar's colour goes with how far along it is: red, orange, yellow, green
+// The bar's colour goes with how far along it is: red, orange, amber,
+// green; deep, saturated tones, not the bright defaults
 function barColor(percent: number): string {
-  if (percent < 40) return 'bg-red-500'
-  if (percent < 60) return 'bg-orange-500'
-  if (percent < 85) return 'bg-yellow-400'
-  return 'bg-green-600'
+  if (percent < 40) return 'bg-[oklch(0.52_0.17_27)]'
+  if (percent < 60) return 'bg-[oklch(0.6_0.15_48)]'
+  if (percent < 85) return 'bg-[oklch(0.66_0.13_75)]'
+  return 'bg-[oklch(0.52_0.1_155)]'
 }
 
 // How complete the profile is, and what is left. Gone at 100%: the header

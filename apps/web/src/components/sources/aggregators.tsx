@@ -16,7 +16,7 @@ import {
   type BatchItem,
   type Source,
 } from '@/lib/sources'
-import { BTN_PLAIN, BTN_SM, CARD, INPUT, PILL, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
+import { BTN_ON, BTN_PLAIN, BTN_SM, CARD, INPUT, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The API refuses wider searches (MAX_SEARCH_JOBS in himalayas.adapter.ts):
@@ -186,8 +186,8 @@ export function Aggregators({ sources }: { sources: Source[] }) {
           <span className="text-sm font-semibold" id="agg-seniority">
             Seniority
           </span>
-          {/* The prototype's .seg2, several picks allowed */}
-          <div role="group" aria-labelledby="agg-seniority" className={cn(SEG, 'h-[38px] items-center')}>
+          {/* Several picks allowed: toggle chips, as the work formats on Profile */}
+          <div role="group" aria-labelledby="agg-seniority" className="flex h-[38px] items-center gap-1.5">
             {SENIORITY.map((level) => {
               const on = seniority.includes(level)
               return (
@@ -195,12 +195,10 @@ export function Aggregators({ sources }: { sources: Source[] }) {
                   key={level}
                   type="button"
                   aria-pressed={on}
-                  className={cn(SEG_ITEM, on && SEG_ON)}
+                  className={cn(BTN_SM, on ? BTN_ON : BTN_PLAIN)}
                   onClick={() => setSeniority(on ? seniority.filter((l) => l !== level) : [...seniority, level])}
                 >
-                  {/* A picked level is bold: its bold width is kept from the
-                      start, so picking one moves nothing around it */}
-                  <StableLabel variants={[<b key="on" className="font-semibold">{level}</b>]}>{level}</StableLabel>
+                  {level}
                 </button>
               )
             })}

@@ -41,10 +41,13 @@ export const SELECT = `${INPUT} select-field pr-9`
 // .linkbtn
 export const LINK_BTN = 'text-[12.5px] font-medium text-primary disabled:opacity-50'
 
-// .seg2: a segmented switch; the picked segment is raised on the surface
-export const SEG = 'inline-flex max-w-full gap-0.5 overflow-x-auto rounded-[10px] bg-muted p-[3px]'
-export const SEG_ITEM = 'rounded-[7px] px-3 py-[5px] text-[13.5px] whitespace-nowrap text-muted-foreground'
-export const SEG_ON = 'bg-card font-semibold text-foreground shadow-[0_1px_2px_rgba(20,30,20,.06)]'
+// Tabs: a row of words over a line, the picked one underlined. Used to
+// show one part of a list (facts by kind, suggestions, check results); the
+// grey segmented switch it replaces read as a multi-select
+export const SEG = 'flex max-w-full gap-5 overflow-x-auto border-b'
+export const SEG_ITEM =
+  '-mb-px border-b-2 border-transparent px-0.5 pt-0.5 pb-2 text-[13.5px] whitespace-nowrap text-muted-foreground hover:text-foreground'
+export const SEG_ON = 'border-primary font-semibold text-foreground'
 
 // .main's side padding; a full-bleed strip (.fsticky) pulls out by the same
 // amount and pads back in, so the main area and the strip stay in step

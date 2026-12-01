@@ -78,8 +78,8 @@ const FACT_TONE: Record<FactKind, string> = {
   role: 'bg-accent text-primary',
   project: 'bg-ai-bg text-ai',
   achievement: 'bg-ok-bg text-ok',
-  education: 'bg-muted text-muted-foreground',
-  certification: 'bg-muted text-muted-foreground',
+  education: 'bg-card text-muted-foreground',
+  certification: 'bg-card text-muted-foreground',
   language: 'bg-warn-bg text-warn',
 }
 
@@ -252,8 +252,15 @@ export function ProfilePage() {
       {/* Roles I'm looking for */}
       <section className={CARD}>
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[17px]">Roles I’m looking for</h2>
-          <Button variant="outline" onClick={() => setDialog({ type: 'role', index: null })}>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[17px]">Roles I’m looking for</h2>
+            <InfoTip label="About roles">
+              The roles a job is matched against. Salary is set per role, because a switch into a new field can start
+              lower. Amounts are a year, gross, in {p.currency === 'USD' ? 'US dollars' : 'euros'}; either can stay
+              empty.
+            </InfoTip>
+          </div>
+          <Button onClick={() => setDialog({ type: 'role', index: null })}>
             <Plus aria-hidden /> Add role
           </Button>
         </div>
@@ -305,10 +312,6 @@ export function ProfilePage() {
         ) : (
           <p className="text-muted-foreground">No roles yet. Add the roles you’re looking for.</p>
         )}
-        <p className="text-[12.5px] text-faint">
-          Salary is set per role, because a switch into a new field can start lower. Amounts are a year, gross, in{' '}
-          {p.currency === 'USD' ? 'US dollars' : 'euros'}; either can stay empty.
-        </p>
       </section>
 
       {/* The prototype's .grid2; the two cards always as tall as each other */}
@@ -316,7 +319,10 @@ export function ProfilePage() {
         <section className={CARD}>
           <h2 className="text-[17px]">Where and how I work</h2>
           <div className="flex flex-col gap-1.5 text-[13px]">
-            <span className="text-muted-foreground">Work format</span>
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              Work format
+              <InfoTip label="About work format">Hybrid and office only count in the countries below.</InfoTip>
+            </span>
             <div className="flex flex-wrap gap-1.5">
               {WORK_MODES.map(([mode, label]) => {
                 const on = p.workModes.includes(mode)
@@ -333,10 +339,12 @@ export function ProfilePage() {
                 )
               })}
             </div>
-            <span className="text-[12.5px] text-faint">Hybrid and office only count in the countries below.</span>
           </div>
           <div className="flex flex-col gap-1.5 text-[13px]">
-            <span className="text-muted-foreground">Countries I can work from</span>
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              Countries I can work from
+              <InfoTip label="About countries">Remote jobs open to “EU”, “EEA” or “Europe” count as a fit.</InfoTip>
+            </span>
             <div className="flex flex-wrap items-center gap-1.5">
               {p.countries.length === 0 && <span className="text-faint">None yet</span>}
               {p.countries.map((c) => (
@@ -351,15 +359,13 @@ export function ProfilePage() {
                 + Add country
               </button>
             </div>
-            <span className="text-[12.5px] text-faint">Remote jobs open to “EU”, “EEA” or “Europe” count as a fit.</span>
           </div>
           <label className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
-            Salary currency
+            Salary currency, for all roles
             <select className={SELECT} value={p.currency} onChange={(e) => set({ currency: e.target.value as Profile['currency'] })}>
               <option value="EUR">Euro (€)</option>
               <option value="USD">US dollar ($)</option>
             </select>
-            <span className="text-[12.5px] text-faint">One currency for all roles.</span>
           </label>
           <label className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
             Language of resume and letters
@@ -371,8 +377,14 @@ export function ProfilePage() {
 
         <section className={CARD}>
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[17px]">Skills</h2>
-            <Button variant="outline" onClick={() => setDialog({ type: 'skill' })}>
+            <div className="flex items-center gap-2">
+              <h2 className="text-[17px]">Skills</h2>
+              <InfoTip label="About skills">
+                Click a skill to change its level or remove it. The level changes the fit score: a required skill at
+                “learning” counts as a gap, at “some” as a partial match.
+              </InfoTip>
+            </div>
+            <Button onClick={() => setDialog({ type: 'skill' })}>
               <Plus aria-hidden /> Add skill
             </Button>
           </div>
@@ -409,10 +421,6 @@ export function ProfilePage() {
                   )
                 })}
               </div>
-              <p className="text-[12.5px] text-faint">
-                Click a skill to change its level or remove it. The level changes the fit score: a required skill at
-                “learning” counts as a gap, at “some” as a partial match.
-              </p>
             </>
           ) : (
             <p className="text-muted-foreground">No skills yet. Add them with a level each.</p>
@@ -430,7 +438,7 @@ export function ProfilePage() {
               you write is used in your wording; the AI may quote it but never rewrites it.
             </InfoTip>
           </div>
-          <Button variant="outline" onClick={() => setDialog({ type: 'fact', index: null })}>
+          <Button onClick={() => setDialog({ type: 'fact', index: null })}>
             <Plus aria-hidden /> Add a fact
           </Button>
         </div>
@@ -449,9 +457,9 @@ export function ProfilePage() {
           </div>
         )}
         {p.facts.length ? (
-          <ul className="flex flex-col divide-y rounded-[10px] border">
+          <ul className="flex flex-col gap-2">
             {p.facts.map((fact, i) => ({ fact, i })).filter(({ fact }) => factKind === 'all' || fact.kind === factKind || !p.facts.some((f) => f.kind === factKind)).map(({ fact, i }) => (
-              <li key={fact.id ?? `new-${i}`} className="flex items-start gap-3 px-4 py-3">
+              <li key={fact.id ?? `new-${i}`} className="flex items-start gap-3 rounded-[10px] bg-muted px-4 py-3">
                 {/* The kind leads, as a pill; the row's number is no use to me */}
                 <span className={cn(PILL, 'mt-px w-[92px] shrink-0 justify-center', FACT_TONE[fact.kind])}>
                   {FACT_KINDS.find(([k]) => k === fact.kind)?.[1]}
@@ -461,7 +469,7 @@ export function ProfilePage() {
                   {fact.skills.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {fact.skills.map((s) => (
-                        <span key={s} className={CHIP}>
+                        <span key={s} className={cn(CHIP, 'bg-card')}>
                           {s}
                         </span>
                       ))}

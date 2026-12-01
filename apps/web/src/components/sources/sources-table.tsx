@@ -335,7 +335,7 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
                 Watching
               </HeadTip>
             </TableHead>
-            <TableHead className={cn(ACTIONS, 'w-[148px] bg-muted')}>
+            <TableHead className={cn(ACTIONS, 'w-[148px] bg-card')}>
               <span className="sr-only">Actions</span>
             </TableHead>
           </TableRow>
