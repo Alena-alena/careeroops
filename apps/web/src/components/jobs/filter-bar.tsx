@@ -15,7 +15,7 @@ import {
   WORK_MODE_NAMES,
   type Facets,
 } from '@/lib/jobs'
-import { BTN_ON, BTN_SM, INPUT, LINK_BTN, MAIN_BLEED_X, MAIN_PAD_X, SEG, SEG_ITEM, SEG_ON, SELECT } from '@/lib/styles'
+import { BTN_ON, BTN_SM, INPUT, LINK_BTN, MAIN_BLEED_X, MAIN_PAD_X, SELECT } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -34,6 +34,8 @@ export function FilterBar({ filters, onChange, facets }: Props) {
   const statusCount = (value: string) =>
     facets ? (facets.statuses.find((s) => s.value === value)?.count ?? 0) : undefined
   const n = activeCount(filters)
+  // The Company search: above the list, which scrolls on its own
+  const [companyQ, setCompanyQ] = useState('')
 
   return (
     // Full width: out by the main area's side padding and back in by the same
@@ -288,8 +290,18 @@ export function FilterBar({ filters, onChange, facets }: Props) {
                 : `${filters.company.length} selected`
           }
           onClear={() => set({ company: [] })}
+          top={
+            <input
+              type="search"
+              value={companyQ}
+              onChange={(e) => setCompanyQ(e.target.value)}
+              placeholder="Search companies"
+              aria-label="Search companies"
+              className={cn(INPUT, 'w-full')}
+            />
+          }
         >
-          <CompanyOptions filters={filters} facets={facets} onChange={(company) => set({ company })} />
+          <CompanyOptions q={companyQ} filters={filters} facets={facets} onChange={(company) => set({ company })} />
         </FilterPill>
 
         <FilterPill
@@ -301,20 +313,13 @@ export function FilterBar({ filters, onChange, facets }: Props) {
           <span className="text-xs text-faint">Closed jobs</span>
           {/* Three ways, not a toggle: with a couple of closed jobs among
               hundreds, "include" alone looked like nothing happened */}
-          <div className={SEG} role="radiogroup" aria-label="Closed jobs">
+          <Options label="Closed jobs" radio>
             {CLOSED_FILTERS.map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                role="radio"
-                aria-checked={filters.closed === value}
-                className={cn(SEG_ITEM, filters.closed === value && SEG_ON)}
-                onClick={() => set({ closed: value })}
-              >
+              <Option key={value} radio on={filters.closed === value} count={undefined} onClick={() => set({ closed: value })}>
                 {label}
-              </button>
+              </Option>
             ))}
-          </div>
+          </Options>
           <p className="text-[12.5px] text-faint">
             Jobs that left their board. Your status and notes on them are kept.
           </p>
@@ -456,6 +461,7 @@ function FilterPill({
   value,
   separator = ': ',
   onClear,
+  top,
   children,
 }: {
   label: string
@@ -463,6 +469,8 @@ function FilterPill({
   value: string | undefined
   separator?: string
   onClear: () => void
+  // Fixed above the scrolling options: a search box
+  top?: ReactNode
   children: ReactNode
 }) {
   const [open, setOpen] = useState(false)
@@ -501,8 +509,9 @@ function FilterPill({
         aria-label={`${label} filter`}
         className="flex max-h-[min(440px,62vh)] w-[300px] flex-col gap-0 overflow-hidden rounded-lg border bg-card p-0 shadow-[0_12px_32px_rgba(0,0,0,.14)] ring-0"
       >
-        {/* Only the options scroll: Clear and Done stay at the bottom, and a
-            search box (Company) sticks to the top of this area */}
+        {/* Only the options scroll: a search box (Company) stays above them,
+            Clear and Done below */}
+        {top && <div className="shrink-0 border-b px-3 py-2.5">{top}</div>}
         <div className="flex min-h-0 flex-1 flex-col gap-[9px] overflow-y-auto overscroll-contain px-3 pt-3 pb-[9px]">
           {children}
         </div>
@@ -517,9 +526,9 @@ function FilterPill({
   )
 }
 
-function Options({ label, children }: { label: string; children: ReactNode }) {
+function Options({ label, radio, children }: { label: string; radio?: boolean; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-px" role="group" aria-label={label}>
+    <div className="flex flex-col gap-px" role={radio ? 'radiogroup' : 'group'} aria-label={label}>
       {children}
     </div>
   )
@@ -603,15 +612,16 @@ function LinkButton({ onClick, children }: { onClick: () => void; children: Reac
 
 // Searchable, since the company list grows with every source
 function CompanyOptions({
+  q,
   filters,
   facets,
   onChange,
 }: {
+  q: string
   filters: FeedFilters
   facets: Facets | undefined
   onChange: (company: number[]) => void
 }) {
-  const [q, setQ] = useState('')
   // Picked companies stay listed even when no job matches the other filters
   const listed = facets?.companies ?? []
   const missing = filters.company
@@ -622,19 +632,6 @@ function CompanyOptions({
     onChange(filters.company.includes(id) ? filters.company.filter((x) => x !== id) : [...filters.company, id])
   return (
     <>
-      {/* Stays put while the list under it scrolls: a strip of the card's
-          background, up to the popover’s top edge (-top-3: past the list’s
-          padding), that rows slide under */}
-      <div className="sticky -top-3 z-10 -mt-3 bg-card pt-3">
-        <input
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder="Search companies"
-          aria-label="Search companies"
-          className={cn(INPUT, 'w-full')}
-        />
-      </div>
       <Options label="Companies">
         {rows.length === 0 ? (
           <p className="px-1.5 py-1.5 text-[12.5px] text-faint">

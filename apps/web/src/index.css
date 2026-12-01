@@ -54,9 +54,9 @@
   --ok-bg: #e0f2e8;
   --warn: #8f5a00;
   --warn-bg: #fbefd6;
-  /* A verdict card's edge: a clear green, and an orange apart from the amber text */
-  --ok-edge: oklch(0.68 0.15 150);
-  --warn-edge: oklch(0.74 0.16 58);
+  /* A verdict card's edge: a deep green, and a dark amber (not red-orange) */
+  --ok-edge: oklch(0.52 0.1 155);
+  --warn-edge: oklch(0.64 0.13 72);
   --bad: #b3261e;
   --bad-bg: #fce5e2;
   --ai: #5b3fb0;
@@ -107,8 +107,8 @@
   --ok-bg: #163126;
   --warn: #f0b75a;
   --warn-bg: #352a12;
-  --ok-edge: oklch(0.58 0.12 150);
-  --warn-edge: oklch(0.62 0.13 58);
+  --ok-edge: oklch(0.55 0.1 155);
+  --warn-edge: oklch(0.6 0.11 72);
   --bad: #ff9187;
   --bad-bg: #3a1d1a;
   --ai: #bca9f7;
