@@ -26,6 +26,7 @@ import {
   startImport,
   type BatchItem,
   type ImportLatest,
+  missesKey,
   type Source,
 } from '@/lib/sources'
 
@@ -235,6 +236,8 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
   const check = useMutation({
     mutationFn: checkLinks,
     onSuccess: (items, links) => {
+      // Lines it couldn't add are remembered on the server: the list below
+      void queryClient.invalidateQueries({ queryKey: missesKey })
       // A link to a known aggregator went on the wishlist: the card shows it
       if (items.some((i) => i.status === 'aggregator')) {
         void queryClient.invalidateQueries({ queryKey: catalogKey })
@@ -267,7 +270,10 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
         }
       }
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: sourcesKey }),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: missesKey })
+      return queryClient.invalidateQueries({ queryKey: sourcesKey })
+    },
   })
 
   const busy = check.isPending || add.isPending || startBackground.isPending || !!background

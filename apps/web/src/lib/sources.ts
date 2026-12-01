@@ -148,3 +148,26 @@ export const wishAggregator = (name: string) =>
   api<void>('/aggregators/wishes', { method: 'POST', body: { name } })
 export const requestAggregator = (name: string, why: string) =>
   api<void>('/aggregators/requests', { method: 'POST', body: why ? { name, why } : { name } })
+
+// Lines a check couldn't add (GET /api/sources/misses): SourceMiss in
+// apps/api/src/sources/misses.repository.ts
+export type SourceMiss = {
+  id: number
+  input: string
+  status: 'not_found' | 'unsupported' | 'unavailable' | 'aggregator'
+  provider: Provider | null
+  boardId: string | null
+  detail: string | null
+  times: number
+  firstSeenAt: string
+  lastCheckedAt: string
+  // Open jobs of a company by this name that a job-site search brings in
+  viaSearches: number
+  // That company's name as the job-site search writes it
+  viaName: string | null
+}
+
+export const missesKey = ['source-misses'] as const
+export const fetchMisses = () => api<SourceMiss[]>('/sources/misses')
+export const deleteMiss = (id: number) => api<void>(`/sources/misses/${id}`, { method: 'DELETE' })
+

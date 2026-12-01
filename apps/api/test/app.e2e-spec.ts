@@ -1,4 +1,5 @@
 import { BoardFinder } from '../src/sources/board-finder.js';
+import { MissesRepository } from '../src/sources/misses.repository.js';
 import { InMemoryDisk, STORAGE_MODULE_OPTIONS } from '@nestjs/storage';
 import { Test } from '@nestjs/testing';
 import { INestApplication, Logger } from '@nestjs/common';
@@ -31,6 +32,13 @@ describe('API (e2e)', () => {
       // network in this test, so nothing is ever found
       .overrideProvider(BoardFinder)
       .useValue({ find: vi.fn().mockResolvedValue(null) })
+      // Lines a check couldn't add are remembered in the database: no DB here
+      .overrideProvider(MissesRepository)
+      .useValue({
+        record: vi.fn(),
+        clear: vi.fn(),
+        list: vi.fn().mockResolvedValue([]),
+      })
       // The same for radar runs
       .overrideProvider(RadarRepository)
       .useValue({

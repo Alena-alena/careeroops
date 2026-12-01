@@ -7,7 +7,14 @@ import {
 import type { SourcesRepository } from './sources.repository.js';
 import type { AggregatorWishesRepository } from './aggregator-wishes.repository.js';
 import type { BoardFinder } from './board-finder.js';
+import type { MissesRepository } from './misses.repository.js';
 import { SourcesService } from './sources.service.js';
+
+// Remembering lines a check couldn't add is the repository's job (DB test)
+const misses = {
+  record: vi.fn(),
+  clear: vi.fn(),
+} as unknown as MissesRepository;
 
 describe('SourcesService.check', () => {
   const findIdByBoard = vi.fn<SourcesRepository['findIdByBoard']>();
@@ -20,6 +27,7 @@ describe('SourcesService.check', () => {
     // Names and sites find no board here: no requests leave the test
     { find: vi.fn().mockResolvedValue(null) } as unknown as BoardFinder,
     { add: vi.fn() } as unknown as AggregatorWishesRepository,
+    misses,
   );
   const link = 'https://job-boards.greenhouse.io/netlify';
   const board = { provider: 'greenhouse', boardId: 'netlify' } as const;
@@ -169,6 +177,7 @@ describe('SourcesService.check by a company name', () => {
     new AdapterRegistry([{ provider: 'ashby', getBoard, fetchJobs: vi.fn() }]),
     { find } as unknown as BoardFinder,
     { add: vi.fn() } as unknown as AggregatorWishesRepository,
+    misses,
   );
 
   it('checks the board found for the name and says how it was found', async () => {
@@ -209,6 +218,7 @@ describe('SourcesService.check of a known aggregator', () => {
     new AdapterRegistry([]),
     { find } as unknown as BoardFinder,
     { add } as unknown as AggregatorWishesRepository,
+    misses,
   );
 
   it('puts it on the wishlist and looks for no board', async () => {
