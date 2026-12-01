@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { ExternalLink, FileText, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { AnalyseCvDialog } from '@/components/profile/analyse-cv-dialog'
@@ -10,7 +10,7 @@ import { ApiError } from '@/lib/api'
 import { cvFileUrl, cvsKey, deleteCv, fetchCvs, fileSize, MAX_CV_BYTES, uploadCv, type Cv } from '@/lib/cvs'
 import { formatDate } from '@/lib/format'
 import { jobsKey } from '@/lib/jobs'
-import { BTN_PLAIN, BTN_SM, CARD } from '@/lib/styles'
+import { BTN_SM, CARD, ICON_BTN } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // What went wrong with an upload, in words for the person who chose the file
@@ -100,12 +100,16 @@ export function CvsCard() {
   return (
     <section className={CARD}>
       {picker}
-      <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[17px]">{list.length ? 'Your CVs' : 'Start with your CV'}</h2>
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="text-[17px]">{list.length ? 'Your CVs' : 'Start with your CV'}</h2>
+          <p className="text-[13px] text-muted-foreground">The quickest way to fill the profile: AI reads a CV and suggests facts, skills and roles.</p>
+        </div>
         {list.length > 0 && (
-          <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={choose} disabled={upload.isPending}>
-            + Add a CV
-          </button>
+          // The page's main action when a CV is there: a newer CV is how the profile grows
+          <Button className="shrink-0" onClick={choose} disabled={upload.isPending}>
+            <Plus aria-hidden /> Add a CV
+          </Button>
         )}
       </div>
 
@@ -152,28 +156,35 @@ export function CvsCard() {
         <div className="flex flex-col gap-2">
           {list.map((cv) => (
             // The prototype's .cvrow
-            <div key={cv.id} className="flex flex-wrap items-center gap-3 rounded-[10px] border px-3 py-2.5">
+            <div key={cv.id} className="flex flex-wrap items-center gap-3 rounded-[10px] border px-3.5 py-3">
+              {/* The file as a tile, like a company's logo on a job card */}
+              <div aria-hidden className="grid size-10 shrink-0 place-items-center rounded-[9px] bg-accent text-primary">
+                <FileText className="size-5" />
+              </div>
               <div className="flex min-w-0 flex-[1_1_200px] flex-col">
-                <b className="truncate font-semibold">{cv.filename}</b>
+                <b className="truncate text-[15px] font-semibold">{cv.filename}</b>
                 <span className="text-[12.5px] text-faint">
                   uploaded {formatDate(cv.uploadedAt)} · {fileSize(cv.size)}
                   {cv.sentWith > 0 && ` · sent with ${cv.sentWith} ${cv.sentWith === 1 ? 'application' : 'applications'}`}
                 </span>
               </div>
+              {/* The main action, in the AI's colour; opening and removing stay quiet */}
               <button
                 type="button"
-                className={cn(BTN_SM, BTN_PLAIN)}
+                className={cn(BTN_SM, 'border-ai-line bg-ai-bg font-semibold text-ai hover:border-ai')}
                 onClick={() => setAnalysing(cv)}
                 aria-label={`Read ${cv.filename} with AI`}
               >
-                Read with AI
+                <Sparkles className="size-3.5" aria-hidden /> Read with AI
               </button>
-              <a className={cn(BTN_SM, BTN_PLAIN)} href={cvFileUrl(cv.id)} target="_blank" rel="noreferrer" aria-label={`Open ${cv.filename}`}>
-                Open
-              </a>
-              <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setRemoving(cv)} aria-label={`Remove ${cv.filename}`}>
-                Remove
-              </button>
+              <div className="flex gap-1">
+                <a className={cn(ICON_BTN, 'no-underline')} href={cvFileUrl(cv.id)} target="_blank" rel="noreferrer" aria-label={`Open ${cv.filename}`} title="Open">
+                  <ExternalLink className="size-4" aria-hidden />
+                </a>
+                <button type="button" className={cn(ICON_BTN, 'hover:text-bad')} onClick={() => setRemoving(cv)} aria-label={`Remove ${cv.filename}`} title="Remove">
+                  <Trash2 className="size-4" aria-hidden />
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -181,7 +192,7 @@ export function CvsCard() {
 
       <p className="text-[12.5px] text-faint">
         {list.length
-          ? 'Read with AI suggests facts, skills and target roles from a CV; you check each one before it enters your profile. When you mark a job Applied, you pick the CV you sent.'
+          ? 'You check each suggestion before it enters your profile. When you mark a job Applied, you pick the CV you sent.'
           : 'Your CV is kept as a file. When you mark a job Applied, you can say which CV you sent.'}
       </p>
 

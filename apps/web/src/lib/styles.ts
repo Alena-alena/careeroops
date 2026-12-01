@@ -9,6 +9,9 @@ export const CARD = 'flex flex-col gap-3 rounded-lg border bg-card px-5 py-[18px
 // card (a grey one melted into the page), told apart by a dashed edge
 export const CARD_LOW = 'border-dashed border-faint/45 bg-card'
 
+// A quiet icon button: an action on a row, shown without a frame
+export const ICON_BTN = 'grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground'
+
 // .chip: a skill or a country, quieter than a pill
 export const CHIP =
   'inline-flex items-center gap-1 rounded-full bg-muted px-[9px] py-0.5 text-[12.5px] whitespace-nowrap text-muted-foreground'
