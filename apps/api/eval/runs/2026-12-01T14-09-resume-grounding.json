@@ -1,0 +1,186 @@
+{
+  "at": "2026-12-01T14:09:30.169Z",
+  "reader": "resume-grounding",
+  "model": "gpt-6-luna",
+  "profileVersion": 97,
+  "versions": [
+    {
+      "promptVersion": "tailor_resume/v1",
+      "jobs": 10,
+      "refused": 2,
+      "retried": 4,
+      "lines": 99,
+      "weak": 0,
+      "misplaced": 0,
+      "mustHaveRate": 0.47435897435897434,
+      "factsUsedRate": 0.7867647058823529,
+      "costUsd": 0.011175270000000001,
+      "results": [
+        {
+          "jobId": 3740,
+          "title": "Front End Developer",
+          "report": {
+            "lines": 9,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 6,
+              "of": 7
+            },
+            "factsUsed": {
+              "used": 10,
+              "of": 17
+            }
+          },
+          "attempts": 2,
+          "costUsd": 0.0011517699999999999
+        },
+        {
+          "jobId": 9573,
+          "title": "Frontend Developer - Fully Remote | Upto $85/hr",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 3,
+              "of": 5
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 2,
+          "costUsd": 0.00135388
+        },
+        {
+          "jobId": 3736,
+          "title": "Frontend Engineer (React, TypeScript)",
+          "refused": "llm_invalid_response: The answer didn't match TailoredResume after 2 attempts:\n- (root): Value error, skills not in the profile: ['React (some)', 'GraphQL (some)', 'Playwright (some)', 'Jest (some)', 'Visual regression testing (strong)', 'TypeScript (strong)', 'AWS (some)', 'CI/CD (some)', 'Angular ",
+          "costUsd": 0.0014353900000000001
+        },
+        {
+          "jobId": 3658,
+          "title": "Staff Frontend Engineer - Trading Platform (Europe)",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 2,
+              "of": 5
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.0007246
+        },
+        {
+          "jobId": 3686,
+          "title": "Frontend Developer (React)",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 6,
+              "of": 14
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.0007943
+        },
+        {
+          "jobId": 3739,
+          "title": "Senior Frontend Engineer",
+          "report": {
+            "lines": 12,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 3,
+              "of": 6
+            },
+            "factsUsed": {
+              "used": 13,
+              "of": 17
+            }
+          },
+          "attempts": 2,
+          "costUsd": 0.00130549
+        },
+        {
+          "jobId": 3692,
+          "title": "Frontend / UI Engineer",
+          "refused": "llm_invalid_response: The answer didn't match TailoredResume after 2 attempts:\n- (root): Value error, skills not in the profile: ['React (some)', 'TypeScript (strong)', 'Evals (some)', 'Visual regression testing (strong)', 'Storybook (strong)', 'Git (strong)', 'Playwright (some)', 'Angular (strong)'",
+          "costUsd": 0.0014451400000000001
+        },
+        {
+          "jobId": 3677,
+          "title": "Frontend Engineer",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 2,
+              "of": 6
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.0007866
+        },
+        {
+          "jobId": 3711,
+          "title": "Senior Frontend Developer (m/w/d) React, Next.js & TypeScript",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 8,
+              "of": 10
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.0007714
+        },
+        {
+          "jobId": 3753,
+          "title": "Frontend Developer (React Js / Next Js)",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 7,
+              "of": 25
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 2,
+          "costUsd": 0.0014067
+        }
+      ]
+    }
+  ]
+}

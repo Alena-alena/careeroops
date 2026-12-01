@@ -24,7 +24,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:seed": "tsx src/seed/seed.ts",
     "eval": "tsx src/eval/run.ts",
-    "eval:fit": "tsx src/eval/fit-run.ts"
+    "eval:fit": "tsx src/eval/fit-run.ts",
+    "eval:resume": "tsx src/eval/resume-run.ts"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",
