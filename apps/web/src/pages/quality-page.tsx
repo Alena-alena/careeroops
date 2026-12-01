@@ -275,13 +275,17 @@ function Reading({ s }: { s: AiStats }) {
               <i className={cn('block h-full rounded-full', f.value < 0.8 ? 'bg-warn' : 'bg-ok')} style={{ width: pct(f.value) }} />
               {f.baseline !== null && (
                 <i
+                  aria-hidden
                   title={`Without AI: ${pct(f.baseline)}`}
                   className="absolute -top-1 h-4 w-0.5 rounded-full bg-foreground/45"
                   style={{ left: `calc(${pct(f.baseline)} - 1px)` }}
                 />
               )}
             </div>
-            <span className="text-right tabular-nums">{pct(f.value)}</span>
+            <span className="text-right tabular-nums">
+              {pct(f.value)}
+              {f.baseline !== null && <span className="sr-only">, without AI {pct(f.baseline)}</span>}
+            </span>
           </div>
         ))}
       </div>
