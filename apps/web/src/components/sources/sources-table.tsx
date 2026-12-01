@@ -27,9 +27,12 @@ function SourceStatus({ source, syncing }: StatusProps) {
   const open = (
     <span className="font-semibold text-foreground tabular-nums">
       {source.openJobs} open {source.openJobs === 1 ? 'job' : 'jobs'}
+      {source.newJobs > 0 && <span className="font-normal text-ok"> · {source.newJobs} new this week</span>}
     </span>
   )
   let line: React.ReactNode
+  // A third line only for a source that keeps failing: what to do about it
+  let hint: string | null = null
   if (syncing || run?.status === 'running') {
     line = (
       <span className="inline-flex items-center gap-1.5">
@@ -46,9 +49,12 @@ function SourceStatus({ source, syncing }: StatusProps) {
       <span className="text-bad" title={run.error ?? undefined}>
         {days >= FAILING_HINT_DAYS ? `Failing ${days} days` : `Sync failed ${when.format(new Date(run.startedAt))}`}
         {run.error && ` · ${run.error}`}
-        {days >= FAILING_HINT_DAYS && (aggregator ? ' · the search may be too wide now' : ' · moved? Add its new link')}
       </span>
     )
+    if (days >= FAILING_HINT_DAYS)
+      hint = aggregator
+        ? 'The search may match too many jobs now: add a narrower one.'
+        : 'Moved to another system? Paste its new careers link in Add sources.'
   } else {
     const changes = [
       run.newCount && `${run.newCount} new`,
@@ -61,6 +67,7 @@ function SourceStatus({ source, syncing }: StatusProps) {
     <div className="flex min-w-0 flex-col gap-0.5 text-[13px]">
       {open}
       <span className="truncate text-muted-foreground">{line}</span>
+      {hint && <span className="text-[12.5px] text-faint">{hint}</span>}
     </div>
   )
 }
@@ -142,9 +149,10 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
           <SourceStatus source={source} syncing={sync.isPending} />
         </div>
         <div className="flex shrink-0 items-center gap-3">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
+          <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
+            {/* The tip is on the switch itself, so a screen reader hears it */}
+            <Tooltip>
+              <TooltipTrigger asChild>
                 <Switch
                   checked={!source.paused}
                   disabled={pause.isPending}
@@ -154,13 +162,13 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
                   }}
                   aria-label={`Watch ${name}`}
                 />
-                <span className="w-[52px]">{source.paused ? 'Paused' : 'Watching'}</span>
-              </label>
-            </TooltipTrigger>
-            <TooltipContent className="max-w-64">
-              Turn off to pause: the radar skips it and its jobs stay in the feed as they were.
-            </TooltipContent>
-          </Tooltip>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-64">
+                Turn off to pause: the radar skips it and its jobs stay in the feed as they were.
+              </TooltipContent>
+            </Tooltip>
+            <span className="w-[52px]">{source.paused ? 'Paused' : 'Watching'}</span>
+          </label>
           {/* Icon buttons, as for edit and remove elsewhere */}
           <div className="flex gap-1">
             <button
