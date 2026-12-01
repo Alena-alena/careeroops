@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ExternalLink, MapPin, Target } from 'lucide-react'
+import { ArrowLeft, ExternalLink, Target } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { InfoTip } from '@/components/info-tip'
 import { SentWith, StatusButtons } from '@/components/jobs/status-buttons'
@@ -9,7 +9,7 @@ import { AsksFor } from '@/components/jobs/asks-for'
 import { HowYouFit } from '@/components/jobs/how-you-fit'
 import { ResumeCard } from '@/components/jobs/resume-card'
 import { MustHaves, MyVerdict, VerdictPill } from '@/components/jobs/verdict'
-import { BelowMinPill, FitScore, RuleNote, SkillsRow } from '@/components/jobs/fit'
+import { BelowMinPill, FitScore, LocationLine, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { Logo } from '@/components/jobs/job-card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSaveApplication } from '@/hooks/use-save-application'
@@ -54,7 +54,8 @@ export function JobPage() {
     // The prototype's back link: accent, no underline
     <Link
       to="/feed"
-      className="self-start text-primary no-underline"
+      // The whole pill is the link, the arrow included, with room around it
+      className="-mx-2 -my-1 inline-flex items-center gap-1.5 self-start rounded-md px-2 py-1 font-medium text-primary no-underline hover:bg-accent"
       // Came here from the feed: one step back returns to it as it was, with
       // every Show more page still in the cache. A direct link (no history
       // in the app: key "default") opens the feed fresh.
@@ -64,7 +65,8 @@ export function JobPage() {
         navigate(-1)
       }}
     >
-      ← Back to feed
+      <ArrowLeft className="size-4" aria-hidden />
+      Back to feed
     </Link>
   )
 
@@ -234,29 +236,15 @@ export function JobPage() {
             {/* Location and role as one quiet line, coloured by whether they fit */}
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
               {/* No countries in the profile: no location verdict to show */}
-              {j.match.location && <span
-                className={cn(
-                  'inline-flex items-center gap-1.5',
-                  j.match.location === 'fits' ? 'text-ok' : j.match.location === 'no' ? 'text-bad' : 'text-warn',
-                )}
-              >
-                <MapPin className="size-3.5" aria-hidden />
-                {j.match.location === 'fits'
-                  ? countries.length === 1
-                    ? `${countries[0]}: fits`
-                    : 'Location fits'
-                  : j.match.location === 'no'
-                    ? 'Outside your countries'
-                    : 'Location unclear'}
-              </span>}
+              <LocationLine job={shown === j ? j : { ...j, locationRaw: shown.locationRaw }} match={j.match} countries={countries} />
               {j.match.role && (
                 <span className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <Target className="size-3.5" aria-hidden /> Target role: {j.match.role}
                 </span>
               )}
+              <RuleNote job={j} match={j.match} />
               <BelowMinPill match={j.match} />
             </div>
-            <RuleNote job={j} match={j.match} />
             {/* The summary itself is in How you fit below, with the rest */}
             {j.fit && <MustHaves fit={j.fit} />}
             <SkillsRow match={j.match} assessed={Boolean(j.fit)} />

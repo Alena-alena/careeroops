@@ -1,3 +1,5 @@
+import { FileSearch } from 'lucide-react'
+import { EmptyState } from '@/components/empty-state'
 import { InfoTip } from '@/components/info-tip'
 import { PayLine } from '@/components/jobs/fit'
 import { AiMark } from '@/components/jobs/verdict'
@@ -16,9 +18,9 @@ export function AsksFor({ job }: { job: JobDetail }) {
     return (
       <section className={CARD}>
         <h2 className="text-[17px]">What the job asks for</h2>
-        <p className="text-muted-foreground">
-          Not read yet. The AI reads new jobs that pass your title filter after each sync.
-        </p>
+        <EmptyState ai icon={FileSearch} title="Not read yet">
+          The AI reads new jobs that pass your title filter after each sync, and lists here what the job asks for.
+        </EmptyState>
       </section>
     )
   }

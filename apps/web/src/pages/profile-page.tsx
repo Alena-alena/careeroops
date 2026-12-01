@@ -489,7 +489,9 @@ export function ProfilePage() {
           </div>
         )}
         {p.facts.length ? (
-          <ul className="flex flex-col gap-2">
+          // A long list scrolls inside the card: Add a fact and the tabs
+          // stay in view. relative: screen-reader text is clipped with it
+          <ul className="relative -mx-1 flex max-h-[min(560px,65vh)] flex-col gap-2 overflow-y-auto overscroll-contain px-1 py-0.5">
             {p.facts.map((fact, i) => ({ fact, i })).filter(({ fact }) => factKind === 'all' || fact.kind === factKind || !p.facts.some((f) => f.kind === factKind)).map(({ fact, i }) => (
               <li key={fact.id ?? `new-${i}`} className={cn('flex items-start gap-3 rounded-[10px] border border-l-[3px] bg-card px-4 py-3', FACT_TONE[fact.kind].edge)}>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">

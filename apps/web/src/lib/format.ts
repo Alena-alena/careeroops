@@ -1,3 +1,4 @@
+import type { JobDetail } from '@/lib/jobs'
 // A link from a job board goes into href only if it is http(s): a board
 // could send javascript:… and a click would run it on our page
 export function safeUrl(url: string): string | null {
@@ -60,6 +61,29 @@ export function shortLocation(raw: string | null): string | null {
   const [mode, list] = raw.split(' · ')
   const places = list?.split(', ') ?? []
   return places.length <= 4 ? raw : `${mode} · ${places.length} countries`
+}
+
+// Where the job can be done from, from the AI's reading when there is one,
+// else from the board's location line: "remote, EU", "remote, worldwide",
+// "remote, 107 countries", "Kraków"
+export function workScope(job: { locationRaw: string | null; reading?: JobDetail['reading'] }): string | null {
+  const r = job.reading?.data
+  const [mode, list] = (job.locationRaw ?? '').split(' · ')
+  const listed = list ? list.split(', ') : []
+  const remote = r ? r.work_mode === 'remote' : /^remote/i.test(mode)
+  const countries = r?.allowed_countries.length ? r.allowed_countries : listed
+  const where = r?.allowed_regions.length
+    ? r.allowed_regions.join(', ')
+    : countries.some((c) => /worldwide|anywhere/i.test(c))
+      ? 'worldwide'
+      : countries.length > 3
+        ? `${countries.length} countries`
+        : countries.length
+          ? countries.join(', ')
+          : remote
+            ? null
+            : mode || null
+  return [remote ? 'remote' : r && r.work_mode !== 'unstated' ? r.work_mode : null, where].filter(Boolean).join(', ') || null
 }
 
 const PER = { year: 'a year', month: 'a month', day: 'a day', hour: 'an hour' } as const
