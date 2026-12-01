@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { MessageSquareText } from 'lucide-react'
 import { Link } from 'react-router'
+import { InfoTip } from '@/components/info-tip'
 import { PageTitle } from '@/components/page-title'
 import { MyVerdict, VerdictPill } from '@/components/jobs/verdict'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -16,7 +18,7 @@ import {
   type AiStats,
 } from '@/lib/stats'
 import { usd } from '@/lib/suggestions'
-import { CARD, PILL } from '@/lib/styles'
+import { BTN, BTN_ON, CARD, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 const pct = (x: number) => `${Math.round(x * 100)}%`
@@ -35,16 +37,15 @@ export function QualityPage() {
     <div className="flex flex-col gap-[18px]">
       <div className="flex flex-col gap-1.5">
         <PageTitle title="AI quality" />
-        <p className="text-muted-foreground">The AI’s report card: is it right, and what does it cost?</p>
-      </div>
-      <details className="rounded-[10px] bg-muted px-4 py-3 text-sm text-muted-foreground">
-        <summary className="cursor-pointer font-semibold text-foreground">How to read this page</summary>
-        <p className="mt-2">
-          The AI does three jobs here: it reads your CV into facts, reads each posting into fields, and compares the
-          two to give a verdict. Each can be wrong, and each costs money. Come here after changing a prompt, or when
-          verdicts start to feel off.
+        <p className="flex items-center gap-1.5 text-muted-foreground">
+          The AI’s report card: is it right, and what does it cost?
+          <InfoTip label="How to read this page">
+            The AI does three jobs here: it reads your CV into facts, reads each posting into fields, and compares the
+            two to give a verdict. Each can be wrong, and each costs money. Come here after changing a prompt, or when
+            verdicts start to feel off.
+          </InfoTip>
         </p>
-      </details>
+      </div>
       {stats.isPending ? (
         <div className="flex flex-col gap-4" aria-hidden>
           <Skeleton className="h-48 rounded-lg" />
@@ -85,11 +86,14 @@ export function QualityPage() {
   )
 }
 
-function Section({ title, badge, children }: { title: string; badge: ReactNode; children: ReactNode }) {
+function Section({ title, badge, info, children }: { title: string; badge: ReactNode; info?: ReactNode; children: ReactNode }) {
   return (
-    <section className={cn(CARD, 'gap-3.5')}>
+    <section className={cn(CARD, 'gap-4')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[17px]">{title}</h2>
+        <div className="flex items-center gap-1.5">
+          <h2 className="text-[17px]">{title}</h2>
+          {info && <InfoTip label={`About: ${title}`}>{info}</InfoTip>}
+        </div>
         {badge}
       </div>
       {children}
@@ -143,14 +147,32 @@ function Agreement({ s }: { s: AiStats }) {
           </div>
         </>
       ) : (
-        <p className="text-muted-foreground">
-          No verdicts rated yet. {assessed ? `The AI has assessed ${assessed} jobs.` : 'Nothing is assessed yet.'}
-        </p>
+        // An empty state that reads as one: an icon, room around it, one
+        // line on why it is empty and the way out
+        <div className="flex flex-col items-center gap-2 rounded-[10px] border border-dashed px-5 py-9 text-center">
+          <div className="grid size-11 place-items-center rounded-full bg-accent text-primary">
+            <MessageSquareText className="size-5" aria-hidden />
+          </div>
+          <b className="font-heading text-base">No ratings yet</b>
+          <p className="max-w-[52ch] text-sm text-muted-foreground">
+            {assessed
+              ? `The AI has assessed ${assessed} jobs. Open a few you know well and press Agree or Disagree: after ${a.minRated} ratings this shows how often it judges as you do.`
+              : 'Nothing is assessed yet. Verdicts appear on new jobs after a sync.'}
+          </p>
+          {assessed > 0 && (
+            <Link to="/feed?fit=ready&fit=stretch&fit=not_yet" className={cn(BTN, BTN_ON, 'mt-1 no-underline')}>
+              Rate assessed jobs
+            </Link>
+          )}
+        </div>
       )}
       {assessed > 0 && (
-        <p className="text-[13.5px] text-muted-foreground">
-          Latest verdicts: {a.verdicts.ready} Ready · {a.verdicts.stretch} Stretch · {a.verdicts.not_yet} Not yet
-        </p>
+        <div className="flex flex-wrap items-center gap-2 text-[13.5px] text-muted-foreground">
+          Latest verdicts:
+          <span className="inline-flex items-center gap-1"><VerdictPill verdict="ready" /> {a.verdicts.ready}</span>
+          <span className="inline-flex items-center gap-1"><VerdictPill verdict="stretch" /> {a.verdicts.stretch}</span>
+          <span className="inline-flex items-center gap-1"><VerdictPill verdict="not_yet" /> {a.verdicts.not_yet}</span>
+        </div>
       )}
       {a.disagreements.length > 0 && (
         <div className="flex flex-col gap-2">
@@ -193,15 +215,13 @@ function Agreement({ s }: { s: AiStats }) {
           </div>
         </div>
       )}
-      <Next>
-        {!a.rated
-          ? 'open a few assessed jobs and press Agree or Disagree on each. Rate the ones you know well first.'
-          : !a.reliable
+      {a.rated > 0 && <Next>
+        {!a.reliable
             ? `rate ${a.minRated - a.rated} more verdicts before reading much into this number.`
             : a.rate! >= AGREEMENT_GOAL
               ? 'nothing urgent. Keep rating new verdicts now and then, so a change in quality shows up here.'
               : 'read the disagreements above and look for one pattern (a kind of experience it undervalues, a level it misjudges). Change the assess_fit prompt for that one thing, re-run those jobs, and check that agreement goes up.'}
-      </Next>
+      </Next>}
     </Section>
   )
 }
@@ -229,6 +249,14 @@ function Reading({ s }: { s: AiStats }) {
   return (
     <Section
       title="Does it read postings correctly?"
+      info={
+        <>
+          A fixed test set of postings you labelled by hand, read by {r.model ?? 'the model'} with{' '}
+          {r.promptVersion ?? 'the current prompt'} on {formatDate(r.at)}
+          {r.costUsd !== null && ` for ${usd(r.costUsd)}`}. The tick on each bar is the baseline without AI. The
+          number changes only when the reading prompt or the set changes.
+        </>
+      }
       badge={
         score >= READING_GOAL
           ? goodPill(`Good · goal is ${pct(READING_GOAL)} or more`)
@@ -238,26 +266,29 @@ function Reading({ s }: { s: AiStats }) {
       <Big value={pct(score)}>
         of fields match your labels on {r.postings} postings you labelled by hand.
       </Big>
-      <div className="flex flex-col gap-2.5">
+      {/* One number per row; the baseline without AI is a tick on the bar */}
+      <div className="flex flex-col gap-3.5">
         {fields.map((f) => (
-          <div key={f.label} className="grid grid-cols-[150px_minmax(0,1fr)_104px] items-center gap-2.5 text-[13.5px]">
+          <div key={f.label} className="grid grid-cols-[130px_minmax(0,1fr)_44px] items-center gap-3 text-[13.5px]">
             <span>{f.label}</span>
-            <div className="h-2 overflow-hidden rounded-full bg-muted">
-              <i className={cn('block h-full', f.value < 0.8 ? 'bg-warn' : 'bg-ok')} style={{ width: pct(f.value) }} />
+            <div className="relative h-2 rounded-full bg-muted">
+              <i className={cn('block h-full rounded-full', f.value < 0.8 ? 'bg-warn' : 'bg-ok')} style={{ width: pct(f.value) }} />
+              {f.baseline !== null && (
+                <i
+                  aria-hidden
+                  title={`Without AI: ${pct(f.baseline)}`}
+                  className="absolute -top-1 h-4 w-0.5 rounded-full bg-foreground/45"
+                  style={{ left: `calc(${pct(f.baseline)} - 1px)` }}
+                />
+              )}
             </div>
-            <span className="text-right whitespace-nowrap tabular-nums">
+            <span className="text-right tabular-nums">
               {pct(f.value)}
-              {f.baseline !== null && <span className="text-faint"> / {pct(f.baseline)}</span>}
+              {f.baseline !== null && <span className="sr-only">, without AI {pct(f.baseline)}</span>}
             </span>
           </div>
         ))}
       </div>
-      <p className="text-[12.5px] text-faint">
-        The model, then the baseline without AI. {r.model ?? 'model'} · {r.promptVersion ?? 'prompt ?'} · run{' '}
-        {formatDate(r.at)}
-        {r.costUsd !== null && ` · ${usd(r.costUsd)}`}. A fixed test set: it changes when the reading prompt or the
-        set changes.
-      </p>
       <Next>
         {weakest.value >= 0.8
           ? 'nothing urgent. Run the eval again after you change the reading prompt, and compare.'
@@ -275,19 +306,25 @@ function Cost({ s }: { s: AiStats }) {
   const failed = c.byTask.reduce((n, t) => n + t.failed, 0)
   const biggest = [...c.byTask].sort((x, y) => y.monthCostUsd - x.monthCostUsd)[0]
   return (
-    <Section title="What does it cost?" badge={used < 0.8 ? goodPill('Within budget') : warnPill('Budget almost used')}>
+    <Section
+      title="What does it cost?"
+      info={
+        <>
+          Checked before every AI call against LLM_MONTHLY_BUDGET_USD. When it runs out, calls stop until the 1st of
+          next month: new jobs are saved but not read or assessed. All time: {calls} calls, {failed} failed.
+        </>
+      }
+      badge={used < 0.8 ? goodPill('Within budget') : warnPill('Budget almost used')}>
       <Big value={usd(c.spentThisMonthUsd)}>spent this month.</Big>
       {c.byTask.length > 0 && (
-        <div className="flex flex-col gap-2.5">
+        <div className="flex flex-col gap-3.5">
           {c.byTask.map((t) => (
-            <div key={t.task} className="grid grid-cols-[150px_minmax(0,1fr)_104px] items-center gap-2.5 text-[13.5px]">
-              <span>
-                {TASK_NAMES[t.task] ?? t.task}
-                <span className="block font-mono text-[11.5px] text-faint">
-                  {t.task}
-                  {t.avgCostUsd !== null && ` · ${usd(t.avgCostUsd)} each`}
-                </span>
-              </span>
+            <div
+              key={t.task}
+              className="grid grid-cols-[130px_minmax(0,1fr)_72px] items-center gap-3 text-[13.5px]"
+              title={t.avgCostUsd !== null ? `${t.task}: ${usd(t.avgCostUsd)} a call` : t.task}
+            >
+              <span>{TASK_NAMES[t.task] ?? t.task}</span>
               <div className="h-2 overflow-hidden rounded-full bg-muted">
                 <i className="block h-full bg-primary" style={{ width: pct(t.monthCostUsd / max) }} />
               </div>
@@ -307,10 +344,6 @@ function Cost({ s }: { s: AiStats }) {
           <i className={cn('block h-full', used < 0.8 ? 'bg-ok' : 'bg-warn')} style={{ width: pct(Math.min(1, used)) }} />
         </div>
       </div>
-      <p className="text-[12.5px] text-faint">
-        Checked before every AI call (LLM_MONTHLY_BUDGET_USD). When it runs out, calls stop until the 1st of next
-        month: new jobs are saved but not read or assessed. All time: {calls} calls, {failed} failed.
-      </p>
       <Next>
         {used >= 0.8
           ? 'the budget is nearly used. Raise LLM_MONTHLY_BUDGET_USD in .env, or lower EXTRACT_MAX_PER_RUN and ASSESS_MAX_PER_RUN so fewer jobs are read and assessed each sync.'
