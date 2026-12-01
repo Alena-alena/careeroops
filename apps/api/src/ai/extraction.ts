@@ -216,6 +216,15 @@ const resumeLineSchema = z.strictObject({
 export const tailoredResumeSchema = z.strictObject({
   headline: z.string().min(1).max(160),
   summary: resumeLineSchema,
+  // "Frontend: TypeScript, Angular…", as my CV's Technical Skills
+  skill_groups: z
+    .array(
+      z.strictObject({
+        name: z.string().min(1).max(40),
+        skills: z.array(z.string().min(1).max(100)).max(15),
+      }),
+    )
+    .max(8),
   experience: z
     .array(
       z.strictObject({
@@ -233,16 +242,6 @@ export const tailoredResumeSchema = z.strictObject({
       }),
     )
     .max(15),
-  skills: z.array(z.string().min(1).max(100)).max(40),
-  other: z
-    .array(
-      z.strictObject({
-        kind: z.enum(['education', 'certification', 'language']),
-        text: z.string().min(1).max(300),
-        fact_id: z.number().int(),
-      }),
-    )
-    .max(20),
 });
 export type TailoredResume = z.infer<typeof tailoredResumeSchema>;
 

@@ -351,6 +351,10 @@ export const profileFacts = pgTable('profile_facts', {
   id: integer().primaryKey().generatedAlwaysAsIdentity(),
   kind: factKind().notNull(),
   text: text().notNull(),
+  // A role's project or company in a sentence or two ("Revuze is an
+  // AI-powered consumer intelligence platform…"): printed on every resume
+  // as written, never reworded by the model. Empty for other kinds
+  about: text().notNull().default(''),
   // Skills the fact proves, by their dictionary name
   skills: text()
     .array()

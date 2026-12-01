@@ -137,7 +137,7 @@ describe('Resumes (database)', () => {
       profileVersion: 3,
       stale: false,
       model: 'gpt-6-luna',
-      promptVersion: 'tailor_resume/v1',
+      promptVersion: 'tailor_resume/v2',
       content: {
         summary: { factIds: [1, 3, 4] },
         experience: [{ roleFactId: 1 }, { roleFactId: 2 }],

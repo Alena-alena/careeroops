@@ -5,7 +5,9 @@ export type FactKind = 'role' | 'project' | 'achievement' | 'education' | 'certi
 export type SkillLevel = 'strong' | 'some' | 'learning'
 export type WorkMode = 'remote' | 'hybrid' | 'office'
 
-export type Fact = { id?: number; kind: FactKind; text: string; skills: string[] }
+// about: a role's project, printed on every resume as written ('' for
+// other kinds)
+export type Fact = { id?: number; kind: FactKind; text: string; about: string; skills: string[] }
 export type Skill = { name: string; level: SkillLevel }
 export type TargetRole = {
   // Set on a saved role; a save replaces roles, so it isn't sent

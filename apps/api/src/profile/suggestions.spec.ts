@@ -58,6 +58,7 @@ describe('newSuggestions', () => {
           {
             id: 1,
             kind: 'role',
+            about: '',
             text: 'Senior frontend engineer — Acme, 2021–2024',
             skills: [],
           },
@@ -176,6 +177,7 @@ describe('newSuggestions and reworded facts', () => {
           {
             id: 1,
             kind: 'project',
+            about: '',
             text: 'Built the Prompt Library across Angular and React (catalog, search, saved prompts)',
             skills: [],
           },

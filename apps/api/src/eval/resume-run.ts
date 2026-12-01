@@ -1,4 +1,4 @@
-// pnpm --filter @careeroops/api eval:resume [--jobs 10] [--prompt tailor_resume/v1 …]
+// pnpm --filter @careeroops/api eval:resume [--jobs 10] [--prompt tailor_resume/v2 …]
 //
 // How well tailored resumes stand on my facts (S2, step 6). Writes a resume
 // for the jobs I'd most likely apply to (the newest with a Ready or Stretch

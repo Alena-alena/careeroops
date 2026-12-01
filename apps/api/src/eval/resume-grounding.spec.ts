@@ -55,8 +55,9 @@ describe('checkResume', () => {
     expect(report.weak).toEqual([]);
     expect(report.misplaced).toEqual([]);
     expect(report.mustHaves).toEqual({ met: 2, of: 2 });
-    // 3 of 4 non-role facts are cited; the meetup isn't
-    expect(report.factsUsed).toEqual({ used: 3, of: 4 });
+    // 2 of 3 projects and achievements are cited; the meetup isn't.
+    // Education is added by code, so it isn't counted
+    expect(report.factsUsed).toEqual({ used: 2, of: 3 });
   });
 
   it('flags a line that says more than its facts', () => {

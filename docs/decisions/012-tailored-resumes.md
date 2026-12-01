@@ -18,6 +18,16 @@ A resume raises the stakes. An assessment is read by me; a resume is read by a r
 - **PDF through the browser's print.** A print stylesheet lays the resume out on A4; "Download PDF" opens the print dialog. No PDF library on the server and nothing new to install. DOCX can come later if a recruiter asks for it.
 - **Cost first, as everywhere.** Tailoring is a button that shows the price of one call before it runs, within the monthly budget. Nothing is tailored automatically.
 
+## Update, 2 Dec 2026: my CV's layout, written for an ATS
+
+The first resumes used the app's own layout. They now follow my own CV, and are written to pass an applicant tracking system:
+
+- **Layout as my CV.** Name, headline, location, email and links (no phone); the summary; TECHNICAL SKILLS in groups ("Frontend: …"); EXPERIENCE by company, each with its project description and its roles ("Title • dates", bullets); EDUCATION last (the university, then "years degree", newest first). No languages section. One column of plain text under standard headings, in Arial, as my CV is; the same layout on screen and in the PDF (`resume-sheet.tsx`).
+- **What changes with the job, and what doesn't.** The model writes only the headline, the summary, the skill groups and each role's bullets (`tailor_resume/v2`). A role's project description is a new field on the role fact (`profile_facts.about`), edited on the Profile page and copied into the resume by code as written; education is copied from its facts the same way.
+- **Years of experience.** The AI service counts them from the role dates and tells the model: "10 with every role; 8 without the oldest role". The summary may state that number or fewer, never more than the roles shown add up to, and only the oldest role may be left out.
+- **Bold.** The model marks the job's key words in `**double asterisks**`, as my CV bolds them; the page prints them bold. An ATS reads bold text like any other.
+- Older resumes keep their stored shape (a flat skills list, education and languages together) and show in the new layout.
+
 ## Alternatives
 
 - **Let the model write freely and review it by hand.** Faster to build; but I would have to check every line of every resume against my memory, which is the work this is meant to save, and the eval could not measure grounding.

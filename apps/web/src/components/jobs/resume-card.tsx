@@ -26,9 +26,11 @@ import {
   type Resume,
   type ResumeContent,
   type ResumeVersion,
+  type SkillGroup,
 } from '@/lib/resumes'
 import { AI_CARD, BTN, BTN_PLAIN, CARD, ICON_BTN, INPUT, SELECT } from '@/lib/styles'
 import { cn } from '@/lib/utils'
+import { ResumeLayout } from '@/components/jobs/resume-sheet'
 
 type FactsById = Map<number, Fact>
 
@@ -255,93 +257,26 @@ function VersionPicker({
 const versionLabel = (v: ResumeVersion, sentId: number | null) =>
   `v${v.version} · ${v.source === 'ai' ? 'by AI' : 'your edit'} · ${formatDate(v.createdAt)}${v.stale ? ' · outdated' : ''}${v.id === sentId ? ' · sent' : ''}`
 
-// The resume as it will look on paper: my contact, then the content. Each
-// line that says something about me shows its facts on hover and focus
+// The resume as it will look on paper (the layout of my own CV). Each line
+// that says something about me shows its facts on hover and focus
 function Sheet({ content, contact, byId }: { content: ResumeContent; contact?: Contact; byId: FactsById }) {
   return (
-    <article className="flex flex-col gap-4 rounded-lg border bg-card px-6 py-5 text-[14px] leading-relaxed shadow-xs">
-      <Head content={content} contact={contact} />
-      <Section title="Summary">
-        <Sourced line={content.summary} byId={byId} />
-      </Section>
-      {content.experience.length > 0 && (
-        <Section title="Experience">
-          {content.experience.map((role) => (
-            <div key={role.roleFactId} className="flex flex-col gap-1">
-              <Sourced
-                line={{ text: '', factIds: [role.roleFactId] }}
-                byId={byId}
-                className="flex flex-wrap items-baseline justify-between gap-x-3"
-              >
-                <span>
-                  <b className="font-semibold">{role.title}</b>
-                  {role.company && <span className="text-muted-foreground"> · {role.company}</span>}
-                </span>
-                <span className="text-[13px] text-muted-foreground">{role.dates}</span>
-              </Sourced>
-              {role.bullets.length > 0 && (
-                <ul className="flex list-disc flex-col gap-0.5 pl-5">
-                  {role.bullets.map((b, i) => (
-                    <li key={i}>
-                      <Sourced line={b} byId={byId} />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
-        </Section>
-      )}
-      {content.skills.length > 0 && (
-        <Section title="Skills">
-          <p>{content.skills.join(' · ')}</p>
-        </Section>
-      )}
-      {content.other.length > 0 && (
-        <Section title="Education and more">
-          <ul className="flex flex-col gap-0.5">
-            {content.other.map((o) => (
-              <li key={o.factId}>
-                <Sourced line={{ text: o.text, factIds: [o.factId] }} byId={byId} />
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+    <article className="rounded-lg border bg-card px-6 py-5 shadow-xs">
+      <ResumeLayout
+        content={content}
+        contact={contact}
+        line={(line, text) => (
+          <Sourced line={line} byId={byId}>
+            {text}
+          </Sourced>
+        )}
+        role={(r, header) => (
+          <Sourced line={{ text: '', factIds: [r.roleFactId] }} byId={byId} className="block">
+            {header}
+          </Sourced>
+        )}
+      />
     </article>
-  )
-}
-
-// On screen a link shows its name; on paper its address, since a printed
-// "LinkedIn" leads nowhere
-function Head({ content, contact, print }: { content: ResumeContent; contact?: Contact; print?: boolean }) {
-  const reach = [contact?.email, contact?.phone, contact?.location].filter(Boolean)
-  return (
-    <header className="flex flex-col gap-0.5">
-      {contact?.fullName && <h3 className="font-heading text-[22px] leading-tight">{contact.fullName}</h3>}
-      {content.headline && <p className="font-semibold text-muted-foreground">{content.headline}</p>}
-      {(reach.length > 0 || (contact?.links.length ?? 0) > 0) && (
-        <p className="flex flex-wrap gap-x-3 text-[13px] text-muted-foreground">
-          {reach.map((r) => (
-            <span key={r}>{r}</span>
-          ))}
-          {contact?.links.map((l) => (
-            <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="text-primary">
-              {print ? l.url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '') : l.label}
-            </a>
-          ))}
-        </p>
-      )}
-    </header>
-  )
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-1.5">
-      <h4 className="border-b pb-1 text-[12px] font-bold tracking-[.06em] text-muted-foreground uppercase">{title}</h4>
-      {children}
-    </section>
   )
 }
 
@@ -411,7 +346,14 @@ function Editor({
   onDone: (saved: Resume | null) => void
 }) {
   const [draft, setDraft] = useState<ResumeContent>(() => structuredClone(resume.content))
-  const [skills, setSkills] = useState(resume.content.skills.join(', '))
+  // Grouped as "Frontend: TypeScript, Angular", one group a line; a resume
+  // made before groups keeps its one comma-separated list
+  const grouped = Boolean(resume.content.skillGroups?.length)
+  const [skills, setSkills] = useState(
+    grouped
+      ? resume.content.skillGroups!.map((g) => `${g.name}: ${g.skills.join(', ')}`).join('\n')
+      : resume.content.skills.join(', '),
+  )
   const save = useMutation({
     mutationFn: (content: ResumeContent) => saveResumeEdit(jobId, resume.id, content),
     onSuccess: (saved) => onDone(saved),
@@ -422,15 +364,19 @@ function Editor({
       change(next)
       return next
     })
+  const groups = grouped ? skillLines(skills) : undefined
   const content: ResumeContent = {
     ...draft,
-    skills: [...new Set(skills.split(',').map((s) => s.trim()).filter(Boolean))],
+    ...(groups ? { skillGroups: groups } : {}),
+    skills: groups ? groups.flatMap((g) => g.skills) : list(skills),
   }
   const problem = !content.summary.text.trim()
     ? 'The summary is empty'
-    : content.experience.some((r) => r.bullets.some((b) => !b.text.trim()))
-      ? 'A bullet is empty: write it or take it out'
-      : null
+    : groups?.some((g) => !g.name || g.name.length > 40)
+      ? 'Each skills line needs a short group name before the colon'
+      : content.experience.some((r) => r.bullets.some((b) => !b.text.trim()))
+        ? 'A bullet is empty: write it or take it out'
+        : null
   const unchanged = JSON.stringify(content) === JSON.stringify(resume.content)
 
   return (
@@ -451,6 +397,23 @@ function Editor({
           onChange={(e) => edit((d) => void (d.summary.text = e.target.value))}
         />
       </Field>
+      {grouped ? (
+        <Field label="Technical skills, one group a line: “Frontend: TypeScript, Angular”">
+          <textarea
+            className={cn(INPUT, 'min-h-[120px] resize-y')}
+            value={skills}
+            onChange={(e) => setSkills(e.target.value)}
+          />
+        </Field>
+      ) : (
+        <Field label="Skills, comma separated">
+          <input className={INPUT} value={skills} onChange={(e) => setSkills(e.target.value)} />
+        </Field>
+      )}
+      <p className="text-[12.5px] text-faint">
+        **Words between double asterisks** print in bold. The header, each project’s description and your education
+        are the same on every resume: change them in Profile.
+      </p>
       {draft.experience.map((role, r) => (
         <fieldset key={role.roleFactId} className="flex flex-col gap-2">
           <legend className="mb-1.5 font-semibold">
@@ -485,30 +448,6 @@ function Editor({
           {role.bullets.length === 0 && <p className="text-[13px] text-faint">No bullets: the role is listed alone.</p>}
         </fieldset>
       ))}
-      <Field label="Skills, comma separated">
-        <input className={INPUT} value={skills} onChange={(e) => setSkills(e.target.value)} />
-      </Field>
-      {draft.other.length > 0 && (
-        <Field label="Education and more">
-          <ul className="flex flex-col gap-1">
-            {draft.other.map((o, i) => (
-              <li key={o.factId} className="flex items-center justify-between gap-2">
-                <span>{o.text}</span>
-                <IconTip label="Take this line out">
-                  <button
-                    type="button"
-                    className={cn(ICON_BTN, 'hover:text-bad')}
-                    aria-label={`Take ${o.text} out`}
-                    onClick={() => edit((d) => void d.other.splice(i, 1))}
-                  >
-                    <X className="size-4" aria-hidden />
-                  </button>
-                </IconTip>
-              </li>
-            ))}
-          </ul>
-        </Field>
-      )}
       {(problem || save.isError) && (
         <p role="alert" className="text-sm text-bad">
           {problem ?? (save.error instanceof ApiError ? save.error.message : 'Could not reach the API.')} Nothing was
@@ -558,46 +497,7 @@ function SourceNote({ ids, byId }: { ids: number[]; byId: FactsById }) {
 function PrintCopy({ content, contact }: { content: ResumeContent; contact?: Contact }) {
   return createPortal(
     <div id="resume-print">
-      <Head content={content} contact={contact} print />
-      <Section title="Summary">
-        <p>{content.summary.text}</p>
-      </Section>
-      {content.experience.length > 0 && (
-        <Section title="Experience">
-          {content.experience.map((role) => (
-            <div key={role.roleFactId} className="resume-role">
-              <p className="flex justify-between gap-3">
-                <span>
-                  <b>{role.title}</b>
-                  {role.company && ` · ${role.company}`}
-                </span>
-                <span>{role.dates}</span>
-              </p>
-              {role.bullets.length > 0 && (
-                <ul className="list-disc pl-5">
-                  {role.bullets.map((b, i) => (
-                    <li key={i}>{b.text}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
-        </Section>
-      )}
-      {content.skills.length > 0 && (
-        <Section title="Skills">
-          <p>{content.skills.join(' · ')}</p>
-        </Section>
-      )}
-      {content.other.length > 0 && (
-        <Section title="Education and more">
-          <ul>
-            {content.other.map((o) => (
-              <li key={o.factId}>{o.text}</li>
-            ))}
-          </ul>
-        </Section>
-      )}
+      <ResumeLayout content={content} contact={contact} />
     </div>,
     document.body,
   )
@@ -627,3 +527,17 @@ function resumeError(err: unknown): string {
   return aiCallError(err, 'Writing the resume')
 }
 
+
+const list = (text: string) => [...new Set(text.split(',').map((s) => s.trim()).filter(Boolean))]
+
+// "Frontend: TypeScript, Angular" lines as groups; a line with no skills
+// after its colon is left out
+function skillLines(text: string): SkillGroup[] {
+  return text
+    .split('\n')
+    .map((line) => {
+      const at = line.indexOf(':')
+      return { name: line.slice(0, Math.max(at, 0)).trim(), skills: list(line.slice(at + 1)) }
+    })
+    .filter((g) => g.skills.length)
+}

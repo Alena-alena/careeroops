@@ -1,11 +1,14 @@
 import { z } from 'zod';
 
 // A resume tailored to one job (S2), as stored in resumes.content and as the
-// page edits it. Every line that says something about me points at the
-// profile facts it comes from (factIds), so the page can show its sources
-// and code can check that nothing in it is invented. My contact details are
-// not part of it: they come from resume_contact when the resume is shown or
-// printed, and never go to the model.
+// page edits it, laid out as my own CV: headline, summary, skills in groups,
+// experience by company, education. Every line that says something about me
+// points at the profile facts it comes from (factIds), so the page can show
+// its sources and code can check that nothing in it is invented. What never
+// changes with the job is copied from my profile by code, not written by
+// the model: each role's project description and my education. My contact
+// details are not part of it: they come from resume_contact when the resume
+// is shown or printed, and never go to the model.
 
 const factIds = z.array(z.number().int().positive()).max(8);
 
@@ -23,16 +26,25 @@ export const experienceSchema = z.object({
   title: z.string().trim().max(160),
   company: z.string().trim().max(160),
   dates: z.string().trim().max(80),
+  // The project, as the role fact's "about" says (absent in resumes made
+  // before it existed)
+  about: z.string().trim().max(1_000).optional(),
   bullets: z
     .array(groundedLineSchema.extend({ factIds: factIds.min(1) }))
     .max(10),
 });
 
-// Education, certifications and spoken languages: shown as the fact says
+// My education, as the fact says, newest first. Resumes made before 2 Dec
+// 2026 hold certifications and languages here too
 export const otherSchema = z.object({
   kind: z.enum(['education', 'certification', 'language']),
   text: z.string().trim().min(1).max(300),
   factId: z.number().int().positive(),
+});
+
+export const skillGroupSchema = z.object({
+  name: z.string().trim().min(1).max(40),
+  skills: z.array(z.string().trim().min(1).max(100)).min(1).max(15),
 });
 
 export const resumeContentSchema = z.object({
@@ -40,13 +52,18 @@ export const resumeContentSchema = z.object({
   headline: z.string().trim().max(160),
   summary: groundedLineSchema,
   experience: z.array(experienceSchema).max(15),
-  // Most relevant to the job first; names from my skills
-  skills: z.array(z.string().trim().min(1).max(100)).max(40),
+  // "Frontend: TypeScript, Angular…", the job's first (absent in resumes
+  // made before 2 Dec 2026, which have only the flat list)
+  skillGroups: z.array(skillGroupSchema).max(8).optional(),
+  // Every skill in the resume, most relevant to the job first; names from my
+  // skills. With groups, the groups' skills in their order
+  skills: z.array(z.string().trim().min(1).max(100)).max(60),
   other: z.array(otherSchema).max(20),
 });
 
 export type ResumeContent = z.infer<typeof resumeContentSchema>;
 export type GroundedLine = z.infer<typeof groundedLineSchema>;
+export type SkillGroup = z.infer<typeof skillGroupSchema>;
 
 // Every fact id the resume cites, to check against the profile
 export function citedFactIds(content: ResumeContent): Set<number> {

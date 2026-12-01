@@ -24,6 +24,7 @@ const content: ResumeContent = {
       ],
     },
   ],
+  skillGroups: [{ name: 'Frontend', skills: ['Angular', 'React'] }],
   skills: ['Angular', 'React'],
   other: [{ kind: 'education', text: 'MSc Computer Science', factId: 9 }],
 };
@@ -40,5 +41,11 @@ describe('resume content', () => {
     bad.experience[0].bullets[0].factIds = [];
     expect(resumeContentSchema.safeParse(bad).success).toBe(false);
     expect(resumeContentSchema.safeParse(content).success).toBe(true);
+  });
+
+  it('still reads a resume made before skill groups and projects', () => {
+    const old = structuredClone(content);
+    delete old.skillGroups;
+    expect(resumeContentSchema.safeParse(old).success).toBe(true);
   });
 });

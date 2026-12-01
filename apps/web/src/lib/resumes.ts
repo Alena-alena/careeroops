@@ -10,14 +10,21 @@ export type ResumeRole = {
   title: string
   company: string
   dates: string
+  // The project, from my profile as written (absent in older resumes)
+  about?: string
   bullets: GroundedLine[]
 }
+export type SkillGroup = { name: string; skills: string[] }
 export type ResumeOther = { kind: 'education' | 'certification' | 'language'; text: string; factId: number }
 export type ResumeContent = {
   headline: string
   summary: GroundedLine
   experience: ResumeRole[]
+  // "Frontend: TypeScript, Angular…" (absent in resumes made before 2 Dec
+  // 2026); skills is every skill in their order
+  skillGroups?: SkillGroup[]
   skills: string[]
+  // My education, newest first (older resumes: languages too)
   other: ResumeOther[]
 }
 

@@ -15,28 +15,56 @@ import {
 } from './resumes.repository.js';
 
 // The model's answer (snake_case, as the AI service speaks) as the resume is
-// stored and edited
-export function toContent(r: TailoredResume): ResumeContent {
+// stored and edited, with what never changes with the job copied from my
+// profile as I wrote it: each role's project and my education
+export function toContent(
+  r: TailoredResume,
+  facts: ProfileForFit['facts'],
+): ResumeContent {
+  const about = new Map(facts.map((f) => [f.id, f.about.trim()]));
+  const skillGroups = r.skill_groups
+    .map((g) => ({
+      name: g.name.trim(),
+      skills: g.skills.map((s) => s.trim()).filter(Boolean),
+    }))
+    .filter((g) => g.name && g.skills.length);
   return {
     headline: r.headline.trim(),
     summary: { text: r.summary.text.trim(), factIds: r.summary.fact_ids },
+    skillGroups,
+    skills: skillGroups.flatMap((g) => g.skills),
     experience: r.experience.map((e) => ({
       roleFactId: e.role_fact_id,
       title: e.title.trim(),
       company: e.company.trim(),
       dates: e.dates.trim(),
+      about: about.get(e.role_fact_id) ?? '',
       bullets: e.bullets.map((b) => ({
         text: b.text.trim(),
         factIds: b.fact_ids,
       })),
     })),
-    skills: r.skills.map((s) => s.trim()),
-    other: r.other.map((o) => ({
-      kind: o.kind,
-      text: o.text.trim(),
-      factId: o.fact_id,
-    })),
+    other: education(facts),
   };
+}
+
+// The last year a fact states ("2016–2018" is 2018); 0 for none
+const lastYear = (text: string) =>
+  Math.max(0, ...(text.match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number));
+
+// My education as I wrote it, the latest first (as my CV lists it); the
+// same on every resume
+export function education(
+  facts: ProfileForFit['facts'],
+): ResumeContent['other'] {
+  return facts
+    .filter((f) => f.kind === 'education')
+    .map((f) => ({
+      kind: 'education' as const,
+      text: f.text.trim(),
+      factId: f.id,
+    }))
+    .sort((a, b) => lastYear(b.text) - lastYear(a.text));
 }
 
 // What an edit may not do: cite a fact I don't have, put a section on a
@@ -108,7 +136,7 @@ export class ResumeService {
         call,
         jobId,
         profile.version,
-        toContent(resume),
+        toContent(resume, profile.facts),
       );
       if (!saved) throw new NotFoundException(`Job ${jobId} not found`);
       return saved;

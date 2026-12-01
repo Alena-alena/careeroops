@@ -19,7 +19,7 @@ export type ProfileView = {
   workModes: ('remote' | 'hybrid' | 'office')[];
   countries: string[];
   language: string;
-  facts: Pick<Fact, 'id' | 'kind' | 'text' | 'skills'>[];
+  facts: Pick<Fact, 'id' | 'kind' | 'text' | 'about' | 'skills'>[];
   skills: { name: string; level: 'strong' | 'some' | 'learning' }[];
   roles: Omit<Role, 'position'>[];
 };
@@ -30,7 +30,11 @@ export type ProfileInput = Omit<
   ProfileView,
   'version' | 'updatedAt' | 'facts' | 'roles'
 > & {
-  facts: (Pick<Fact, 'kind' | 'text' | 'skills'> & { id?: number })[];
+  // about may be left out (a CV suggestion, an older caller): none
+  facts: (Pick<Fact, 'kind' | 'text' | 'skills'> & {
+    id?: number;
+    about?: string;
+  })[];
   roles: Omit<Role, 'id' | 'position'>[];
 };
 
@@ -46,7 +50,7 @@ export function modelView(
   p: Pick<ProfileView, 'facts' | 'skills' | 'roles'>,
 ): string {
   return JSON.stringify([
-    p.facts.map((f) => [f.kind, f.text, f.skills]),
+    p.facts.map((f) => [f.kind, f.text, f.about, f.skills]),
     p.skills.map((s) => [s.name, s.level]),
     p.roles.map((r) => [r.title, r.level ?? '']),
   ]);
@@ -66,6 +70,7 @@ export class ProfileRepository {
           id: profileFacts.id,
           kind: profileFacts.kind,
           text: profileFacts.text,
+          about: profileFacts.about,
           skills: profileFacts.skills,
         })
         .from(profileFacts)
@@ -143,6 +148,8 @@ export class ProfileRepository {
         const values = {
           kind: fact.kind,
           text: fact.text,
+          // Only a role has a project to describe
+          about: fact.kind === 'role' ? (fact.about ?? '') : '',
           skills: fact.skills,
           position,
         };
