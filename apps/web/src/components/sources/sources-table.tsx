@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
-import { ICON_BTN, INPUT, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
+import { CARD, ICON_BTN, INPUT, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 import { AGGREGATORS, boardLabel, deleteSource, PROVIDER_NAME, searchWhere, searchWords, setPaused, sourcesKey, syncSource, type Source } from '@/lib/sources'
 
@@ -292,32 +292,25 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
     // A long list scrolls in its own box under a header that stays, so it
     // reads as a table you can scroll: the searches and Add sources stay
     // within reach instead of pages below
-    <div className="overflow-hidden rounded-lg border bg-card">
-      {/* Two kinds of source, told apart here: one company's own board, or a
-          saved search on a job site that lists many companies */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3">
+    // A section like the others on the page: its title, then finding a
+    // source (search on the left, its kind on the right), then the list
+    <section className={cn(CARD, 'gap-3')} aria-labelledby="your-sources-title">
+      <div className="flex flex-col gap-1">
         <div className="flex items-center gap-2">
-          <div className={SEG} role="group" aria-label="Show sources">
-            {KINDS.map(([k, label]) => (
-              <button
-                key={k}
-                type="button"
-                aria-pressed={kind === k}
-                className={cn(SEG_ITEM, kind === k && SEG_ON)}
-                onClick={() => setKind(k)}
-              >
-                {label} <span className="text-faint tabular-nums">{count(k)}</span>
-              </button>
-            ))}
-          </div>
+          <h2 id="your-sources-title" className="text-[17px]">
+            Your sources
+          </h2>
           <InfoTip label="Companies and job-site searches">
-            A company is one company’s own job board on its hiring system (Greenhouse, Lever, Ashby, Personio,
-            Teamtailor, Workable): every job it lists is that company’s. A job-site search is a saved search on an
-            aggregator such as Himalayas, which lists jobs from many companies: the radar runs it every day and takes
-            what matches its keywords, country and level.
+            Two kinds of source. A company is one company’s own job board on its hiring system (Greenhouse, Lever,
+            Ashby, Personio, Teamtailor, Workable): every job it lists is that company’s. A job-site search is a saved
+            search on an aggregator such as Himalayas, which lists jobs from many companies: the radar runs it every
+            day and takes what matches its keywords, country and level.
           </InfoTip>
         </div>
-        <label className="relative w-full max-w-64">
+        <p className="text-sm text-muted-foreground">What the radar checks every day: company boards and searches on job sites.</p>
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <label className="relative w-full max-w-72">
           <span className="sr-only">Find a source</span>
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-faint" aria-hidden />
           <input
@@ -328,7 +321,21 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
             className={cn(INPUT, 'w-full pl-8')}
           />
         </label>
+        <div className={SEG} role="group" aria-label="Show sources">
+          {KINDS.map(([k, label]) => (
+            <button
+              key={k}
+              type="button"
+              aria-pressed={kind === k}
+              className={cn(SEG_ITEM, kind === k && SEG_ON)}
+              onClick={() => setKind(k)}
+            >
+              {label} <span className="text-faint tabular-nums">{count(k)}</span>
+            </button>
+          ))}
+        </div>
       </div>
+    <div className="overflow-hidden rounded-lg border bg-card">
       <div aria-hidden className="flex flex-wrap items-center gap-x-5 border-b bg-card px-4 py-2.5 max-md:hidden">
         <span className={cn(HEAD, COL_WHAT)}>Board or search</span>
         <span className={cn(HEAD, COL_STATUS)}>Jobs and last sync</span>
@@ -354,5 +361,6 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
       ))}
     </ul>
     </div>
+    </section>
   )
 }
