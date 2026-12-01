@@ -5,7 +5,7 @@ import type { GroundedLine, ResumeContent, ResumeRole } from '@/lib/resumes'
 // A tailored resume laid out as my own CV (the first one I uploaded): name,
 // headline, location, email and links; the summary; TECHNICAL SKILLS in
 // groups; EXPERIENCE by company, each with its project and its roles; and
-// EDUCATION. One column of plain text with standard headings, so an ATS
+// EDUCATION, and LANGUAGES only when the job asks for one. One column of plain text with standard headings, so an ATS
 // reads every part. The screen and the PDF share it: on screen each line
 // that says something about me shows its facts on hover (`line`).
 
@@ -102,6 +102,15 @@ export function ResumeLayout({
               </div>
             )
           })}
+        </Section>
+      )}
+
+      {/* Only when the job asks for a language other than English */}
+      {(content.languages?.length ?? 0) > 0 && (
+        <Section title="Languages">
+          {content.languages!.map((l) => (
+            <p key={l.factId}>{line({ text: l.text, factIds: [l.factId] }, l.text)}</p>
+          ))}
         </Section>
       )}
     </div>

@@ -42,6 +42,8 @@ export const otherSchema = z.object({
   factId: z.number().int().positive(),
 });
 
+const factId = z.number().int().positive();
+
 export const skillGroupSchema = z.object({
   name: z.string().trim().min(1).max(40),
   skills: z.array(z.string().trim().min(1).max(100)).min(1).max(15),
@@ -59,6 +61,12 @@ export const resumeContentSchema = z.object({
   // skills. With groups, the groups' skills in their order
   skills: z.array(z.string().trim().min(1).max(100)).max(60),
   other: z.array(otherSchema).max(20),
+  // My language facts, only when the job asks for a language other than
+  // English (Polish, German…); absent otherwise and in older resumes
+  languages: z
+    .array(z.object({ text: z.string().trim().min(1).max(300), factId }))
+    .max(5)
+    .optional(),
 });
 
 export type ResumeContent = z.infer<typeof resumeContentSchema>;
@@ -73,5 +81,6 @@ export function citedFactIds(content: ResumeContent): Set<number> {
     for (const b of role.bullets) for (const id of b.factIds) ids.add(id);
   }
   for (const o of content.other) ids.add(o.factId);
+  for (const l of content.languages ?? []) ids.add(l.factId);
   return ids;
 }

@@ -6,7 +6,11 @@ import {
 } from '@nestjs/common';
 import { AiService, type FitEstimate } from '../ai/ai.service.js';
 import type { TailoredResume } from '../ai/extraction.js';
-import { FitRepository, type ProfileForFit } from '../ai/fit.repository.js';
+import {
+  FitRepository,
+  type JobToAssess,
+  type ProfileForFit,
+} from '../ai/fit.repository.js';
 import { citedFactIds, type ResumeContent } from './resume-content.js';
 import {
   ResumesRepository,
@@ -20,7 +24,12 @@ import {
 export function toContent(
   r: TailoredResume,
   facts: ProfileForFit['facts'],
+  job: Pick<JobToAssess, 'title' | 'extraction'>,
 ): ResumeContent {
+  const asked = askedLanguages(job);
+  const languages = facts
+    .filter((f) => f.kind === 'language' && asked.some((l) => names(f.text, l)))
+    .map((f) => ({ text: f.text.trim(), factId: f.id }));
   const about = new Map(facts.map((f) => [f.id, f.about.trim()]));
   const skillGroups = r.skill_groups
     .map((g) => ({
@@ -45,7 +54,56 @@ export function toContent(
       })),
     })),
     other: education(facts),
+    ...(languages.length ? { languages } : {}),
   };
+}
+
+// Spoken languages a posting may ask for. English is the working language
+// of every job I apply to, so asking for it is no reason to list mine
+const LANGUAGES = [
+  'Polish',
+  'German',
+  'French',
+  'Spanish',
+  'Italian',
+  'Portuguese',
+  'Dutch',
+  'Ukrainian',
+  'Russian',
+  'Czech',
+  'Slovak',
+  'Romanian',
+  'Hungarian',
+  'Swedish',
+  'Danish',
+  'Norwegian',
+  'Finnish',
+  'Lithuanian',
+  'Latvian',
+  'Estonian',
+  'Turkish',
+  'Hebrew',
+  'Arabic',
+  'Japanese',
+  'Chinese',
+];
+
+const names = (text: string, word: string) =>
+  new RegExp(`\\b${word}\\b`, 'i').test(text);
+
+// The languages other than English the job names: in its title, its
+// summary or its required and nice-to-have skills
+export function askedLanguages(
+  job: Pick<JobToAssess, 'title' | 'extraction'>,
+): string[] {
+  const e = job.extraction;
+  const text = [
+    job.title,
+    e.summary,
+    ...e.must_have.flat(),
+    ...e.nice_to_have.flat(),
+  ].join(' ');
+  return LANGUAGES.filter((l) => names(text, l));
 }
 
 // The last year a fact states ("2016–2018" is 2018); 0 for none
@@ -89,6 +147,12 @@ export function editProblem(
       return `Role ${e.roleFactId} has two sections`;
     }
     roles.add(e.roleFactId);
+  }
+  for (const l of content.languages ?? []) {
+    const kind = byId.get(l.factId)!.kind;
+    if (kind !== 'language') {
+      return `Fact ${l.factId} is ${kind}, not a language`;
+    }
   }
   for (const o of content.other) {
     const kind = byId.get(o.factId)!.kind;
@@ -136,7 +200,7 @@ export class ResumeService {
         call,
         jobId,
         profile.version,
-        toContent(resume, profile.facts),
+        toContent(resume, profile.facts, job),
       );
       if (!saved) throw new NotFoundException(`Job ${jobId} not found`);
       return saved;

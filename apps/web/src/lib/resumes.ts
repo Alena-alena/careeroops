@@ -26,6 +26,8 @@ export type ResumeContent = {
   skills: string[]
   // My education, newest first (older resumes: languages too)
   other: ResumeOther[]
+  // My languages, only when the job asks for one other than English
+  languages?: { text: string; factId: number }[]
 }
 
 export type ResumeVersion = {

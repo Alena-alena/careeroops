@@ -1,8 +1,8 @@
 import example from '../ai/tailor-resume.example.json' with { type: 'json' };
-import type { TailoredResume } from '../ai/extraction.js';
+import type { JobExtraction, TailoredResume } from '../ai/extraction.js';
 import { editBody } from './resume.controller.js';
 import { resumeContentSchema } from './resume-content.js';
-import { editProblem, toContent } from './resume.service.js';
+import { askedLanguages, editProblem, toContent } from './resume.service.js';
 
 const fact = (id: number, kind: string, text: string, about = '') => ({
   id,
@@ -21,7 +21,20 @@ const facts = [
   fact(7, 'language', 'Ukrainian, English, Polish'),
 ];
 
-const content = toContent(example.resume as TailoredResume, facts);
+const extraction: JobExtraction = {
+  role_family: 'frontend',
+  level: ['senior'],
+  work_mode: 'remote',
+  allowed_countries: [],
+  allowed_regions: ['EU'],
+  salary: null,
+  must_have: [['Angular'], ['English']],
+  nice_to_have: [],
+  summary: 'Senior Angular role.',
+};
+const job = { title: 'Senior Angular Developer', extraction };
+
+const content = toContent(example.resume as TailoredResume, facts, job);
 
 describe('toContent', () => {
   it('turns the model answer into a valid stored resume, sources kept', () => {
@@ -56,8 +69,34 @@ it('keeps a section the model left without a title editable', () => {
   const r = structuredClone(example.resume) as TailoredResume;
   r.experience[0].title = '';
   expect(
-    editBody.safeParse({ basedOnId: 1, content: toContent(r, facts) }).success,
+    editBody.safeParse({ basedOnId: 1, content: toContent(r, facts, job) })
+      .success,
   ).toBe(true);
+});
+
+describe('languages', () => {
+  it('are left out when the job asks for none, or only for English', () => {
+    expect(askedLanguages(job)).toEqual([]);
+    expect(content.languages).toBeUndefined();
+  });
+
+  it('are listed when the job asks for one I speak', () => {
+    const polish = {
+      title: 'Frontend Developer',
+      extraction: { ...extraction, nice_to_have: [['Polish']] },
+    };
+    expect(askedLanguages(polish)).toEqual(['Polish']);
+    const r = toContent(example.resume as TailoredResume, facts, polish);
+    expect(r.languages).toEqual([
+      { text: 'Ukrainian, English, Polish', factId: 7 },
+    ]);
+    // German I don't speak: nothing to list
+    const german = { ...polish, title: 'Frontend Developer (German C1)' };
+    expect(
+      toContent(example.resume as TailoredResume, facts.slice(0, 6), german)
+        .languages,
+    ).toBeUndefined();
+  });
 });
 
 describe('editProblem', () => {
