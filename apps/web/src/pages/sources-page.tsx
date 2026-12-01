@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useRadar } from '@/hooks/use-radar'
 import { duration, nextRunAt, syncedAt } from '@/lib/format'
-import type { RadarLatest } from '@/lib/radar'
+import { radarProblem, runTone, type RadarLatest } from '@/lib/radar'
 import { fetchImport, fetchSources, importKey, sourcesKey } from '@/lib/sources'
 import { CARD } from '@/lib/styles'
 import { cn } from '@/lib/utils'
@@ -56,7 +56,7 @@ export function SourcesPage() {
             {radar.latest && !radar.latest.nextAt
               ? 'Company job boards the radar checks when you press Sync all now.'
               : 'Company job boards the radar checks every day.'}
-            {radar.latest && ` ${runLine(radar.latest)}`}
+            {radar.latest && <span className={runTone(radarProblem(radar.latest.run, data))}> {runLine(radar.latest)}</span>}
           </p>
         </div>
         {!empty && (

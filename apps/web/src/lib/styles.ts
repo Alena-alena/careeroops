@@ -61,9 +61,12 @@ export const MAIN_PAD_X = 'px-[max(16px,min(36px,4vw))]'
 export const MAIN_BLEED_X = '-mx-[max(16px,min(36px,4vw))]'
 
 // .nav a: a row of the sidebar menu, 8px 10px, an icon 10px from its label.
-// Collapsed to the rail it is a 35px square around the icon (.side.rail .nav a)
+// Collapsed to the rail it keeps its size; the rail clips it to the icon
 export const SIDE_ROW =
-  'h-auto gap-2.5 rounded-[8px] px-2.5 py-2 leading-normal [&_svg]:size-[17px] group-data-[collapsible=icon]:size-[35px]! group-data-[collapsible=icon]:p-[9px]!'
+  // Collapsed, a row keeps its size and padding and just gets narrower with
+  // the sidebar: the label is clipped (no ellipsis) instead of the row
+  // snapping to a 35px square, so nothing jumps while the width animates
+  'h-auto gap-2.5 rounded-[8px] px-2.5 py-2 leading-normal [&_svg]:size-[17px] group-data-[collapsible=icon]:h-auto! group-data-[collapsible=icon]:w-full! group-data-[collapsible=icon]:px-2.5! group-data-[collapsible=icon]:py-2! [&>span:last-child]:text-clip [&_span]:whitespace-nowrap'
 // .navtoggle: the quieter rows at the foot of the sidebar (status, theme, Collapse)
 export const SIDE_FOOT_ROW = `${SIDE_ROW} text-[13px] text-faint hover:bg-muted hover:text-foreground data-open:hover:bg-muted data-open:hover:text-foreground`
 // The prototype draws its icons with a 1.8 stroke

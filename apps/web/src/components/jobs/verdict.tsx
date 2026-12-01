@@ -19,7 +19,7 @@ export function VerdictPill({ verdict, stale }: { verdict: FitVerdict; stale?: b
   return (
     <span
       title={VERDICT_HELP[verdict] + (stale ? ' Made before your profile or the job last changed.' : '')}
-      className={cn(PILL, VERDICT_TONE[verdict], stale && 'opacity-70')}
+      className={cn(PILL, VERDICT_TONE[verdict])}
     >
       {VERDICT_NAME[verdict]}
       {stale && <span className="font-normal">· outdated</span>}
@@ -64,7 +64,7 @@ export function AiSummary({ fit }: { fit: FitSummary }) {
 export function MustHaves({ fit }: { fit: FitSummary }) {
   if (!fit.mustTotal) return null
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-muted-foreground">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted-foreground">
       <span>
         <b className="text-foreground tabular-nums">
           {fit.mustMet} of {fit.mustTotal}
