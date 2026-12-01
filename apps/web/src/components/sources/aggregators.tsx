@@ -136,7 +136,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
           <div className="flex flex-wrap gap-1.5">
             {searches.map((s) => (
               <span key={s.id} className={cn(PILL, 'bg-ok-bg font-normal text-ok')}>
-                ✓ {searchLabel(s.boardId)}
+                ✓ {PRESETS.find(([, pq, ps]) => s.boardId === presetBoardId(pq, ps))?.[0].concat(' · PL') ?? searchLabel(s.boardId)}
               </span>
             ))}
           </div>

@@ -181,7 +181,10 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
           </label>
           {/* Icon buttons, as for edit and remove elsewhere */}
           <div className="flex gap-1">
-            <IconTip label="Sync now: read this board again">
+            {/* The tooltip on a span: a disabled button gets no pointer
+                events, and a paused source should still say why it can't sync */}
+            <IconTip label={source.paused ? 'Paused: turn Watching on to sync' : 'Sync now: read this board again'}>
+            <span className="inline-flex">
             <button
               type="button"
               className={cn(ICON_BTN, 'disabled:opacity-40')}
@@ -194,6 +197,7 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
             >
               <RefreshCw className={cn('size-4', sync.isPending && 'animate-spin')} aria-hidden />
             </button>
+            </span>
             </IconTip>
             <IconTip label="Delete this source">
             <button
