@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
 import { CARD, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
 import { cn } from '@/lib/utils'
@@ -140,7 +139,7 @@ const toLines = (text: string) =>
 // The prototype's estimate as you paste: right here up to 50, in the
 // background up to 1000
 function estimate(n: number): string {
-  if (n === 0) return 'Paste at least one link.'
+  if (n === 0) return ''
   if (n > BACKGROUND_MAX)
     return `${n} links: the limit is ${BACKGROUND_MAX} at a time. Split the list and check the rest after.`
   if (n <= BATCH_MAX) return `${n} ${n === 1 ? 'link' : 'links'} · ${timeFor(n)} to check, right here`
@@ -300,22 +299,14 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
           </Button>
         )}
       </div>
-      <div className="flex items-center gap-1.5">
-        <label htmlFor="links" className="font-semibold">
-          Paste one link or a whole list, one per line
-        </label>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button variant="link" aria-label="How long checking takes">
-              ⓘ How long does it take?
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-72">{TIMING_TIP}</TooltipContent>
-        </Tooltip>
-      </div>
+      {/* One sentence on what to do; how it works is folded away below */}
+      <label htmlFor="links" className="text-sm text-muted-foreground">
+        Paste a company’s careers link or just its name, one per line. <b className="font-semibold text-foreground">Check</b>{' '}
+        finds each company’s job board; then you tick the ones to add. Nothing is saved before that.
+      </label>
       <Textarea
         id="links"
-        rows={7}
+        rows={5}
         value={text}
         onChange={(e) => setText(e.target.value)}
         disabled={busy}
@@ -342,10 +333,6 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
           </StableLabel>
         </Button>
       </div>
-      <p className="text-[12.5px] text-faint">
-        Greenhouse, Lever, Ashby, Personio, Teamtailor and Workable links, company names and sites can be mixed. Nothing is saved until you tick rows
-        and press Add.
-      </p>
       {checkError && (
         <p role="alert" className="text-sm text-bad">
           {checkError instanceof ApiError ? checkError.message : 'Could not reach the API'}
@@ -493,8 +480,11 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
       {/* The prototype's details.explain and .steps */}
       {/* Block, not flex: a flex gap would count the hidden steps' box too and
           leave more room under the summary than above it while closed */}
-      <details className="rounded-[10px] bg-muted px-4 py-3 text-muted-foreground">
-        <summary className="cursor-pointer font-semibold text-foreground">What the check does for each link</summary>
+      <details className="text-[13px] text-muted-foreground">
+        <summary className="cursor-pointer text-primary">How the check works</summary>
+        <p className="mt-1.5">
+          It knows Greenhouse, Lever, Ashby, Personio, Teamtailor and Workable boards. {TIMING_TIP}
+        </p>
         <ol className="mt-1.5 flex flex-col">
           {STEPS.map(([title, detail], i) => (
             <li key={title} className="grid grid-cols-[26px_minmax(0,1fr)] gap-2.5 border-t py-[9px] first:border-t-0">

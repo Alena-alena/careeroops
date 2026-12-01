@@ -16,7 +16,7 @@ import {
   type BatchItem,
   type Source,
 } from '@/lib/sources'
-import { BTN_PLAIN, BTN_SM, CARD, INPUT, LINK_BTN, PILL, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
+import { BTN_PLAIN, BTN_SM, CARD, INPUT, PILL, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The API refuses wider searches (MAX_SEARCH_JOBS in himalayas.adapter.ts):
@@ -115,22 +115,16 @@ export function Aggregators({ sources }: { sources: Source[] }) {
 
   return (
     <section className={CARD}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-[17px]">Aggregators</h2>
-        <span className="text-sm text-faint">Job boards that collect postings from many companies</span>
-      </div>
       <div className="flex flex-col gap-1">
-        <div className="flex items-center gap-2">
-          <b className="font-semibold">Himalayas</b>
-          <span className={cn(PILL, 'bg-ok-bg text-ok')}>Supported</span>
-        </div>
-        <span className="text-sm text-faint">
-          {searches.length
-            ? `${searches.length} ${searches.length === 1 ? 'search' : 'searches'} on the radar`
-            : 'None on the radar yet'}{' '}
-          · remote jobs, read as a saved search; pick one to add it, or make your own below
-        </span>
+        <h2 className="text-[17px]">Searches on job sites</h2>
+        <p className="text-sm text-muted-foreground">
+          Aggregators such as Himalayas list jobs from many companies. Instead of one company’s board, the radar runs a
+          saved search there every day; each search is one row in the table above.
+        </p>
       </div>
+      <b className="text-sm font-semibold">
+        Ready searches on Himalayas <span className="font-normal text-faint">· ✓ already on the radar</span>
+      </b>
       {/* The prototype's category buttons: a ready search, added in one click;
           ✓ once it is on the radar */}
       <div className="flex flex-wrap gap-1.5">
@@ -172,6 +166,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
         </div>
       )}
 
+      <b className="-mb-1 text-sm font-semibold">Or make your own</b>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-48 flex-[2_1_220px] flex-col gap-1 text-sm font-semibold">
           Keywords
@@ -243,14 +238,21 @@ export function Aggregators({ sources }: { sources: Source[] }) {
         </p>
       )}
 
-      {/* The prototype's wishlist row */}
+      {/* The prototype's wishlist row, folded away: it is about what comes
+          next, not what to do now */}
+      <details className="flex flex-col gap-2 border-t pt-3 text-sm">
+        <summary className="cursor-pointer text-primary">Other job sites</summary>
+        <p className="mt-1.5 text-[13px] text-muted-foreground">
+          Only Himalayas is read today. Each other site needs its own reader in the API, about half a day of work: vote
+          for the ones you want, and the most wanted comes next. LinkedIn and Indeed won’t come: they forbid reading their
+          jobs this way. Jobs from Himalayas open on its site, and Apply goes through it, as its terms ask.
+        </p>
       {catalog.data && (
-        <div className="flex flex-wrap items-center gap-1.5 text-sm">
-          <span className="text-muted-foreground">Not supported yet:</span>
+        <div className="mt-2 flex flex-wrap items-center gap-1.5">
           {catalog.data.known.map((a) =>
             a.wished ? (
               <span key={a.name} className={cn(PILL, 'bg-muted font-normal text-muted-foreground')} title={a.note}>
-                {a.name} · on your wishlist
+                ✓ {a.name} · voted
               </span>
             ) : (
               <button
@@ -261,7 +263,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
                 disabled={wish.isPending}
                 onClick={() => wish.mutate(a.name)}
               >
-                {a.name} · add to wishlist
+                + Vote for {a.name}
               </button>
             ),
           )}
@@ -302,16 +304,11 @@ export function Aggregators({ sources }: { sources: Source[] }) {
           </Button>
         </div>
       ) : (
-        <button type="button" className={cn(LINK_BTN, 'self-start')} onClick={() => setRequestOpen(true)}>
-          Request another aggregator
+        <button type="button" className={cn(BTN_SM, BTN_PLAIN, 'mt-2 self-start')} onClick={() => setRequestOpen(true)}>
+          + Suggest another site
         </button>
       )}
-
-      <p className="text-xs text-faint">
-        Jobs from Himalayas link to their page there, and Apply goes through it, as its terms ask. Each new aggregator is a
-        small adapter in the API, about half a day of work; the wishlist decides which comes next. LinkedIn and Indeed
-        won’t appear: they forbid scraping.
-      </p>
+      </details>
     </section>
   )
 }
