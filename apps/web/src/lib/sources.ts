@@ -144,13 +144,9 @@ export const sourcesKey = ['sources'] as const
 export const fetchSources = () => api<Source[]>('/sources')
 export const checkLinks = (links: string[]) =>
   api<BatchItem[]>('/sources/check-batch', { method: 'POST', body: { links } })
-// Added, then read right away: its jobs come in without waiting for the
-// next radar run. A failed start changes nothing: the radar reads it then
-export const addSource = async (link: string) => {
-  const source = await api<Source>('/sources', { method: 'POST', body: { link } })
-  void api('/radar/new', { method: 'POST' }).catch(() => undefined)
-  return source
-}
+// Added only: it is read at the next radar run, or when I press Read them
+// now on the Sources page, never on its own
+export const addSource = (link: string) => api<Source>('/sources', { method: 'POST', body: { link } })
 export const setPaused = (id: number, paused: boolean) =>
   api<Source>(`/sources/${id}`, { method: 'PATCH', body: { paused } })
 export const deleteSource = (id: number) =>
