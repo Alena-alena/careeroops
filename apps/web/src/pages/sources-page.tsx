@@ -51,7 +51,7 @@ export function SourcesPage() {
       <div className="flex flex-wrap items-end justify-between gap-3.5">
         <div className="flex min-w-0 flex-col gap-1.5">
           <PageTitle title="Sources" />
-          <p className="text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {/* No next run means the schedule is off (INGEST_CRON=off) */}
             {radar.latest && !radar.latest.nextAt
               ? 'Company job boards the radar checks when you press Sync all now.'

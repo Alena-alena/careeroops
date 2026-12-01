@@ -1,15 +1,13 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { Loader2, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
-import { PILL } from '@/lib/styles'
+import { ICON_BTN } from '@/lib/styles'
 import { cn } from '@/lib/utils'
-import { AGGREGATORS, boardLabel, deleteSource, PROVIDER_NAME, searchWhere, searchWords, setPaused, sourcesKey, syncSource, type Run, type Source } from '@/lib/sources'
+import { AGGREGATORS, boardLabel, deleteSource, PROVIDER_NAME, searchWhere, searchWords, setPaused, sourcesKey, syncSource, type Source } from '@/lib/sources'
 
 const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -18,83 +16,59 @@ const errorText = (err: unknown) => (err instanceof ApiError ? err.message : 'Co
 // A source that keeps failing has probably moved to another job system
 const FAILING_HINT_DAYS = 3
 
-type LastRunProps = { run: Run | null; syncing: boolean; failingDays: number; aggregator: boolean }
+type StatusProps = { source: Source; syncing: boolean }
 
-function LastRun({ run, syncing, failingDays, aggregator }: LastRunProps) {
-  if (syncing || run?.status === 'running') {
-    return (
-      <Badge variant="secondary">
-        <Loader2 className="animate-spin" aria-hidden /> Syncing
-      </Badge>
-    )
-  }
-  if (!run) {
-    return (
-      <>
-        <span className="text-faint">Never synced</span>
-        <div className="text-xs text-faint">Press Sync to read the board</div>
-      </>
-    )
-  }
-  const at = when.format(new Date(run.startedAt))
-  if (run.status === 'failed' && failingDays >= FAILING_HINT_DAYS) {
-    return (
-      <>
-        {/* Short enough for the column; the tooltip has the whole story */}
-        <Badge variant="bad" title={`Failed ${failingDays} days in a row: ${run.error ?? 'no answer'}`}>
-          Failing {failingDays} days
-        </Badge>
-        {/* A company that keeps failing has moved; a search that keeps
-            failing has usually grown past what the radar reads */}
-        {aggregator ? (
-          <div className="truncate text-xs text-faint" title="The search may match too many jobs now: add a narrower one.">
-            Too wide? Narrow the search.
-          </div>
-        ) : (
-          <div className="truncate text-xs text-faint" title="Moved to another system? Paste its new careers link above.">
-            Moved? Add its new link.
-          </div>
-        )}
-      </>
-    )
-  }
-  if (run.status === 'failed') {
-    return (
-      <>
-        {/* "Failed · 27 Nov, 12:41" did not fit the column: the time moves
-            to the second line, before the reason */}
-        <Badge variant="bad">Failed</Badge>
-        <div className="truncate text-xs text-faint" title={run.error ?? undefined}>
-          {run.error ? `${at} · ${run.error}` : at}
-        </div>
-      </>
-    )
-  }
-  const changes = [
-    run.newCount && `${run.newCount} new`,
-    run.updatedCount && `${run.updatedCount} updated`,
-    run.closedCount && `${run.closedCount} closed`,
-  ].filter(Boolean)
-  return (
-    <>
-      <span>{at}</span>
-      <div className="text-xs text-faint">{changes.length ? changes.join(' · ') : 'No changes'}</div>
-    </>
+// The row's second column, in words: how many jobs are open, then the last
+// sync and what it changed (or why it failed). One phrase each, so no
+// number has to be explained by a header
+function SourceStatus({ source, syncing }: StatusProps) {
+  const run = source.lastRun
+  const aggregator = AGGREGATORS.has(source.provider)
+  const open = (
+    <span className="font-semibold text-foreground tabular-nums">
+      {source.openJobs} open {source.openJobs === 1 ? 'job' : 'jobs'}
+      {source.newJobs > 0 && <span className="font-normal text-ok"> · {source.newJobs} new this week</span>}
+    </span>
   )
-}
-
-// A column header with an ⓘ that explains it, as in the prototype. A button,
-// so keyboard users reach the tip too.
-function HeadTip({ tip, children }: { tip: string; children: string }) {
+  let line: React.ReactNode
+  // A third line only for a source that keeps failing: what to do about it
+  let hint: string | null = null
+  if (syncing || run?.status === 'running') {
+    line = (
+      <span className="inline-flex items-center gap-1.5">
+        <Loader2 className="size-3.5 animate-spin" aria-hidden /> Syncing now
+      </span>
+    )
+  } else if (source.paused) {
+    line = `Paused${run ? ` · last synced ${when.format(new Date(run.startedAt))}` : ''}`
+  } else if (!run) {
+    line = 'Never synced: press Sync to read it'
+  } else if (run.status === 'failed') {
+    const days = source.failingDays
+    line = (
+      <span className="text-bad" title={run.error ?? undefined}>
+        {days >= FAILING_HINT_DAYS ? `Failing ${days} days` : `Sync failed ${when.format(new Date(run.startedAt))}`}
+        {run.error && ` · ${run.error}`}
+      </span>
+    )
+    if (days >= FAILING_HINT_DAYS)
+      hint = aggregator
+        ? 'The search may match too many jobs now: add a narrower one.'
+        : 'Moved to another system? Paste its new careers link in Add sources.'
+  } else {
+    const changes = [
+      run.newCount && `${run.newCount} new`,
+      run.updatedCount && `${run.updatedCount} updated`,
+      run.closedCount && `${run.closedCount} closed`,
+    ].filter(Boolean)
+    line = `Synced ${when.format(new Date(run.startedAt))} · ${changes.length ? changes.join(', ') : 'no changes'}`
+  }
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button type="button" className="cursor-help font-[inherit] tracking-[inherit] uppercase">
-          {children} <span aria-hidden>ⓘ</span>
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="max-w-64">{tip}</TooltipContent>
-    </Tooltip>
+    <div className="flex min-w-0 flex-col gap-0.5 text-[13px]">
+      {open}
+      <span className="truncate text-muted-foreground">{line}</span>
+      {hint && <span className="text-[12.5px] text-faint">{hint}</span>}
+    </div>
   )
 }
 
@@ -145,150 +119,121 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
 
   const error = last ? { pause, sync, remove }[last].error : null
 
+  const aggregator = AGGREGATORS.has(source.provider)
   return (
-    <>
-      <TableRow>
-        <TableCell className="truncate font-medium" title={name}>
-          {name}
-          {/* The prototype's Type column, folded in: the table has no room for
-              a column, and a company board is the default, so only an
-              aggregator gets a pill */}
-          {AGGREGATORS.has(source.provider) && (
-            <div>
-              <span className={cn(PILL, 'bg-accent px-2 py-0 text-[11px] text-primary')}>Aggregator</span>
-            </div>
-          )}
-        </TableCell>
-        <TableCell className="truncate" title={boardLabel(source)}>
-          {AGGREGATORS.has(source.provider) ? (
-            // A saved search reads as words, not as a board ID
-            <>
-              <span className="text-muted-foreground">Search: {searchWords(source.boardId)}</span>
-              <div className="truncate text-xs text-faint">{searchWhere(source.boardId)}</div>
-            </>
-          ) : (
-            <>
-              <span className="text-muted-foreground">{PROVIDER_NAME[source.provider]}</span>
-              <div className="truncate font-mono text-xs text-faint">{boardLabel(source)}</div>
-            </>
-          )}
-        </TableCell>
-        <TableCell className="text-right tabular-nums">
-          {source.openJobs}
+    <li className="flex flex-col">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 px-4 py-3.5">
+        {/* What it reads: a company's board, or a saved search on a job site */}
+        <div className="flex min-w-0 flex-[1_1_260px] items-center gap-3">
           <div
-            className={source.newJobs ? 'text-xs text-ok' : 'text-xs text-faint'}
-            title="Of the open jobs, first seen in the last 7 days"
+            aria-hidden
+            className={cn(
+              'grid size-10 shrink-0 place-items-center rounded-[9px] font-heading text-[17px] font-bold',
+              aggregator ? 'bg-ai-bg text-ai' : 'bg-accent text-primary',
+            )}
           >
-            {source.newJobs} new
+            {aggregator ? <Search className="size-[18px]" /> : name[0]}
           </div>
-        </TableCell>
-        {/* Always two lines high, whatever the state, so a row never changes height */}
-        <TableCell className="h-14 truncate pl-6">
-          {source.paused ? (
-            <>
-              <Badge variant="secondary">Paused</Badge>
-              <div className="text-xs text-faint">
-                {source.lastRun ? `last synced ${when.format(new Date(source.lastRun.startedAt))}` : 'never synced'}
-              </div>
-            </>
-          ) : (
-            <LastRun
-              run={source.lastRun}
-              syncing={sync.isPending}
-              failingDays={source.failingDays}
-              aggregator={AGGREGATORS.has(source.provider)}
-            />
-          )}
-        </TableCell>
-        <TableCell>
-          <label className="flex items-center gap-2 text-sm">
-            <Switch
-              checked={!source.paused}
-              disabled={pause.isPending}
-              onCheckedChange={(on) => {
-                setLast('pause')
-                pause.mutate(!on)
-              }}
-              aria-label={`Watch ${name}`}
-            />
-            {source.paused ? 'Paused' : 'On'}
+          <div className="flex min-w-0 flex-col">
+            <b className="truncate font-semibold" title={aggregator ? searchWords(source.boardId) : name}>
+              {aggregator ? searchWords(source.boardId) : name}
+            </b>
+            <span className="truncate text-[13px] text-muted-foreground" title={boardLabel(source)}>
+              {aggregator
+                ? `${PROVIDER_NAME[source.provider]} search · ${searchWhere(source.boardId)}`
+                : `${PROVIDER_NAME[source.provider]} board · ${source.boardId}`}
+            </span>
+          </div>
+        </div>
+        <div className="min-w-0 flex-[1_1_240px]">
+          <SourceStatus source={source} syncing={sync.isPending} />
+        </div>
+        <div className="flex shrink-0 items-center gap-3">
+          <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
+            {/* The tip is on the switch itself, so a screen reader hears it */}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Switch
+                  checked={!source.paused}
+                  disabled={pause.isPending}
+                  onCheckedChange={(on) => {
+                    setLast('pause')
+                    pause.mutate(!on)
+                  }}
+                  aria-label={`Watch ${name}`}
+                />
+              </TooltipTrigger>
+              <TooltipContent className="max-w-64">
+                Turn off to pause: the radar skips it and its jobs stay in the feed as they were.
+              </TooltipContent>
+            </Tooltip>
+            <span className="w-[52px]">{source.paused ? 'Paused' : 'Watching'}</span>
           </label>
-        </TableCell>
-        <TableCell className={ACTIONS}>
-          <div className="flex gap-1.5">
-            <Button
-              size="sm"
-              variant="outline"
+          {/* Icon buttons, as for edit and remove elsewhere */}
+          <div className="flex gap-1">
+            <button
+              type="button"
+              className={cn(ICON_BTN, 'disabled:opacity-40')}
               disabled={source.paused || sync.isPending || syncingAll || source.lastRun?.status === 'running'}
               onClick={() => {
                 setLast('sync')
                 sync.mutate()
               }}
               aria-label={`Sync ${name} now`}
+              title="Sync now"
             >
-              {/* Stays "Sync" while it runs: Last sync already says Syncing, and
-                  a longer label would push Delete out of its column */}
-              Sync
-            </Button>
-            <Button size="sm" variant="outline" onClick={() => setConfirming(true)} aria-label={`Delete ${name}`}>
-              Delete
-            </Button>
+              <RefreshCw className={cn('size-4', sync.isPending && 'animate-spin')} aria-hidden />
+            </button>
+            <button
+              type="button"
+              className={cn(ICON_BTN, 'hover:text-bad')}
+              onClick={() => setConfirming(true)}
+              aria-label={`Delete ${name}`}
+              title="Delete"
+            >
+              <Trash2 className="size-4" aria-hidden />
+            </button>
           </div>
-          {error && last !== 'remove' && (
-            <div role="alert" className="mt-1 text-xs whitespace-normal text-bad">
-              {errorText(error)}
-            </div>
-          )}
-        </TableCell>
-      </TableRow>
-      {confirming && (
-        <TableRow className="bg-bad-bg hover:bg-bad-bg">
-          <TableCell colSpan={6} className="whitespace-normal">
-            <div className="flex items-center justify-between gap-4">
-              <span className="text-sm">
-                <b>Delete {name}?</b> {deleteQuestion(source)}
-                {remove.isError && (
-                  <span role="alert" className="block text-bad">
-                    {errorText(remove.error)}
-                  </span>
-                )}
-              </span>
-              <span className="flex shrink-0 gap-1.5">
-                {/* Focus lands on the safe choice, so a keyboard user hears the question */}
-                <Button
-                  size="sm"
-                  variant="outline"
-                  autoFocus
-                  onClick={() => setConfirming(false)}
-                  disabled={remove.isPending}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  size="sm"
-                  className="border-bad bg-bad text-background hover:bg-bad/85"
-                  onClick={() => {
-                    setLast('remove')
-                    remove.mutate()
-                  }}
-                  disabled={remove.isPending}
-                >
-                  {remove.isPending && <Loader2 className="animate-spin" aria-hidden />}
-                  Delete source
-                </Button>
-              </span>
-            </div>
-          </TableCell>
-        </TableRow>
+        </div>
+      </div>
+      {error && last !== 'remove' && (
+        <p role="alert" className="-mt-2 px-4 pb-3 text-xs text-bad">
+          {errorText(error)}
+        </p>
       )}
-    </>
+      {confirming && (
+        <div className="flex flex-wrap items-center justify-between gap-3 bg-bad-bg px-4 py-3">
+          <span className="min-w-0 flex-[1_1_300px] text-sm">
+            <b>Delete {name}?</b> {deleteQuestion(source)}
+            {remove.isError && (
+              <span role="alert" className="block text-bad">
+                {errorText(remove.error)}
+              </span>
+            )}
+          </span>
+          <span className="flex shrink-0 gap-1.5">
+            {/* Focus lands on the safe choice, so a keyboard user hears the question */}
+            <Button size="sm" variant="outline" autoFocus onClick={() => setConfirming(false)} disabled={remove.isPending}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              className="border-bad bg-bad text-background hover:bg-bad/85"
+              onClick={() => {
+                setLast('remove')
+                remove.mutate()
+              }}
+              disabled={remove.isPending}
+            >
+              {remove.isPending && <Loader2 className="animate-spin" aria-hidden />}
+              Delete source
+            </Button>
+          </span>
+        </div>
+      )}
+    </li>
   )
 }
-
-// The actions column: pinned to the right edge while the table scrolls
-// sideways (its own background hides the cells passing under it), and padded
-// on the right like a card, so Delete doesn't sit on the table's border
-const ACTIONS = 'sticky right-0 bg-card pr-5'
 
 type TableProps = { sources: Source[]; syncingAll: boolean }
 
@@ -297,61 +242,18 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
   // closes the first
   const [confirmingId, setConfirmingId] = useState<number | null>(null)
   return (
-    // overflow-hidden clips the rows' hover background to the rounded corners
-    <div className="overflow-hidden rounded-lg border bg-card">
-      {/* table-fixed: columns take the widths below, not their content's, so
-          pausing a source ("Paused", a longer last-sync line) moves nothing.
-          Each width is its content's: Source fits a usual company name (a
-          long one is cut, its title has it), Last sync its longest line ("3
-          new · 1 updated · 2 closed"), Watching the switch and "Paused".
-          Board takes the rest: a search's label ("typescript · PL · Senior")
-          is the longest text here. Below min-w the table scrolls in its own
-          box, as the prototype's does, and the actions column stays pinned
-          on the right, so Sync and Delete are always in view. At min-w Board
-          is still 140px, and at the app's 1024px viewport with the sidebar
-          open the pinned column leaves the Watching switch uncovered. */}
-      <Table className="min-w-[800px] table-fixed">
-        <TableHeader>
-          <TableRow>
-            <TableHead className="w-[120px]">Source</TableHead>
-            <TableHead>
-              <HeadTip tip="Where the radar reads jobs: a company's board on its hiring system (Greenhouse, Lever…), or a saved search on an aggregator: its keywords, country and seniority.">
-                Board or search
-              </HeadTip>
-            </TableHead>
-            <TableHead className="w-[96px] text-right">
-              <HeadTip tip="Jobs on this board right now, as of its last sync. “New”: how many of them were first seen in the last 7 days.">
-                Open jobs
-              </HeadTip>
-            </TableHead>
-            {/* pl-6: room between the right-aligned numbers and this column */}
-            <TableHead className="w-[200px] pl-6">
-              <HeadTip tip="When the radar last read this board, and what that read changed: jobs it saw for the first time (new), changed or closed.">
-                Last sync
-              </HeadTip>
-            </TableHead>
-            <TableHead className="w-[104px]">
-              <HeadTip tip="Turn off to pause: the radar skips the source and its jobs stay in the feed as they were. A source that fails 3 days in a row gets a hint; it is never paused automatically.">
-                Watching
-              </HeadTip>
-            </TableHead>
-            <TableHead className={cn(ACTIONS, 'w-[148px] bg-card')}>
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {sources.map((source) => (
-            <SourceRow
-              key={source.id}
-              source={source}
-              confirming={confirmingId === source.id}
-              setConfirming={(on) => setConfirmingId(on ? source.id : null)}
-              syncingAll={syncingAll}
-            />
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    // A list of rows, not a table: each source reads as a sentence (what it
+    // reads, how many jobs, when it last synced), so no column needs a tip
+    <ul className="flex flex-col divide-y overflow-hidden rounded-lg border bg-card">
+      {sources.map((source) => (
+        <SourceRow
+          key={source.id}
+          source={source}
+          confirming={confirmingId === source.id}
+          setConfirming={(on) => setConfirmingId(on ? source.id : null)}
+          syncingAll={syncingAll}
+        />
+      ))}
+    </ul>
   )
 }

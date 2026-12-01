@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { CircleAlert, Loader2, TriangleAlert } from 'lucide-react'
+import { CircleAlert, Loader2, RotateCw, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useRadar } from '@/hooks/use-radar'
@@ -49,9 +49,17 @@ export function RadarBanner({ where }: { where: Where }) {
     )
   }
 
-  const retry = (
-    <Button size="sm" variant="outline" disabled={start.isPending} onClick={() => start.mutate()}>
-      {start.isPending && <Loader2 className="animate-spin" aria-hidden />}
+  // The banner's one action, filled in the banner's colour so it stands out
+  const retry = (tone: 'bad' | 'warn') => (
+    <Button
+      disabled={start.isPending}
+      onClick={() => start.mutate()}
+      className={cn(
+        'text-background',
+        tone === 'bad' ? 'border-bad bg-bad hover:bg-bad/90' : 'border-warn bg-warn hover:bg-warn/90',
+      )}
+    >
+      {start.isPending ? <Loader2 className="animate-spin" aria-hidden /> : <RotateCw aria-hidden />}
       Retry now
     </Button>
   )
@@ -82,7 +90,7 @@ export function RadarBanner({ where }: { where: Where }) {
               Open Sources
             </Link>
           )}
-          {retry}
+          {retry('warn')}
         </div>
       </div>
     )
@@ -103,7 +111,7 @@ export function RadarBanner({ where }: { where: Where }) {
         </span>
         {error}
       </div>
-      {retry}
+      {retry('bad')}
     </div>
   )
 }
