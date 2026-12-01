@@ -11,6 +11,8 @@ export type Application = {
   appliedAt: string | null
   // The CV I sent, null when I didn't say
   cvId: number | null
+  // Or the resume version tailored to this job that I sent (S2)
+  resumeId: number | null
   updatedAt: string
 }
 
@@ -334,7 +336,7 @@ export const fetchFacets = (params: URLSearchParams) => api<Facets>(`/jobs/facet
 export const fetchJob = (id: number) => api<JobDetail>(`/jobs/${id}`)
 export const saveApplication = (
   id: number,
-  body: { status: ApplicationStatus | null; note: string | null; cvId?: number | null },
+  body: { status: ApplicationStatus | null; note: string | null; cvId?: number | null; resumeId?: number | null },
 ) =>
   api<{ application: Application | null }>(`/jobs/${id}/application`, { method: 'PUT', body })
 

@@ -27,6 +27,7 @@ import {
   jobs,
   profile,
   profileSkills,
+  resumes,
   sources,
   targetRoles,
 } from '../db/schema.js';
@@ -50,6 +51,8 @@ export type ApplicationView = {
   appliedAt: Date | null;
   // The CV I sent, null when I didn't say
   cvId: number | null;
+  // Or the resume version tailored to this job that I sent (S2)
+  resumeId: number | null;
   updatedAt: Date;
 };
 
@@ -364,6 +367,7 @@ export class FeedRepository {
       applicationNote: applications.note,
       applicationAppliedAt: applications.appliedAt,
       applicationCvId: applications.cvId,
+      applicationResumeId: applications.resumeId,
       applicationUpdatedAt: applications.updatedAt,
       // Flat for the same reason; the score is NOT NULL in a row
       matchScore: jobMatches.score,
@@ -707,6 +711,16 @@ export class FeedRepository {
     return !!row;
   }
 
+  // Whether a resume version was tailored to this job: only those can be
+  // the one I sent with its application
+  async isResumeOf(jobId: number, resumeId: number): Promise<boolean> {
+    const [row] = await this.db
+      .select({ id: resumes.id })
+      .from(resumes)
+      .where(and(eq(resumes.id, resumeId), eq(resumes.jobId, jobId)));
+    return !!row;
+  }
+
   // My status and note of a job. Both empty means "I never touched it":
   // the row is deleted, so the job counts as untouched again (deleting its
   // source would then remove it).
@@ -715,8 +729,9 @@ export class FeedRepository {
     input: {
       status: ApplicationView['status'];
       note: string | null;
-      // Left out: the CV stays as it was
+      // Left out: the CV and the resume stay as they were
       cvId?: number | null;
+      resumeId?: number | null;
     },
   ): Promise<ApplicationView | null> {
     if (input.status === null && input.note === null) {
@@ -770,6 +785,7 @@ export class FeedRepository {
             status: input.status,
             note: input.note,
             ...(input.cvId !== undefined && { cvId: input.cvId }),
+            ...(input.resumeId !== undefined && { resumeId: input.resumeId }),
             updatedAt: now,
             // The first time I applied stays, whatever the status becomes later
             appliedAt: sql`coalesce(${applications.appliedAt}, excluded.applied_at)`,
@@ -780,6 +796,7 @@ export class FeedRepository {
           note: applications.note,
           appliedAt: applications.appliedAt,
           cvId: applications.cvId,
+          resumeId: applications.resumeId,
           updatedAt: applications.updatedAt,
         });
       return row;
@@ -796,6 +813,7 @@ function withApplication<
     applicationNote: string | null;
     applicationAppliedAt: Date | null;
     applicationCvId: number | null;
+    applicationResumeId: number | null;
     applicationUpdatedAt: Date | null;
     matchScore: number | null;
     matchLocation: MatchView['location'];
@@ -817,6 +835,7 @@ function withApplication<
   applicationNote: note,
   applicationAppliedAt: appliedAt,
   applicationCvId: cvId,
+  applicationResumeId: resumeId,
   applicationUpdatedAt: updatedAt,
   matchScore: score,
   matchLocation: location,
@@ -845,7 +864,7 @@ function withApplication<
   return {
     ...job,
     application: updatedAt
-      ? { status, note, appliedAt, cvId, updatedAt }
+      ? { status, note, appliedAt, cvId, resumeId, updatedAt }
       : null,
     match:
       score === null || skills === null

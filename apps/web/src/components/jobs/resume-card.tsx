@@ -46,9 +46,12 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
     refetchInterval: (q) => (q.state.data?.running ? 3000 : false),
   })
   const versions = list.data?.versions ?? []
-  // The version shown: the newest unless I picked another
+  // The version shown: the one I picked, else the one I sent with my
+  // application, else the newest
   const [picked, setPicked] = useState<number | null>(null)
-  const shownId = versions.some((v) => v.id === picked) ? picked : (versions[0]?.id ?? null)
+  const sentId = job.application?.resumeId ?? null
+  const shownId =
+    [picked, sentId].find((id) => id !== null && versions.some((v) => v.id === id)) ?? versions[0]?.id ?? null
   const shown = versions.find((v) => v.id === shownId) ?? null
   const resume = useQuery({
     queryKey: resumeKey(shownId ?? 0),
@@ -114,7 +117,7 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
         </div>
         {shown && !editing && (
           <div className="flex items-center gap-2">
-            <VersionPicker versions={versions} value={shown.id} onChange={setPicked} />
+            <VersionPicker versions={versions} value={shown.id} sentId={sentId} onChange={setPicked} />
             <IconTip label="Edit this version">
               <button type="button" className={ICON_BTN} onClick={() => setEditing(true)} aria-label="Edit the resume">
                 <Pencil className="size-4" aria-hidden />
@@ -218,15 +221,17 @@ function Writing() {
 function VersionPicker({
   versions,
   value,
+  sentId,
   onChange,
 }: {
   versions: ResumeVersion[]
   value: number
+  sentId: number | null
   onChange: (id: number) => void
 }) {
   // One version: nothing to pick, only to say what it is
   if (versions.length === 1) {
-    return <span className="text-[12.5px] text-faint">{versionLabel(versions[0])}</span>
+    return <span className="text-[12.5px] text-faint">{versionLabel(versions[0], sentId)}</span>
   }
   return (
     <select
@@ -237,15 +242,16 @@ function VersionPicker({
     >
       {versions.map((v) => (
         <option key={v.id} value={v.id}>
-          {versionLabel(v)}
+          {versionLabel(v, sentId)}
         </option>
       ))}
     </select>
   )
 }
 
-const versionLabel = (v: ResumeVersion) =>
-  `v${v.version} · ${v.source === 'ai' ? 'by AI' : 'your edit'} · ${formatDate(v.createdAt)}${v.stale ? ' · outdated' : ''}`
+// "· sent": the version that went with my application
+const versionLabel = (v: ResumeVersion, sentId: number | null) =>
+  `v${v.version} · ${v.source === 'ai' ? 'by AI' : 'your edit'} · ${formatDate(v.createdAt)}${v.stale ? ' · outdated' : ''}${v.id === sentId ? ' · sent' : ''}`
 
 // The resume as it will look on paper: my contact, then the content. Each
 // line that says something about me shows its facts on hover and focus

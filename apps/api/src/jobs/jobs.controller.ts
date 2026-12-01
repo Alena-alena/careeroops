@@ -19,6 +19,9 @@ const applicationBody = z.object({
     .transform((v) => v || null),
   // The CV I sent; null for none. Left out, it stays as it was.
   cvId: idParam.nullable().optional(),
+  // Or the resume version tailored to this job (S2); setting one clears
+  // the other
+  resumeId: idParam.nullable().optional(),
 });
 
 @Controller('jobs')

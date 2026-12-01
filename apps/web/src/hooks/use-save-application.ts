@@ -4,10 +4,14 @@ import { jobsKey, saveApplication, type Application, type FeedPage, type JobDeta
 // What one save changes: the status (with the CV sent, when marking
 // Applied), the note, or the CV alone. The other fields are read from the
 // cache when the save runs, not when it was clicked.
+// What went with an application: a CV, a tailored resume version, or
+// neither. Both are sent together, so one replaces the other
+export type SentDoc = { cvId: number | null; resumeId: number | null }
+
 export type ApplicationChange =
-  | { status: Application['status']; cvId?: number | null }
+  | ({ status: Application['status'] } & Partial<SentDoc>)
   | { note: string | null }
-  | { cvId: number | null }
+  | SentDoc
 
 // Saves my status or note of one job. Optimistic: every card and the job
 // page show the new value at once; if the API refuses, the old value comes
@@ -34,8 +38,9 @@ export function useSaveApplication(jobId: number) {
 
   const merged = (change: ApplicationChange) => {
     const now = current()
-    // cvId goes only with a change that sets it: left out, the API keeps the
-    // CV as it is, so a note saved here can't undo a CV picked in another tab
+    // cvId and resumeId go only with a change that sets them: left out, the
+    // API keeps them as they are, so a note saved here can't undo a CV
+    // picked in another tab
     return { status: now?.status ?? null, note: now?.note ?? null, ...change }
   }
 
@@ -70,6 +75,7 @@ export function useSaveApplication(jobId: number) {
           : {
               ...next,
               cvId: 'cvId' in next ? (next.cvId ?? null) : (now?.cvId ?? null),
+              resumeId: 'resumeId' in next ? (next.resumeId ?? null) : (now?.resumeId ?? null),
               appliedAt: now?.appliedAt ?? null,
               updatedAt: new Date().toISOString(),
             },
