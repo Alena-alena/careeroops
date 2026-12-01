@@ -1,7 +1,9 @@
+import { InfoTip } from '@/components/info-tip'
 import { PayLine } from '@/components/jobs/fit'
+import { AiMark } from '@/components/jobs/verdict'
 import { formatDate } from '@/lib/format'
 import { LEVEL_NAMES, ROLE_FAMILIES, WORK_MODE_NAMES, type JobDetail, type Reading, type SkillLevel } from '@/lib/jobs'
-import { CARD, CHIP } from '@/lib/styles'
+import { AI_CARD, CARD, CHIP } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The prototype's "What the job asks for": what the model read out of the
@@ -30,17 +32,19 @@ export function AsksFor({ job }: { job: JobDetail }) {
     [...d.allowed_countries, ...d.allowed_regions].join(', ') || null,
   ].filter(Boolean)
   return (
-    <section className={CARD}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
+    <section className={cn(CARD, AI_CARD)}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[17px]">What the job asks for</h2>
-        <span className="text-[12px] font-bold tracking-[.05em] text-primary uppercase">Read by AI</span>
+        <span className="flex items-center gap-2.5">
+          <AiMark>Read by AI</AiMark>
+          <InfoTip label="About this reading">{note(reading)}</InfoTip>
+        </span>
       </div>
       {d.summary && <p className="text-foreground">{d.summary}</p>}
       <p className="text-muted-foreground">{facts.join(' · ')}</p>
       {job.match?.salary && <PayLine match={job.match} />}
       <Groups title="Must have" groups={d.must_have} mine={mine} empty="No requirements list found." />
       {d.nice_to_have.length > 0 && <Groups title="Nice to have" groups={d.nice_to_have} mine={mine} />}
-      <p className="text-[12.5px] text-faint">{note(reading)}</p>
     </section>
   )
 }

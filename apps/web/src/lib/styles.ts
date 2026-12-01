@@ -12,6 +12,12 @@ export const CARD_LOW = 'border-dashed border-faint/45 bg-card'
 // A quiet icon button: an action on a row, shown without a frame
 export const ICON_BTN = 'grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground'
 
+// Anything the AI does or says has one look, so it is recognised at once:
+// violet. AI_BTN for an action that calls the model (Read with AI, Assess),
+// AI_CARD for a section the AI wrote (How you fit, What the job asks for)
+export const AI_BTN = 'border-ai-line bg-ai-bg font-semibold text-ai hover:border-ai'
+export const AI_CARD = 'border-ai-line bg-linear-to-b from-ai-bg to-card to-[140px]'
+
 // .chip: a skill or a country, quieter than a pill
 export const CHIP =
   'inline-flex items-center gap-1 rounded-full bg-muted px-[9px] py-0.5 text-[12.5px] whitespace-nowrap text-muted-foreground'

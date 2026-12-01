@@ -10,7 +10,7 @@ import { ApiError } from '@/lib/api'
 import { cvFileUrl, cvsKey, deleteCv, fetchCvs, fileSize, MAX_CV_BYTES, uploadCv, type Cv } from '@/lib/cvs'
 import { formatDate } from '@/lib/format'
 import { jobsKey } from '@/lib/jobs'
-import { BTN_SM, CARD, ICON_BTN } from '@/lib/styles'
+import { AI_BTN, BTN_SM, CARD, ICON_BTN } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // What went wrong with an upload, in words for the person who chose the file
@@ -171,7 +171,7 @@ export function CvsCard() {
               {/* The main action, in the AI's colour; opening and removing stay quiet */}
               <button
                 type="button"
-                className={cn(BTN_SM, 'border-ai-line bg-ai-bg font-semibold text-ai hover:border-ai')}
+                className={cn(BTN_SM, AI_BTN)}
                 onClick={() => setAnalysing(cv)}
                 aria-label={`Read ${cv.filename} with AI`}
               >
