@@ -38,7 +38,9 @@ export const BTN_ON = 'border-primary bg-primary text-primary-foreground'
 
 // .search, .field input and textarea
 export const INPUT =
-  'rounded-[9px] border bg-card px-3 py-2 text-sm text-foreground placeholder:text-faint'
+  // font-normal: a field inside a bold <label> would otherwise type (and show
+  // its placeholder) in bold
+  'rounded-[9px] border bg-card px-3 py-2 text-sm font-normal text-foreground placeholder:text-faint'
 
 // .field select: INPUT with the prototype's chevron (select-field in
 // index.css)

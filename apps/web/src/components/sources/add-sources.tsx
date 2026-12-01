@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, X } from 'lucide-react'
+import { Clock, Loader2, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { InfoTip } from '@/components/info-tip'
 import { StableLabel } from '@/components/stable-label'
@@ -299,10 +299,17 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
     <section id="add-sources" className={CARD} aria-labelledby="add-sources-title">
       {/* Closed by its own ×, where the eye is when done, instead of the page's
           "+ Add sources" turning into "Close" */}
-      <div className="flex items-center justify-between gap-3">
+      {/* Title and its line together, as every section's head */}
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
         <h2 id="add-sources-title" className="text-[17px]">
           Add sources
         </h2>
+        <label htmlFor="links" className="text-sm text-muted-foreground">
+          Paste a company’s careers link or just its name, one per line. <b className="font-semibold text-foreground">Check</b>{' '}
+          finds each company’s job board; then you tick the ones to add. Nothing is saved before that.
+        </label>
+        </div>
         {onClose && (
           <Button variant="ghost" size="sm" className="-my-1 -mr-1.5 text-muted-foreground" aria-label="Close Add sources" onClick={onClose}>
             <X aria-hidden />
@@ -310,11 +317,6 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
           </Button>
         )}
       </div>
-      {/* One sentence on what to do; how it works is folded away below */}
-      <label htmlFor="links" className="text-sm text-muted-foreground">
-        Paste a company’s careers link or just its name, one per line. <b className="font-semibold text-foreground">Check</b>{' '}
-        finds each company’s job board; then you tick the ones to add. Nothing is saved before that.
-      </label>
       <Textarea
         id="links"
         rows={5}
@@ -327,15 +329,28 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
         className="max-h-56 overflow-y-auto rounded-[9px] bg-card px-3 py-2 font-mono text-[13px]"
       />
       <div className="flex items-center justify-between gap-4">
+        {/* How long the check takes, and whether you can leave: worth seeing
+            before pressing Check, so it reads as a note, not small print */}
         <span
           id="links-estimate"
           aria-live="polite"
-          className={lines.length > BACKGROUND_MAX ? 'text-sm text-bad' : 'text-sm text-muted-foreground'}
+          className={cn(
+            'inline-flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium',
+            lines.length === 0
+              ? 'invisible'
+              : lines.length > BACKGROUND_MAX
+                ? 'bg-bad-bg text-bad'
+                : lines.length > BATCH_MAX
+                  ? 'bg-warn-bg text-warn'
+                  : 'bg-accent text-primary',
+          )}
         >
-          {estimate(lines.length)}
+          <Clock className="size-4 shrink-0" aria-hidden />
+          {estimate(lines.length) || 'Nothing to check yet'}
         </span>
+        {/* The panel's main action: always filled, never a pale outline */}
         <Button
-          variant={results ? 'outline' : 'default'}
+          className="h-10 px-5 text-[14px] font-semibold"
           disabled={busy || lines.length === 0 || lines.length > BACKGROUND_MAX}
           onClick={runCheck}
         >
@@ -419,12 +434,17 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
           {/* relative: the screen-reader text inside is placed against this
               box, so it is clipped with the rows instead of stretching the
               page below them */}
-          <div className="relative max-h-[420px] overflow-auto rounded-lg border">
+          {/* The inner Table's own sideways scroller is switched off, so the
+              header sticks to this box, the one that scrolls */}
+          <div className="relative max-h-[420px] overflow-auto rounded-lg border [&>[data-slot=table-container]]:overflow-visible">
             <Table className="min-w-[600px] table-fixed">
               <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow>
                   <TableHead className="w-10">
-                    {/* Every ready row at once, or none: half-ticked when some are */}
+                    {/* Every ready row at once, or none: half-ticked when some are.
+                        Only where there are ready rows to tick (not under
+                        Needs a look) */}
+                    {shown.some(([item]) => item.status === 'found') && (
                     <Checkbox
                       checked={
                         readyIndices.length > 0 && readyIndices.every((i) => selected[i])
@@ -439,6 +459,7 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
                       }
                       aria-label="Select every ready source"
                     />
+                    )}
                   </TableHead>
                   <TableHead>Link</TableHead>
                   <TableHead className="w-[104px]">System</TableHead>
