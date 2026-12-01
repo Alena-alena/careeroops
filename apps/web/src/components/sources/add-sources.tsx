@@ -412,18 +412,6 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
                 </button>
               ))}
             </div>
-            <div className="flex flex-wrap items-center gap-3">
-              {/* Above the rows, not under them: with a long list the
-                  actions stay in view while the table scrolls */}
-              <Button disabled={busy || chosen.length === 0} onClick={() => add.mutate(chosen)}>
-                {/* Room for a spinner and a three-digit count, so ticking rows
-                    doesn't resize the button */}
-                <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Add 888 sources</>]}>
-                  {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
-                  {`Add ${chosen.length} ${chosen.length === 1 ? 'source' : 'sources'}`}
-                </StableLabel>
-              </Button>
-            </div>
           </div>
           {addedCount > 0 && (
             <p role="status" className="-mt-1 text-sm text-ok">
@@ -438,7 +426,9 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
               header sticks to this box, the one that scrolls */}
           <div className="relative max-h-[420px] overflow-auto rounded-lg border [&>[data-slot=table-container]]:overflow-visible">
             <Table className="min-w-[600px] table-fixed">
-              <TableHeader className="sticky top-0 z-10 bg-card">
+              {/* The line under the header is drawn as a shadow: a border
+                  scrolls away with the rows under a sticky header */}
+              <TableHeader className="sticky top-0 z-10 bg-card shadow-[inset_0_-1px_0_var(--border)]">
                 <TableRow>
                   <TableHead className="w-10">
                     {/* Every ready row at once, or none: half-ticked when some are.
@@ -515,11 +505,23 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
               </TableBody>
             </Table>
           </div>
-          <span className="text-sm text-muted-foreground">
-            {SUMMARY.filter(([status]) => count(status) > 0)
-              .map(([status, words]) => `${count(status)} ${words}`)
-              .join(' · ')}
-          </span>
+          {/* Under the rows, after choosing them: the summary on the left,
+              the one action on the right */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <span className="text-sm text-muted-foreground">
+              {SUMMARY.filter(([status]) => count(status) > 0)
+                .map(([status, words]) => `${count(status)} ${words}`)
+                .join(' · ')}
+            </span>
+              <Button disabled={busy || chosen.length === 0} onClick={() => add.mutate(chosen)}>
+                {/* Room for a spinner and a three-digit count, so ticking rows
+                    doesn't resize the button */}
+                <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Add 888 sources</>]}>
+                  {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
+                  {`Add ${chosen.length} ${chosen.length === 1 ? 'source' : 'sources'}`}
+                </StableLabel>
+              </Button>
+          </div>
         </>
       )}
 

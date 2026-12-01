@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Loader2, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { IconTip } from '@/components/icon-tip'
+import { InfoTip } from '@/components/info-tip'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { ApiError } from '@/lib/api'
-import { ICON_BTN } from '@/lib/styles'
+import { ICON_BTN, INPUT, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 import { AGGREGATORS, boardLabel, deleteSource, PROVIDER_NAME, searchWhere, searchWords, setPaused, sourcesKey, syncSource, type Source } from '@/lib/sources'
 
@@ -141,8 +142,8 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
             </b>
             <span className="truncate text-[13px] text-muted-foreground" title={boardLabel(source)}>
               {aggregator
-                ? `${PROVIDER_NAME[source.provider]} search · ${searchWhere(source.boardId)}`
-                : `${PROVIDER_NAME[source.provider]} board · ${source.boardId}`}
+                ? `Job-site search on ${PROVIDER_NAME[source.provider]} · ${searchWhere(source.boardId)}`
+                : `Company board on ${PROVIDER_NAME[source.provider]} · ${source.boardId}`}
             </span>
           </div>
         </div>
@@ -253,6 +254,13 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
 
 type TableProps = { sources: Source[]; syncingAll: boolean }
 
+type Kind = 'all' | 'company' | 'search'
+const KINDS: [Kind, string][] = [
+  ['all', 'All'],
+  ['company', 'Companies'],
+  ['search', 'Job-site searches'],
+]
+
 // The three columns, the same for the header and every row, so they line up
 const COL_WHAT = 'min-w-0 flex-[1_1_260px]'
 const COL_STATUS = 'min-w-0 flex-[1_1_240px]'
@@ -263,6 +271,21 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
   // One delete confirmation at a time, as in the prototype: opening another
   // closes the first
   const [confirmingId, setConfirmingId] = useState<number | null>(null)
+  // Finding one among many: by its kind, and by any word it shows
+  const [kind, setKind] = useState<Kind>('all')
+  const [q, setQ] = useState('')
+  const isSearch = (s: Source) => AGGREGATORS.has(s.provider)
+  const count = (k: Kind) => (k === 'all' ? sources.length : sources.filter((s) => isSearch(s) === (k === 'search')).length)
+  const needle = q.trim().toLowerCase()
+  const listed = sources.filter(
+    (s) =>
+      (kind === 'all' || isSearch(s) === (kind === 'search')) &&
+      (!needle ||
+        [s.company.name, s.boardId, PROVIDER_NAME[s.provider], isSearch(s) ? searchWhere(s.boardId) : '']
+          .join(' ')
+          .toLowerCase()
+          .includes(needle)),
+  )
   return (
     // A list of rows, not a table: each source reads as a sentence (what it
     // reads, how many jobs, when it last synced), so no column needs a tip
@@ -270,6 +293,42 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
     // reads as a table you can scroll: the searches and Add sources stay
     // within reach instead of pages below
     <div className="overflow-hidden rounded-lg border bg-card">
+      {/* Two kinds of source, told apart here: one company's own board, or a
+          saved search on a job site that lists many companies */}
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-3">
+        <div className="flex items-center gap-2">
+          <div className={SEG} role="group" aria-label="Show sources">
+            {KINDS.map(([k, label]) => (
+              <button
+                key={k}
+                type="button"
+                aria-pressed={kind === k}
+                className={cn(SEG_ITEM, kind === k && SEG_ON)}
+                onClick={() => setKind(k)}
+              >
+                {label} <span className="text-faint tabular-nums">{count(k)}</span>
+              </button>
+            ))}
+          </div>
+          <InfoTip label="Companies and job-site searches">
+            A company is one company’s own job board on its hiring system (Greenhouse, Lever, Ashby, Personio,
+            Teamtailor, Workable): every job it lists is that company’s. A job-site search is a saved search on an
+            aggregator such as Himalayas, which lists jobs from many companies: the radar runs it every day and takes
+            what matches its keywords, country and level.
+          </InfoTip>
+        </div>
+        <label className="relative w-full max-w-64">
+          <span className="sr-only">Find a source</span>
+          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-faint" aria-hidden />
+          <input
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Find a company or search"
+            className={cn(INPUT, 'w-full pl-8')}
+          />
+        </label>
+      </div>
       <div aria-hidden className="flex flex-wrap items-center gap-x-5 border-b bg-card px-4 py-2.5 max-md:hidden">
         <span className={cn(HEAD, COL_WHAT)}>Board or search</span>
         <span className={cn(HEAD, COL_STATUS)}>Jobs and last sync</span>
@@ -279,7 +338,12 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
         box, so it scrolls and clips with the rows instead of stretching the
         page far below them */}
     <ul className="relative flex max-h-[560px] flex-col divide-y overflow-y-auto overscroll-contain">
-      {sources.map((source) => (
+      {listed.length === 0 && (
+        <li className="px-4 py-6 text-center text-sm text-muted-foreground">
+          No source matches{needle ? ` “${q.trim()}”` : ''}.
+        </li>
+      )}
+      {listed.map((source) => (
         <SourceRow
           key={source.id}
           source={source}
