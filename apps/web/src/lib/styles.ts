@@ -50,9 +50,13 @@ export const LINK_BTN = 'text-[12.5px] font-medium text-primary disabled:opacity
 // Tabs: a row of words over a line, the picked one underlined. Used to
 // show one part of a list (facts by kind, suggestions, check results); the
 // grey segmented switch it replaces read as a multi-select
-export const SEG = 'flex max-w-full gap-5 overflow-x-auto border-b'
+// The base line is an inset shadow, not a border the tabs overlap with a
+// -1px margin: that 1px spilled out of the scroll box and gave every tab
+// row a scrollbar. Many tabs still scroll sideways, without a bar
+export const SEG =
+  'flex max-w-full gap-5 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--border)] [scrollbar-width:none]'
 export const SEG_ITEM =
-  '-mb-px border-b-2 border-transparent px-0.5 pt-0.5 pb-2 text-[13.5px] whitespace-nowrap text-muted-foreground hover:text-foreground'
+  'shrink-0 border-b-2 border-transparent px-0.5 pt-0.5 pb-2 text-[13.5px] whitespace-nowrap text-muted-foreground hover:text-foreground'
 export const SEG_ON = 'border-primary font-semibold text-foreground'
 
 // .main's side padding; a full-bleed strip (.fsticky) pulls out by the same

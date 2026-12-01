@@ -260,7 +260,9 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
   return (
     // A list of rows, not a table: each source reads as a sentence (what it
     // reads, how many jobs, when it last synced), so no column needs a tip
-    <ul className="flex flex-col divide-y overflow-hidden rounded-lg border bg-card">
+    // A long list scrolls in its own box: the searches and Add sources stay
+    // within reach instead of pages below
+    <ul className="flex max-h-[560px] flex-col divide-y overflow-y-auto overscroll-contain rounded-lg border bg-card">
       {sources.map((source) => (
         <SourceRow
           key={source.id}
