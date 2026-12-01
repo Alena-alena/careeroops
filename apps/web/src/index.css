@@ -240,14 +240,17 @@
 
 /* A resume's printed copy (resume-card.tsx): hidden on screen and in an
    ordinary print; printed by Download as PDF (body.printing-resume), it is
-   the only thing on the page, on white A4 with the app's fonts */
+   the only thing on the page, on white A4 in my CV's typeface. The page
+   has no margin, so the browser has nowhere to print its header and footer
+   (the title, the date, the address, page numbers): a resume is sent as it
+   is. The margin is the copy's own padding, repeated on every page */
 #resume-print {
   display: none;
 }
 @media print {
   @page {
     size: A4;
-    margin: 16mm 16mm 18mm;
+    margin: 0;
   }
   body.printing-resume > :not(#resume-print) {
     display: none !important;
@@ -257,6 +260,9 @@
   }
   body.printing-resume #resume-print {
     display: block;
+    padding: 14mm 16mm 16mm;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
     color: #1f2328;
     font-size: 10.5pt;
     line-height: 1.4;
@@ -277,7 +283,15 @@
     font-size: 11.5pt;
     break-after: avoid;
   }
-  #resume-print .resume-role {
+  /* A role that doesn't fit goes on across the page break, bullet by
+     bullet: moving it whole left a blank half page that read as the end of
+     the resume. Only a heading or a role's title line stays with what
+     follows, and a bullet isn't split */
+  #resume-print .resume-role > :first-child,
+  #resume-print .resume-company > p {
+    break-after: avoid;
+  }
+  #resume-print li {
     break-inside: avoid;
   }
 }
