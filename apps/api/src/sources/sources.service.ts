@@ -41,7 +41,8 @@ export type CheckResult =
   | { status: 'not_found'; provider: Provider; boardId: string }
   // A link to a known aggregator with no adapter yet: it went on my
   // wishlist (aggregator-catalog.ts), as the prototype says
-  | { status: 'aggregator'; name: string }
+  // A job site: on the wishlist, or (supported) read through a search
+  | { status: 'aggregator'; name: string; supported?: boolean }
   | {
       status: 'unsupported';
       provider: Provider | null;
@@ -139,8 +140,12 @@ export class SourcesService {
 
   private async inspectBoard(link: string): Promise<InspectResult> {
     const parsed = parseBoardLink(link);
-    // A known aggregator we can't read yet: onto the wishlist, not searched
+    // A job site's page, not a search: one the radar reads is added as a
+    // search instead; one it can't read yet goes onto the wishlist
     const aggregator = parsed ? null : knownAggregatorOf(link);
+    if (aggregator?.supported) {
+      return { status: 'aggregator', name: aggregator.name, supported: true };
+    }
     if (aggregator) {
       await this.wishes.add('known', aggregator.name);
       return { status: 'aggregator', name: aggregator.name };

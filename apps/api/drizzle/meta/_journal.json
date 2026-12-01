@@ -197,6 +197,13 @@
       "when": 1796133351348,
       "tag": "0027_application_resume",
       "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796136226677,
+      "tag": "0028_more_job_sites",
+      "breakpoints": true
     }
   ]
 }

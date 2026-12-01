@@ -303,7 +303,7 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
           <InfoTip label="Companies and job-site searches">
             Two kinds of source. A company is one company’s own job board on its hiring system (Greenhouse, Lever,
             Ashby, Personio, Teamtailor, Workable): every job it lists is that company’s. A job-site search is a saved
-            search on an aggregator such as Himalayas, which lists jobs from many companies: the radar runs it every
+            search on a job site such as Himalayas or Remotive, which lists jobs from many companies: the radar runs it every
             day and takes what matches its keywords, country and level.
           </InfoTip>
         </div>

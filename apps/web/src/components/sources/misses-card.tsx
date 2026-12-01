@@ -61,7 +61,7 @@ export function MissesCard() {
           <InfoTip label="About lines that couldn’t be added">
             Every line a check couldn’t turn into a source, kept here: a link with no board behind it, a name whose board
             wasn’t found, a board that didn’t answer, or a job site CareerOops can’t read yet. “Via job-site searches”
-            counts the open jobs of a company by that name your Himalayas searches already bring in. Try again checks
+            counts the open jobs of a company by that name your job-site searches already bring in. Try again checks
             the line again and adds it if its board is found now.
           </InfoTip>
         </div>

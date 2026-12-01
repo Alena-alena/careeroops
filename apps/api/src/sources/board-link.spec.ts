@@ -78,7 +78,48 @@ describe('parseBoardLink', () => {
     ['Teamtailor’s own site', 'https://www.teamtailor.com/en/'],
     ['the Teamtailor app', 'https://app.teamtailor.com/companies/x'],
     ['Personio’s own site', 'https://www.personio.de/karriere/'],
+    // The other job sites: a search needs something to search for
+    [
+      'a Remotive search for everything',
+      'https://remotive.com/api/remote-jobs',
+    ],
+    ['a Remote OK feed with no tag', 'https://remoteok.com/api'],
+    [
+      'an Arbeitnow feed with no filter',
+      'https://www.arbeitnow.com/api/job-board-api?remote=true',
+    ],
+    ['a We Work Remotely page', 'https://weworkremotely.com/remote-jobs/x'],
+    ['a Jobicy job page', 'https://jobicy.com/jobs/165217-engineer'],
   ])('returns null for %s', (_, link) => {
     expect(parseBoardLink(link)).toBeNull();
+  });
+});
+
+describe('parseBoardLink, job-site searches', () => {
+  it.each([
+    [
+      'https://remotive.com/api/remote-jobs?search=React%20Native&category=software-dev&limit=5',
+      'remotive',
+      'search=react+native&category=software-dev',
+    ],
+    [
+      'https://jobicy.com/api/jobs?count=100&industry=engineering&geo=Europe&tag=react,typescript',
+      'jobicy',
+      'tag=react%2Ctypescript&geo=europe&industry=engineering',
+    ],
+    ['https://jobicy.com/api/v2/remote-jobs?tag=react', 'jobicy', 'tag=react'],
+    ['https://remoteOK.com/api?tag=React', 'remoteok', 'tag=react'],
+    [
+      'https://www.arbeitnow.com/api/job-board-api?page=3&remote=true&q=Frontend',
+      'arbeitnow',
+      'q=frontend&remote=true',
+    ],
+    [
+      'https://weworkremotely.com/categories/remote-front-end-programming-jobs.rss?q=React',
+      'weworkremotely',
+      'category=remote-front-end-programming-jobs&q=react',
+    ],
+  ])('reads %s as one canonical search', (link, provider, boardId) => {
+    expect(parseBoardLink(link)).toEqual({ provider, boardId });
   });
 });

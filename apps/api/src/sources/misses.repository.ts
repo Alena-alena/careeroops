@@ -34,8 +34,9 @@ const MISSES: ReadonlySet<string> = new Set([
   'aggregator',
 ]);
 
+// A page of a job site the radar reads isn't kept: it is added as a search
 export const isMiss = (r: InspectResult): r is MissResult =>
-  MISSES.has(r.status);
+  MISSES.has(r.status) && !(r.status === 'aggregator' && r.supported);
 
 // One row per line however it was typed: "Vercel " and "vercel" are one
 const inputKey = (input: string) => input.trim().toLowerCase();
