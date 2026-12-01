@@ -3,25 +3,16 @@
     "headline": "Senior Frontend Engineer",
     "summary": {
       "text": "Frontend lead who builds **React** component libraries and fast, reliable test pipelines.",
-      "fact_ids": [
-        1,
-        3,
-        4
-      ]
+      "fact_ids": [1, 3, 4]
     },
     "skill_groups": [
       {
         "name": "Frontend",
-        "skills": [
-          "React",
-          "Angular"
-        ]
+        "skills": ["React", "Angular"]
       },
       {
         "name": "Testing",
-        "skills": [
-          "Playwright"
-        ]
+        "skills": ["Playwright"]
       }
     ],
     "experience": [
@@ -33,9 +24,7 @@
         "bullets": [
           {
             "text": "Cut the Playwright pipeline from 90 to 40 minutes.",
-            "fact_ids": [
-              3
-            ]
+            "fact_ids": [3]
           }
         ]
       },
@@ -47,9 +36,7 @@
         "bullets": [
           {
             "text": "Built a shared React component library used across products.",
-            "fact_ids": [
-              4
-            ]
+            "fact_ids": [4]
           }
         ]
       }
