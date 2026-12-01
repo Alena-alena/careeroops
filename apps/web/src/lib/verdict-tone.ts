@@ -6,8 +6,9 @@ import type { FitVerdict } from '@/lib/jobs'
 // card says it is outdated. The edge carries the colour too: a pale tint
 // alone melted into the page. It wins over a new job's green edge; the
 // "New in the last sync" pill says that
-const READY_EDGE = 'oklch(0.68 0.15 150)' // a clear green, brighter than the --ok text
-const STRETCH_EDGE = 'oklch(0.74 0.16 58)' // orange, apart from the amber text
+// Theme colours (index.css), each with a dark-mode value
+const READY_EDGE = 'var(--ok-edge)'
+const STRETCH_EDGE = 'var(--warn-edge)'
 
 export function verdictTone(verdict: FitVerdict | undefined): { className?: string; style?: CSSProperties } {
   if (verdict === 'ready')
