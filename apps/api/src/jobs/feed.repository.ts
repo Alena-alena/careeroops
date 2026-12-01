@@ -84,6 +84,8 @@ export type SalaryView = StoredSalary & {
 
 // The model's latest assessment of the job (M7), as the card shows it
 export type FitSummary = {
+  // The assessment's id: the card rates it (Agree / Disagree)
+  id: number;
   verdict: FitVerdict;
   summary: string;
   // Must-haves covered, 0–1; null when the job lists none
@@ -97,6 +99,8 @@ export type FitSummary = {
   stale: boolean;
   // My own verdict when I disagreed with this one; the card shows both
   myVerdict: FitVerdict | null;
+  // I rated it, agreeing or not
+  rated: boolean;
 };
 
 // One card of the feed
@@ -214,6 +218,7 @@ const latestFit = (column: SQL) =>
 const fitVerdict = latestFit(sql`f.verdict::text`);
 // The card's view of it, built in SQL so a page is one query
 const fitJson = latestFit(sql`json_build_object(
+  'id', f.id,
   'verdict', f.verdict,
   'summary', f.summary,
   'coverage', f.coverage::float8,
@@ -223,6 +228,7 @@ const fitJson = latestFit(sql`json_build_object(
               where r->>'importance' = 'must' and r->>'status' <> 'met'
               order by (r->>'status' = 'partial'), n limit 1),
   'myVerdict', (select fb.my_verdict from fit_feedback fb where fb.assessment_id = f.id),
+  'rated', exists (select 1 from fit_feedback fb where fb.assessment_id = f.id),
   'stale', f.profile_version is distinct from (select ${profile.version} from ${profile} where ${profile.id} = 1)
            or f.content_hash <> ${jobs.contentHash}
 )`);

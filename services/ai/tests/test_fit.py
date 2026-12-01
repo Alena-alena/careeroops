@@ -15,6 +15,8 @@ from careeroops_ai.fit import (
     FitAssessment,
     coverage,
     placeholder_assessment,
+    prompt,
+    prompt_versions,
     user_message,
 )
 from careeroops_ai.llm import LLMClient
@@ -229,3 +231,27 @@ def test_an_empty_list_for_a_job_with_must_haves_is_refused() -> None:
         FitAssessment.model_validate_json(answer(), context={"must_have": 2})
     # A job with no must-haves may have none
     FitAssessment.model_validate_json(answer(), context={"must_have": 0})
+
+
+def test_a_chosen_prompt_version_assesses_with_that_prompt(
+    script: Script, token: str
+) -> None:
+    """The eval compares prompt versions on the jobs I rated."""
+    version = prompt_versions()[0]
+    fake = script(GOOD)
+    res = post(token, REQUEST | {"prompt_version": version})
+    assert res.status_code == 200
+    assert res.json()["prompt_version"] == version
+    assert fake.calls[0][0]["content"] == prompt(version)
+
+
+@pytest.mark.parametrize(
+    "version", ["assess_fit/v99", "extract_job/v1", "../../secrets", "assess_fit/v1.md"]
+)
+def test_an_unknown_prompt_version_is_422_without_a_model_call(
+    script: Script, token: str, version: str
+) -> None:
+    fake = script()
+    res = post(token, REQUEST | {"prompt_version": version})
+    assert res.status_code == 422
+    assert fake.calls == []

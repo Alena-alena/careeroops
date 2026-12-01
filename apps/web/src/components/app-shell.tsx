@@ -75,10 +75,11 @@ export function AppShell() {
 // path: the feed's filters change the query and stay where they are. Back
 // and forward (POP) are left to the browser, which returns to where I was.
 function useScrollToTop() {
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
   const navigation = useNavigationType()
   useLayoutEffect(() => {
-    if (navigation !== 'POP') window.scrollTo(0, 0)
+    // A link to a part of the page (#fit-title) is scrolled there by it
+    if (navigation !== 'POP' && !hash) window.scrollTo(0, 0)
     // Only on a new path: the navigation type alone is no reason to scroll
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pathname])

@@ -117,6 +117,7 @@ describe('FeedRepository and fit assessments (database)', () => {
     ]);
     const [card] = await repo.feed(all, undefined, 10);
     expect(card.fit).toEqual({
+      id: expect.any(Number),
       verdict: 'stretch',
       summary: 'Frontend summary',
       coverage: 0.5,
@@ -126,6 +127,7 @@ describe('FeedRepository and fit assessments (database)', () => {
       mainGap: 'GraphQL',
       stale: false,
       myVerdict: null,
+      rated: false,
     });
 
     // A newer assessment replaces it on the card

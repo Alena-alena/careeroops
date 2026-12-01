@@ -38,6 +38,13 @@ export function JobPage() {
     // A 404 will not turn into a job by asking again
     retry: (count, err) => !(err instanceof ApiError && err.status === 404) && count < 2,
   })
+  // A link to a part of the job (Disagree… on a feed card goes to
+  // #fit-title): scrolled to once the job has rendered
+  const loaded = Boolean(job.data)
+  useEffect(() => {
+    if (!loaded || !location.hash) return
+    document.getElementById(decodeURIComponent(location.hash.slice(1)))?.scrollIntoView({ block: 'start' })
+  }, [loaded, location.hash])
   // To name my country in the location pill, as the prototype's "Poland: fits"
   const profile = useQuery({ queryKey: profileKey, queryFn: fetchProfile })
   const countries = profile.data?.countries ?? []

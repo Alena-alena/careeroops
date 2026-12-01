@@ -62,7 +62,7 @@ There is no hosted copy (decision [011](docs/decisions/011-local-only.md)): run 
 | `docs/decisions` | Why the stack and key choices are the way they are |
 | `docs/sql-queries.md` | Read-only SQL for open jobs per company, new this week and what changed |
 
-Each file in `docs/decisions` records one decision: the context, the choice, the alternatives and the consequences. A new decision gets the next number. When a decision changes, a new record replaces it and the old one is marked Superseded instead of being edited. Records refer to the plan in two scales: stage 1 is the MVP, built in milestones M0–M8, and stages 2–5 come after it.
+Each file in `docs/decisions` records one decision: the context, the choice, the alternatives and the consequences. A new decision gets the next number. When a decision changes, a new record replaces it and the old one is marked Superseded instead of being edited. Records refer to the plan in two scales: stage 1 is the MVP, built in milestones M0–M7, and stages 2–5 come after it.
 
 ## Requirements
 
