@@ -51,14 +51,14 @@ export function FeedPage() {
   // A failed run says so in the subtitle too, not "Radar ran"
   const problem = radarProblem(run, sources.data)
   const order = filters.sort === 'fit' ? 'best fit first' : 'newest first'
-  const listRef = useListScroll()
+  const listRef = useListScroll(feed.isSuccess)
 
   return (
     // The prototype's .main gap (18px) and .head: title and button aligned at the bottom.
     // As tall as the window less the main area's padding (py-7): the head,
     // the banner and the filters stay, only the list scrolls. On a narrow
-    // screen the window scrolls, as there is no room to keep them
-    <div className="flex h-[calc(100svh-3.5rem)] flex-col gap-[18px] narrow:h-auto">
+    // or short screen the window scrolls, as there is no room to keep them
+    <div className="flex h-[calc(100svh-3.5rem)] flex-col gap-[18px] narrow:h-auto [@media(max-height:720px)]:h-auto">
       <div className="flex flex-wrap items-end justify-between gap-3.5">
         <div className="flex min-w-0 flex-col gap-1.5">
           <PageTitle title="Feed" />
@@ -99,7 +99,11 @@ export function FeedPage() {
               sits there and not next to the cards */}
           <div
             ref={listRef}
-            className={cn('-mt-[18px] min-h-0 flex-1 overflow-y-auto pt-[18px] pb-4 narrow:overflow-visible', MAIN_BLEED_X, MAIN_PAD_X)}
+            className={cn(
+              '-mt-[18px] min-h-0 flex-1 overflow-y-auto pt-[18px] pb-4 narrow:overflow-visible [@media(max-height:720px)]:overflow-visible',
+              MAIN_BLEED_X,
+              MAIN_PAD_X,
+            )}
           >
           {feed.isPending ? (
             <div className="flex flex-col gap-3.5" aria-label="Loading jobs">
@@ -163,28 +167,37 @@ export function FeedPage() {
 // feed starts at the top.
 const SCROLL_KEY = 'feed-scroll'
 
-function useListScroll() {
+function useListScroll(loaded: boolean) {
   const ref = useRef<HTMLDivElement>(null)
   const navigation = useNavigationType()
+  // Restored once, when the cards are there: after a while on a job page the
+  // list loads again, and a scroll set on the skeletons would be lost
+  const restored = useRef(false)
   useLayoutEffect(() => {
     const el = ref.current
-    if (!el) return
+    if (!loaded || !el || restored.current) return
+    restored.current = true
+    if (navigation !== 'POP') return
     try {
       const saved = Number(sessionStorage.getItem(SCROLL_KEY))
-      if (navigation === 'POP' && saved) el.scrollTop = saved
+      if (saved) el.scrollTop = saved
     } catch {
       // Storage blocked: the list starts at the top
     }
+  }, [loaded, navigation])
+  // Saved on the way out. Keyed on `loaded` so the box is caught even when
+  // it first appeared after the page mounted
+  useLayoutEffect(() => {
+    const el = ref.current
     return () => {
+      if (!el) return
       try {
         sessionStorage.setItem(SCROLL_KEY, String(el.scrollTop))
       } catch {
         // As above
       }
     }
-    // Once per visit to the page
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [loaded])
   return ref
 }
 
