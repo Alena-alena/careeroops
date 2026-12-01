@@ -2,6 +2,55 @@
 
 A job radar with AI fit assessment: it watches the career pages of companies I chose, reads each posting and tells me how well my experience fits.
 
+## The problem
+
+Job hunting as a senior frontend engineer moving towards AI work means reading hundreds of postings a week across company boards and aggregators, most of them a poor fit, and judging each one against the same CV from memory. Job sites rank by keywords and recency, not by whether *my* experience covers what the role actually needs.
+
+CareerOops checks the boards I chose every morning, reads each new posting with a model into structured fields, and gives every job two independent signals: a **fit score** counted by code (skills, location, work format, pay) and an **AI verdict** (Ready, Stretch or Not yet) that must cite facts from my profile as evidence. I rate the verdicts I disagree with, and those ratings measure the AI.
+
+## How it works
+
+```mermaid
+flowchart LR
+  boards["Company boards<br/>Greenhouse, Lever, Ashby,<br/>Personio, Teamtailor, Workable"] --> radar
+  agg["Aggregators<br/>Himalayas saved searches"] --> radar
+  subgraph api["NestJS API · owns the data"]
+    radar["Daily radar<br/>sync, dedupe, close"] --> score["Fit score<br/>code, free"]
+    radar --> queue["New and changed jobs"]
+  end
+  queue -->|"posting"| ai
+  ai -->|"fields, validated"| api
+  api -->|"fields + my facts"| ai
+  ai -->|"verdict citing fact ids"| api
+  subgraph ai["Python AI service · stateless"]
+    read["extract_job"]
+    assess["assess_fit"]
+    cv["parse_cv"]
+  end
+  api <--> db[("Postgres")]
+  web["React app<br/>Feed, Profile, Sources, AI quality"] <--> api
+```
+
+- **NestJS owns the data and the rules; Python only talks to the model.** Every model answer comes back as JSON checked by a schema on both sides (zod and Pydantic, one shared example tested by both), and an assessment that cites a fact id the profile doesn't have is rejected.
+- **The model is the last step, not the first.** Each AI feature was built first on a free fake provider with a no-AI baseline, so the numbers below say what the model adds.
+- **Money is capped in code.** Every call is logged with its cost and checked against a monthly budget before it is made; new jobs are read and assessed only up to a limit per sync.
+
+The reasons behind each choice are in [docs/decisions](docs/decisions): [NestJS + Python](docs/decisions/001-nestjs-python.md), [Drizzle](docs/decisions/002-drizzle.md), [the daily radar](docs/decisions/003-daily-radar.md), [Himalayas](docs/decisions/004-himalayas.md), [one job, one card](docs/decisions/005-one-job-one-card.md), [skill matching](docs/decisions/006-skill-matching.md), [file storage](docs/decisions/007-file-storage.md), [the fit score](docs/decisions/008-fit-score.md), [the LLM provider](docs/decisions/009-llm-provider.md), [EU job boards](docs/decisions/010-eu-ats-feeds.md) and [no hosted copy](docs/decisions/011-local-only.md).
+
+## The three numbers
+
+| | Value | Goal | How it is measured |
+|---|---|---|---|
+| **Agreement** with my judgement | not measured yet: needs 20+ rated verdicts | 75% | Agree / Disagree on each assessed job; the AI quality page counts it |
+| **Reading accuracy** | 89% of fields (code-only baseline: see the AI quality page) | 85% | `extract_job/v2` with gpt-6-luna on 20 hand-labelled postings (`apps/api/eval`) |
+| **Cost per job** | about $0.0011: $0.00035 to read it, $0.00073 to assess it | under $0.01 | the call log, averaged over 402 readings and 125 assessments |
+
+The AI quality page in the app shows all three live, with what to do next for each.
+
+## Seeing it
+
+There is no hosted copy (decision [011](docs/decisions/011-local-only.md)): run it with one command (below), or watch the recorded walkthrough. The script and the story behind the project are in [docs/demo.md](docs/demo.md).
+
 ## Structure
 
 | Folder | What lives there |
@@ -9,7 +58,7 @@ A job radar with AI fit assessment: it watches the career pages of companies I c
 | `apps/web` | React + Vite frontend |
 | `apps/api` | NestJS backend: owns the data and the logic |
 | `services/ai` | Python AI service (FastAPI): reads postings and CVs with a model, stateless |
-| `infra` | docker-compose for Postgres |
+| `infra` | docker-compose: Postgres for development, the whole app behind the `app` profile |
 | `docs/decisions` | Why the stack and key choices are the way they are |
 | `docs/sql-queries.md` | Read-only SQL for open jobs per company, new this week and what changed |
 
@@ -34,7 +83,20 @@ The bottom of the sidebar should say "API ok · DB ok".
 
 ## Run
 
-### Everything at once
+### Everything in Docker
+
+One command from a clean clone, no Node, pnpm or Python on the machine (only Docker):
+
+```bash
+cp .env.example .env    # set POSTGRES_PASSWORD and AI_INTERNAL_TOKEN
+pnpm app:up             # or: docker compose -f infra/docker-compose.yml --env-file .env --profile app up --build -d --wait
+```
+
+It builds three images, starts Postgres, applies the migrations, then the AI service, the API and the web app, and returns once all of them are healthy. Open http://localhost:8080 (`WEB_PORT` in `.env` changes it). `pnpm app:logs` follows the logs and `pnpm app:down` stops everything; the data and uploaded CVs stay in Docker volumes. With `AI_PROVIDER=fake` (the default) no model is called; set `AI_PROVIDER=openai` and `AI_OPENAI_API_KEY` for real readings.
+
+This is for running the app, not for working on it: there is no hot reload. For development use `pnpm dev` below.
+
+### Everything at once (development)
 
 `pnpm dev` starts Postgres, waits until it is healthy, then runs the API, the web app and the AI service together in one terminal. Lines are prefixed with `apps/api dev:`, `apps/web dev:` and `services/ai dev:`. Ctrl+C stops all three; Postgres keeps running until `pnpm db:down`.
 

@@ -1,0 +1,14 @@
+# What the images never need: installed packages (each image installs its
+# own), build output, local data, secrets and git history
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/*.tsbuildinfo
+apps/api/storage
+.env
+**/.env
+.git
+bak
+jr
+*.html

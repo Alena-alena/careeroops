@@ -77,3 +77,24 @@ jobs:
 
       - name: Database tests
         run: pnpm test:db
+
+  # The whole app in Docker (pnpm app:up): start it as a clean clone would,
+  # and check the web app answers and reaches the API and the database
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      POSTGRES_PASSWORD: ci
+      AI_INTERNAL_TOKEN: ci-token-0123456789abcdef
+      INGEST_CRON: "off"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start everything
+        run: docker compose -f infra/docker-compose.yml --profile app up --build -d --wait
+      - name: The app answers
+        run: |
+          curl -fsS http://127.0.0.1:8080/ > /dev/null
+          curl -fsS http://127.0.0.1:8080/api/health | grep -q '"db":"ok"'
+      - name: Logs on failure
+        if: failure()
+        run: docker compose -f infra/docker-compose.yml --profile app logs
