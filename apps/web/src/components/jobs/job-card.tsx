@@ -36,7 +36,8 @@ export function JobCard({ job }: { job: JobListItem }) {
           )}
           <Link
             to={`/feed/${job.id}`}
-            className="text-base font-semibold text-foreground no-underline hover:text-primary hover:underline"
+            // self-start: only the words are the link, not the empty row after them
+            className="self-start text-base font-semibold text-foreground no-underline hover:text-primary hover:underline"
           >
             {job.title}
           </Link>
