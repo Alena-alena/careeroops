@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { InfoTip } from '@/components/info-tip'
 import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -52,7 +53,13 @@ function preselect(items: BatchItem[]): Record<number, boolean> {
 
 // Badge and explanation for one checked line. `sources` names the source a
 // duplicate line already is.
-function describe(item: BatchItem, sources: Source[] | undefined): [label: string, tone: Tone, detail: string] {
+// A result in three parts: its label, a short line that differs from row to
+// row (a name, a board), and the explanation that is the same for every row
+// of its kind, behind a "?" instead of repeated under each one
+function describe(
+  item: BatchItem,
+  sources: Source[] | undefined,
+): [label: string, tone: Tone, detail: string, tip?: string] {
   switch (item.status) {
     case 'found':
       return ['Ready to add', 'ok', `${foundHow(item)}${item.companyName} · ${item.jobCount} open jobs`]
@@ -61,17 +68,15 @@ function describe(item: BatchItem, sources: Source[] | undefined): [label: strin
       return [
         'Already on the radar',
         'secondary',
-        source
-          ? `Already on the radar: ${source.company.name}, added ${added.format(new Date(source.createdAt))}`
-          : 'This board is already a source',
+        source ? `${source.company.name}, added ${added.format(new Date(source.createdAt))}` : 'This board is already a source',
       ]
     }
     case 'aggregator':
-      // The prototype's wording
       return [
         'Not supported yet',
         'warn',
-        `${item.name} is a job aggregator CareerOops can’t read yet: it needs a small adapter in code. Added to your wishlist in Aggregators below`,
+        `${item.name} · added to your wishlist`,
+        'A job aggregator CareerOops can’t read yet: each one needs a small reader in the API. The wishlist in Searches on job sites decides which comes next.',
       ]
     case 'repeat':
       return ['Repeated in the list', 'secondary', `Same board as line ${item.sameAs + 1}; checked once`]
@@ -79,10 +84,11 @@ function describe(item: BatchItem, sources: Source[] | undefined): [label: strin
       return [
         'Not found',
         'bad',
-        `${PROVIDER_NAME[item.provider]} answered 404 for “${item.boardId}”. Check the spelling; the company may have moved to another system`,
+        `${PROVIDER_NAME[item.provider]} has no board “${item.boardId}”`,
+        'The system answered 404 for this board name. Check the spelling; the company may also have moved to another system.',
       ]
     case 'unavailable':
-      return ['No answer', 'warn', 'The job board did not answer. Check again in a minute']
+      return ['No answer', 'warn', 'Check again in a minute', 'The job board did not answer this time.']
     case 'unsupported':
       if (item.provider) return ['Not supported', 'warn', `${PROVIDER_NAME[item.provider]} boards are not supported yet`]
       return [
@@ -90,7 +96,8 @@ function describe(item: BatchItem, sources: Source[] | undefined): [label: strin
         // site: not finding one is what happened
         'No board found',
         'warn',
-        'No board found on Greenhouse, Lever, Ashby, Personio, Teamtailor or Workable: not a board link, no board under this name, and none linked on its page. Open any job on the company’s careers page: the job board link it leads to usually works. Himalayas searches are added in Aggregators below',
+        '',
+        'No board on Greenhouse, Lever, Ashby, Personio, Teamtailor or Workable: not a board link, no board under this name, and none linked on its page. Open any job on the company’s careers page: the job board link it leads to usually works. Himalayas searches are added in Searches on job sites.',
       ]
   }
 }
@@ -391,16 +398,6 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
               ))}
             </div>
             <div className="flex flex-wrap items-center gap-3">
-              <Button
-                variant="link"
-                disabled={busy || readyIndices.length === 0}
-                onClick={() => setSelected(Object.fromEntries(readyIndices.map((i) => [i, true])))}
-              >
-                Select all ready
-              </Button>
-              <Button variant="link" disabled={busy || chosen.length === 0} onClick={() => setSelected({})}>
-                Clear selection
-              </Button>
               {/* Above the rows, not under them: with a long list the
                   actions stay in view while the table scrolls */}
               <Button disabled={busy || chosen.length === 0} onClick={() => add.mutate(chosen)}>
@@ -419,12 +416,29 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
             </p>
           )}
           {/* A long list scrolls in its own box under a header that stays */}
-          <div className="max-h-[420px] overflow-auto rounded-lg border">
+          {/* relative: the screen-reader text inside is placed against this
+              box, so it is clipped with the rows instead of stretching the
+              page below them */}
+          <div className="relative max-h-[420px] overflow-auto rounded-lg border">
             <Table className="min-w-[600px] table-fixed">
               <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow>
                   <TableHead className="w-10">
-                    <span className="sr-only">Add</span>
+                    {/* Every ready row at once, or none: half-ticked when some are */}
+                    <Checkbox
+                      checked={
+                        readyIndices.length > 0 && readyIndices.every((i) => selected[i])
+                          ? true
+                          : readyIndices.some((i) => selected[i])
+                            ? 'indeterminate'
+                            : false
+                      }
+                      disabled={busy || readyIndices.length === 0}
+                      onCheckedChange={(on) =>
+                        setSelected(on === true ? Object.fromEntries(readyIndices.map((i) => [i, true])) : {})
+                      }
+                      aria-label="Select every ready source"
+                    />
                   </TableHead>
                   <TableHead>Link</TableHead>
                   <TableHead className="w-[104px]">System</TableHead>
@@ -440,7 +454,7 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
                   </TableRow>
                 )}
                 {shown.map(([item, i]) => {
-                  const [label, tone, detail] = describe(item, sources)
+                  const [label, tone, detail, tip] = describe(item, sources)
                   const outcome = outcomes[i]
                   return (
                     <TableRow key={i}>
@@ -466,8 +480,11 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
                           </>
                         ) : (
                           <>
-                            <Badge variant={tone}>{label}</Badge>
-                            <div className="text-xs text-faint">{detail}</div>
+                            <span className="inline-flex items-center gap-1.5">
+                              <Badge variant={tone}>{label}</Badge>
+                              {tip && <InfoTip label={`About “${label}”`}>{tip}</InfoTip>}
+                            </span>
+                            {detail && <div className="text-xs text-faint">{detail}</div>}
                           </>
                         )}
                       </TableCell>
