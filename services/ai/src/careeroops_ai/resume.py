@@ -99,6 +99,16 @@ class ResumeLine(Strict):
     )
 
 
+class SummaryLine(ResumeLine):
+    # Three or four sentences, as my CV's summary (about 470 characters):
+    # longer than a bullet. The prompt asks for at most 600
+    text: str = Field(
+        max_length=800,
+        description="Three or four sentences, at most 600 characters; "
+        "**bold** marks the job's key words",
+    )
+
+
 class ResumeRole(Strict):
     role_fact_id: int = Field(description="The id of the role fact this section is")
     title: str = Field(max_length=160, description="The job title, as the fact says")
@@ -120,7 +130,7 @@ class SkillGroup(Strict):
 
 class TailoredResume(Strict):
     headline: str = Field(max_length=160, description="The line under the name")
-    summary: ResumeLine
+    summary: SummaryLine
     skill_groups: list[SkillGroup] = Field(max_length=8)
     experience: list[ResumeRole] = Field(max_length=15)
 
@@ -445,7 +455,7 @@ def placeholder_resume(messages: list[Message]) -> str:
             )
     return TailoredResume(
         headline="Placeholder resume",
-        summary=ResumeLine(
+        summary=SummaryLine(
             text="Placeholder from the fake provider: no model tailored this resume.",
             fact_ids=[],
         ),

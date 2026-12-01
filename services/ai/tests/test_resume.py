@@ -308,6 +308,16 @@ def test_a_roles_project_description_reaches_the_model_on_its_own_line() -> None
     assert line in user_message(request)
 
 
+def test_the_summary_may_be_as_long_as_my_cvs_but_a_bullet_may_not() -> None:
+    # My CV's summary runs about 470 characters
+    long = "Built frontends at Revuze with React and Playwright. " * 9
+    check(resume(summary={"text": long, "fact_ids": [1]}))
+    data = resume()
+    data["experience"][0]["bullets"][0]["text"] = long
+    with pytest.raises(ValidationError, match="at most 400"):
+        check(data)
+
+
 def test_numbers_written_differently_are_the_same() -> None:
     assert numbers("1,200 users, 40 % faster, in 2025") == {"1200", "40", "2025"}
     # The good resume passes as it is
