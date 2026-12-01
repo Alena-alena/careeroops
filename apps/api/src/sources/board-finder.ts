@@ -43,6 +43,22 @@ export function boardUrl({ provider, boardId }: BoardLink): string {
       return `https://${boardId}.teamtailor.com/jobs`;
     case 'workable':
       return `https://apply.workable.com/${boardId}/`;
+    // A saved search on an aggregator: its API link, as the form builds it
+    case 'remotive':
+      return `https://remotive.com/api/remote-jobs?${boardId}`;
+    case 'jobicy':
+      return `https://jobicy.com/api/jobs?${boardId}`;
+    case 'remoteok':
+      return `https://remoteok.com/api?${boardId}`;
+    case 'arbeitnow':
+      return `https://www.arbeitnow.com/api/job-board-api?${boardId}`;
+    case 'weworkremotely': {
+      const params = new URLSearchParams(boardId);
+      const category = params.get('category') ?? '';
+      params.delete('category');
+      const rest = params.toString();
+      return `https://weworkremotely.com/categories/${category}.rss${rest ? `?${rest}` : ''}`;
+    }
   }
 }
 

@@ -221,11 +221,16 @@ describe('SourcesService.check of a known aggregator', () => {
     misses,
   );
 
-  it('puts it on the wishlist and looks for no board', async () => {
+  it('says a page of a job site it reads is added as a search', async () => {
     await expect(
       service.check('https://remoteok.com/remote-dev-jobs'),
-    ).resolves.toEqual({ status: 'aggregator', name: 'Remote OK' });
-    expect(add).toHaveBeenCalledWith('known', 'Remote OK');
+    ).resolves.toEqual({
+      status: 'aggregator',
+      name: 'Remote OK',
+      supported: true,
+    });
+    // Nothing to wish for, no board to look for
+    expect(add).not.toHaveBeenCalled();
     expect(find).not.toHaveBeenCalled();
   });
 });

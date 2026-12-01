@@ -44,6 +44,13 @@ export const sourceProvider = pgEnum('source_provider', [
   'personio',
   'teamtailor',
   'workable',
+  // More aggregators, each a saved search like Himalayas: public feeds,
+  // no key, each with terms to name it and link back to its listing
+  'remotive',
+  'jobicy',
+  'remoteok',
+  'arbeitnow',
+  'weworkremotely',
 ]);
 
 export const applicationStatus = pgEnum('application_status', [

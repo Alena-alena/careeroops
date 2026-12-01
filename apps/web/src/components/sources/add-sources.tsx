@@ -73,6 +73,14 @@ function describe(
       ]
     }
     case 'aggregator':
+      if (item.supported) {
+        return [
+          'Add it as a search',
+          'warn',
+          `${item.name} is a job site: the radar reads it through a saved search`,
+          'A job site lists jobs from many companies, so a link to one of its pages is no source. Make a search on it in Searches on job sites, below: keywords and where, and the radar runs it every day.',
+        ]
+      }
       return [
         'Not supported yet',
         'warn',
@@ -98,7 +106,7 @@ function describe(
         'No board found',
         'warn',
         '',
-        'No board on Greenhouse, Lever, Ashby, Personio, Teamtailor or Workable: not a board link, no board under this name, and none linked on its page. Open any job on the company’s careers page: the job board link it leads to usually works. Himalayas searches are added in Searches on job sites.',
+        'No board on Greenhouse, Lever, Ashby, Personio, Teamtailor or Workable: not a board link, no board under this name, and none linked on its page. Open any job on the company’s careers page: the job board link it leads to usually works. Searches on job sites (Himalayas, Remotive and others) are added in their own section below.',
       ]
   }
 }

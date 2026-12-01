@@ -22,17 +22,23 @@ describe('Aggregators (database)', () => {
   beforeEach(() => resetTestDb(db));
 
   it('lists the catalog with what is on my wishlist and what I asked for', async () => {
-    await controller.wish({ name: 'jobicy' });
+    await controller.wish({ name: 'working nomads' });
     await controller.request({
       name: 'https://startup.jobs',
       why: 'EU startups',
     });
 
     const catalog = await controller.catalog();
-    expect(catalog.supported).toEqual(['Himalayas']);
-    expect(catalog.known.find((a) => a.name === 'Jobicy')?.wished).toBe(true);
-    expect(catalog.known.find((a) => a.name === 'Remotive')?.wished).toBe(
-      false,
+    expect(catalog.supported).toEqual([
+      'Himalayas',
+      'Remotive',
+      'Jobicy',
+      'Remote OK',
+      'Arbeitnow',
+      'We Work Remotely',
+    ]);
+    expect(catalog.known.find((a) => a.name === 'Working Nomads')?.wished).toBe(
+      true,
     );
     // A link is kept as its bare host
     expect(catalog.requests).toEqual([
@@ -55,9 +61,9 @@ describe('Aggregators (database)', () => {
   });
 
   it('turns a request for a known aggregator into a wish for it', async () => {
-    await controller.request({ name: 'https://remoteok.com' });
+    await controller.request({ name: 'https://www.workingnomads.com' });
     const catalog = await controller.catalog();
-    expect(catalog.known.find((a) => a.name === 'Remote OK')?.wished).toBe(
+    expect(catalog.known.find((a) => a.name === 'Working Nomads')?.wished).toBe(
       true,
     );
     expect(catalog.requests).toEqual([]);
@@ -72,6 +78,7 @@ describe('Aggregators (database)', () => {
   it.each([
     ['https://remotive.com/remote-jobs/software-dev', 'Remotive'],
     ['www.weworkremotely.com/categories/x', 'We Work Remotely'],
+    ['https://workingnomads.com/jobs', 'Working Nomads'],
     ['https://jobs.lever.co/acme', null],
   ])('recognises %s as %s', (link, name) => {
     expect(knownAggregatorOf(link)?.name ?? null).toBe(name);

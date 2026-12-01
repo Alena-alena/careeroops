@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { z } from 'zod';
 import { collectJobs } from './collect-jobs.js';
 import { getJson } from './http.js';
+import { MAX_SEARCH_JOBS, pause } from './search-feed.js';
 import {
   BoardUnavailableError,
   type AdapterJob,
@@ -21,9 +22,8 @@ const API = 'https://himalayas.app/jobs/api/search';
 export const HIMALAYAS = 'Himalayas';
 // The search answers 20 jobs a page
 const PAGE_SIZE = 20;
-// A search wider than this is refused rather than read in part: a job past
-// the last page read would look gone and be closed. 15 pages, read ~1 s apart.
-export const MAX_SEARCH_JOBS = 300;
+// The width limit every aggregator search shares: 15 pages, read ~1 s apart
+export { MAX_SEARCH_JOBS };
 const PAGE_PAUSE_MS = 1_000;
 const TIMEOUT_MS = 15_000;
 
@@ -128,6 +128,3 @@ export function remoteIn(countries: string[]): string {
     ? 'Remote · Worldwide'
     : `Remote · ${countries.join(', ')}`;
 }
-
-const pause = (ms: number) =>
-  ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve();

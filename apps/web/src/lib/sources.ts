@@ -3,7 +3,19 @@ import { api } from '@/lib/api'
 // Same shapes as the API: SourceView in apps/api/src/sources/sources.repository.ts,
 // CheckResult and BatchItem in sources.service.ts, RunView in runs.repository.ts.
 // Dates arrive as ISO strings.
-export type Provider = 'greenhouse' | 'lever' | 'ashby' | 'himalayas' | 'personio' | 'teamtailor' | 'workable'
+export type Provider =
+  | 'greenhouse'
+  | 'lever'
+  | 'ashby'
+  | 'himalayas'
+  | 'personio'
+  | 'teamtailor'
+  | 'workable'
+  | 'remotive'
+  | 'jobicy'
+  | 'remoteok'
+  | 'arbeitnow'
+  | 'weworkremotely'
 
 export type Run = {
   id: number
@@ -45,7 +57,8 @@ export type BatchItem = { link: string } & (
   | { status: 'not_found'; provider: Provider; boardId: string }
   | { status: 'unavailable'; provider: Provider; boardId: string }
   // A known aggregator with no adapter yet: the check put it on my wishlist
-  | { status: 'aggregator'; name: string }
+  // A job site: on the wishlist, or (supported) to add as a search
+  | { status: 'aggregator'; name: string; supported?: boolean }
   | { status: 'unsupported'; provider: Provider | null; boardId: string | null }
   | { status: 'repeat'; sameAs: number }
 )
@@ -61,30 +74,65 @@ export const PROVIDER_NAME: Record<Provider, string> = {
   personio: 'Personio',
   teamtailor: 'Teamtailor',
   workable: 'Workable',
+  remotive: 'Remotive',
+  jobicy: 'Jobicy',
+  remoteok: 'Remote OK',
+  arbeitnow: 'Arbeitnow',
+  weworkremotely: 'We Work Remotely',
 }
 
 // Aggregators: a source is a saved search, its jobs come from many companies,
 // and their terms ask to name them as the source
-export const AGGREGATORS: ReadonlySet<Provider> = new Set(['himalayas'])
+export const AGGREGATORS: ReadonlySet<Provider> = new Set([
+  'himalayas',
+  'remotive',
+  'jobicy',
+  'remoteok',
+  'arbeitnow',
+  'weworkremotely',
+])
 
-// The search a Himalayas source keeps, for people: "typescript · PL · Senior"
+// The search an aggregator source keeps, for people: "typescript · PL · Senior"
 export function searchLabel(boardId: string): string {
-  return [...new URLSearchParams(boardId).values()].map((v) => v.replaceAll(',', ', ')).join(' · ')
+  return [...new URLSearchParams(boardId)]
+    .filter(([key]) => key !== 'remote')
+    .map(([key, v]) => (key === 'category' ? categoryName(v) : v.replaceAll(',', ', ')))
+    .join(' · ')
 }
+
+// We Work Remotely's categories the form offers, by their feed's slug
+export const WWR_CATEGORIES: [slug: string, name: string][] = [
+  ['remote-front-end-programming-jobs', 'Front-end'],
+  ['remote-full-stack-programming-jobs', 'Full-stack'],
+  ['remote-back-end-programming-jobs', 'Back-end'],
+  ['remote-devops-sysadmin-jobs', 'DevOps'],
+  ['remote-design-jobs', 'Design'],
+]
+const categoryName = (slug: string) =>
+  WWR_CATEGORIES.find(([s]) => s === slug)?.[1] ?? (slug === 'software-dev' ? 'Software development' : slug)
 
 // A saved search in words: "frontend", and where: "Poland · Senior"
 const COUNTRY_NAMES: Record<string, string> = { PL: 'Poland', DE: 'Germany', NL: 'Netherlands', ES: 'Spain', PT: 'Portugal', UA: 'Ukraine' }
 export function searchWords(boardId: string): string {
-  return `“${new URLSearchParams(boardId).get('q')?.replaceAll(',', ', ') ?? 'any job'}”`
-}
-export function searchWhere(boardId: string): string {
   const p = new URLSearchParams(boardId)
+  const words = p.get('q') ?? p.get('search') ?? p.get('tag')
+  return `“${words?.replaceAll(',', ', ') ?? 'any job'}”`
+}
+// Every job site's search is remote by nature but Arbeitnow's, which is
+// remote only when its search says so
+export function searchWhere(boardId: string, provider?: Provider): string {
+  const p = new URLSearchParams(boardId)
+  const remote = provider === 'arbeitnow' ? p.get('remote') === 'true' : p.get('remote') !== 'false'
   const country = p.get('country')
+  const category = p.get('category')
   return [
-    country ? (COUNTRY_NAMES[country.toUpperCase()] ?? country) : 'any country',
-    p.get('seniority')?.replaceAll(',', ', ') ?? 'any level',
-    'remote',
-  ].join(' · ')
+    country ? (COUNTRY_NAMES[country.toUpperCase()] ?? country) : (p.get('geo') ?? p.get('location') ?? 'any country'),
+    category ? categoryName(category) : null,
+    p.get('seniority')?.replaceAll(',', ', ') ?? null,
+    remote ? 'remote' : null,
+  ]
+    .filter(Boolean)
+    .join(' · ')
 }
 
 // How the Sources table names the board: the board ID, or the search

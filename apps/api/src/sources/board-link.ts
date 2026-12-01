@@ -7,7 +7,14 @@ export type BoardLink = { provider: Provider; boardId: string };
 
 // Providers whose jobs come from many companies: their copy of a job loses
 // to the company's own posting (JobsRepository.linkDuplicates)
-export const AGGREGATORS: readonly Provider[] = ['himalayas'];
+export const AGGREGATORS: readonly Provider[] = [
+  'himalayas',
+  'remotive',
+  'jobicy',
+  'remoteok',
+  'arbeitnow',
+  'weworkremotely',
+];
 
 // Teamtailor's own subdomains, not a company's career site
 const TEAMTAILOR_OWN = new Set(['www', 'app', 'api', 'support', 'docs']);
@@ -31,7 +38,8 @@ export function parseBoardLink(input: string): BoardLink | null {
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
 
-  const host = url.hostname.toLowerCase();
+  // www.arbeitnow.com and arbeitnow.com are one site
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
   const [first, second, third] = url.pathname.split('/').filter(Boolean);
 
   // Systems that give each company a subdomain: acme.jobs.personio.de (or
@@ -75,9 +83,75 @@ export function parseBoardLink(input: string): BoardLink | null {
       return first === 'jobs' && second === 'api' && third === 'search'
         ? himalayasSearch(url.searchParams)
         : null;
+    // The other aggregators: their API's link is the saved search, as the
+    // Searches on job sites form builds it
+    case 'remotive.com':
+      return first === 'api' && second === 'remote-jobs'
+        ? search('remotive', url.searchParams, ['search', 'category'])
+        : null;
+    case 'jobicy.com':
+      // The current endpoint, and the v2 one it replaced
+      return first === 'api' &&
+        (second === 'jobs' || (second === 'v2' && third === 'remote-jobs'))
+        ? search('jobicy', url.searchParams, ['tag', 'geo', 'industry'])
+        : null;
+    case 'remoteok.com':
+    case 'remoteok.io':
+      return first === 'api'
+        ? search('remoteok', url.searchParams, ['tag'], ['tag'])
+        : null;
+    case 'arbeitnow.com':
+      // Its API has no search: the radar reads the newest pages and keeps
+      // the jobs these filters (ours, not the site's) let through
+      return first === 'api' && second === 'job-board-api'
+        ? search(
+            'arbeitnow',
+            url.searchParams,
+            ['q', 'location', 'remote'],
+            ['q', 'location'],
+          )
+        : null;
+    case 'weworkremotely.com': {
+      // A category's RSS feed: /categories/<slug>.rss, keywords our filter
+      const slug =
+        first === 'categories' ? second?.replace(/\.rss$/, '') : null;
+      if (!slug || !BOARD_ID.test(slug)) return null;
+      const params = new URLSearchParams(url.searchParams);
+      params.set('category', slug);
+      return search('weworkremotely', params, ['category', 'q'], ['category']);
+    }
     default:
       return null;
   }
+}
+
+// A saved search on an aggregator as one canonical string, its boardId:
+// only `keys`, in that order, values trimmed and lower-case, a list sorted,
+// so the same search pasted twice is one source ("search=react"). One of
+// `required` must be set, or it would be the whole site.
+function search(
+  provider: Provider,
+  params: URLSearchParams,
+  keys: readonly string[],
+  required: readonly string[] = keys,
+): BoardLink | null {
+  const kept = new URLSearchParams();
+  for (const key of keys) {
+    const values = params
+      .getAll(key)
+      .flatMap((v) => v.split(','))
+      .map((v) => v.trim().toLowerCase())
+      .filter(Boolean);
+    if (values.length === 0) continue;
+    kept.set(
+      key,
+      key === 'search' || key === 'q'
+        ? values.join(' ')
+        : [...new Set(values)].sort().join(','),
+    );
+  }
+  if (!required.some((k) => kept.has(k))) return null;
+  return { provider, boardId: kept.toString() };
 }
 
 // The search parameters a Himalayas source keeps; paging and sorting are the

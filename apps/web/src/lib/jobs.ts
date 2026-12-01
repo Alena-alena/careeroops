@@ -1,5 +1,5 @@
 import { api } from '@/lib/api'
-import type { Provider } from '@/lib/sources'
+import { AGGREGATORS, PROVIDER_NAME, type Provider } from '@/lib/sources'
 
 // Same shapes as the API: apps/api/src/jobs/feed.repository.ts. Dates
 // arrive as ISO strings.
@@ -348,10 +348,22 @@ export function aggregatorOf(job: {
   provider?: Provider | null
   source?: JobDetail['source']
 }): string | null {
-  if (job.provider === 'himalayas' || job.source?.provider === 'himalayas') return 'Himalayas'
+  const provider = [job.provider, job.source?.provider].find((p) => p && AGGREGATORS.has(p))
+  if (provider) return PROVIDER_NAME[provider]
   try {
-    return new URL(job.applyUrl).hostname === 'himalayas.app' ? 'Himalayas' : null
+    const host = new URL(job.applyUrl).hostname.toLowerCase().replace(/^www\./, '')
+    return SITE_HOSTS.find(([h]) => host === h || host.startsWith(h))?.[1] ?? null
   } catch {
     return null
   }
 }
+
+// An aggregator's job pages, by host ("arbeitnow." covers .com and .fr)
+const SITE_HOSTS: [host: string, name: string][] = [
+  ['himalayas.app', 'Himalayas'],
+  ['remotive.com', 'Remotive'],
+  ['jobicy.com', 'Jobicy'],
+  ['remoteok.com', 'Remote OK'],
+  ['arbeitnow.', 'Arbeitnow'],
+  ['weworkremotely.com', 'We Work Remotely'],
+]

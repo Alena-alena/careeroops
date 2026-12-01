@@ -5,8 +5,12 @@ import { InfoTip } from '@/components/info-tip'
 import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   addSource,
+  AGGREGATORS,
+  PROVIDER_NAME,
+  WWR_CATEGORIES,
   catalogKey,
   checkLinks,
   fetchCatalog,
@@ -17,7 +21,7 @@ import {
   type BatchItem,
   type Source,
 } from '@/lib/sources'
-import { BTN, BTN_ON, BTN_PLAIN, BTN_SM, CARD, INPUT, PILL } from '@/lib/styles'
+import { BTN, BTN_ON, BTN_PLAIN, BTN_SM, CARD, INPUT, PILL, SEG, SEG_ITEM, SEG_ON, SELECT } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The API refuses wider searches (MAX_SEARCH_JOBS in himalayas.adapter.ts):
@@ -45,30 +49,92 @@ const PRESETS: [label: string, q: string, seniority: string[]][] = [
 const presetBoardId = (q: string, seniority: string[]) =>
   new URLSearchParams({ q, country: 'PL', ...(seniority.length ? { seniority: seniority.join(',') } : {}) }).toString()
 
-// The search as the API's own link: the add flow reads it like any board
-// link, and the API keeps it as the source's canonical search
-function searchLink(q: string, country: string, seniority: string[]): string {
-  const params = new URLSearchParams()
-  if (q.trim()) params.set('q', q.trim())
-  if (country.trim()) params.set('country', country.trim())
-  if (seniority.length) params.set('seniority', seniority.join(','))
-  return `https://himalayas.app/jobs/api/search?${params}`
+// The job sites a search can run on, and the fields each one's search has
+type Site = 'himalayas' | 'remotive' | 'jobicy' | 'remoteok' | 'arbeitnow' | 'weworkremotely'
+type Fields = { q: string; country: string; seniority: string[]; category: string; only: boolean }
+
+const SITES: { id: Site; name: string; about: string }[] = [
+  { id: 'himalayas', name: 'Himalayas', about: 'Remote jobs worldwide, by keywords, country and seniority.' },
+  { id: 'remotive', name: 'Remotive', about: 'Remote jobs. Its public feed is small, the few dozen newest jobs a day after they are posted; your words filter it.' },
+  { id: 'jobicy', name: 'Jobicy', about: 'Remote jobs of the last 7 days, by tags and region.' },
+  { id: 'remoteok', name: 'Remote OK', about: 'The newest remote jobs with one tag.' },
+  { id: 'arbeitnow', name: 'Arbeitnow', about: 'Jobs in Germany and Europe. Its feed has no search: the radar reads the newest jobs and keeps the ones your words match.' },
+  { id: 'weworkremotely', name: 'We Work Remotely', about: 'Remote jobs by category; your words, if any, filter its feed.' },
+]
+
+const START: Fields = { q: '', country: 'PL', seniority: [], category: 'remote-front-end-programming-jobs', only: true }
+
+// The search as the site's own API link: the add flow reads it like any
+// board link, and the API keeps it as the source's canonical search
+function searchLink(site: Site, f: Fields): string {
+  const p = new URLSearchParams()
+  const q = f.q.trim()
+  switch (site) {
+    case 'himalayas':
+      if (q) p.set('q', q)
+      if (f.country.trim()) p.set('country', f.country.trim())
+      if (f.seniority.length) p.set('seniority', f.seniority.join(','))
+      return `https://himalayas.app/jobs/api/search?${p}`
+    case 'remotive':
+      if (q) p.set('search', q)
+      if (f.only) p.set('category', 'software-dev')
+      return `https://remotive.com/api/remote-jobs?${p}`
+    case 'jobicy':
+      if (q) p.set('tag', q.split(/[\s,]+/).join(','))
+      if (f.country.trim()) p.set('geo', f.country.trim().toLowerCase())
+      if (f.only) p.set('industry', 'engineering')
+      return `https://jobicy.com/api/jobs?${p}`
+    case 'remoteok':
+      if (q) p.set('tag', q.split(/\s+/)[0])
+      return `https://remoteok.com/api?${p}`
+    case 'arbeitnow':
+      if (q) p.set('q', q)
+      if (f.country.trim()) p.set('location', f.country.trim())
+      if (f.only) p.set('remote', 'true')
+      return `https://www.arbeitnow.com/api/job-board-api?${p}`
+    case 'weworkremotely':
+      if (q) p.set('q', q)
+      return `https://weworkremotely.com/categories/${f.category}.rss${q ? `?${p}` : ''}`
+  }
+}
+
+// Whether a site's search has what it needs to be a search at all
+function ready(site: Site, f: Fields): boolean {
+  const q = f.q.trim()
+  switch (site) {
+    case 'himalayas':
+      return Boolean(q || f.country.trim())
+    case 'remotive':
+      return Boolean(q || f.only)
+    case 'jobicy':
+      return Boolean(q || f.country.trim() || f.only)
+    case 'remoteok':
+      return Boolean(q)
+    case 'arbeitnow':
+      return Boolean(q || f.country.trim())
+    case 'weworkremotely':
+      return true
+  }
 }
 
 // The prototype's Aggregators card: boards that collect postings from many
 // companies. Himalayas is the one supported; a source is a saved search.
 export function Aggregators({ sources }: { sources: Source[] }) {
   const queryClient = useQueryClient()
-  const [q, setQ] = useState('')
-  const [country, setCountry] = useState('PL')
-  const [seniority, setSeniority] = useState<string[]>([])
+  const [site, setSite] = useState<Site>('himalayas')
+  const [fields, setFields] = useState<Fields>(START)
+  const set = (change: Partial<Fields>) => setFields((f) => ({ ...f, ...change }))
+  const { q, country, seniority } = fields
   // The check's answer for the link it was asked about: a changed field hides it
   const [checked, setChecked] = useState<{ link: string; item: BatchItem } | null>(null)
 
-  const searches = sources.filter((s) => s.provider === 'himalayas')
-  const link = searchLink(q, country, seniority)
+  // Every job-site search on the radar; the presets are Himalayas ones
+  const searches = sources.filter((s) => AGGREGATORS.has(s.provider))
+  const himalayas = searches.filter((s) => s.provider === 'himalayas')
+  const link = searchLink(site, fields)
   const result = checked?.link === link ? checked.item : null
-  const empty = !q.trim() && !country.trim()
+  const empty = !ready(site, fields)
+  const siteName = SITES.find((x) => x.id === site)!.name
 
   const check = useMutation({
     mutationFn: () => checkLinks([link]),
@@ -78,7 +144,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
     mutationFn: () => addSource(link),
     onSuccess: () => {
       setChecked(null)
-      setQ('')
+      set({ q: '' })
       return queryClient.invalidateQueries({ queryKey: sourcesKey })
     },
   })
@@ -86,13 +152,13 @@ export function Aggregators({ sources }: { sources: Source[] }) {
   const [presetNote, setPresetNote] = useState<string | null>(null)
   const addPreset = useMutation({
     mutationFn: async ([label, pq, ps]: (typeof PRESETS)[number]) => {
-      const presetLink = searchLink(pq, 'PL', ps)
+      const presetLink = searchLink('himalayas', { ...START, q: pq, seniority: ps })
       const [item] = await checkLinks([presetLink])
       if (item.status === 'found' && item.jobCount <= MAX_JOBS) {
         await addSource(presetLink)
         return null
       }
-      return `${label}: ${resultText(item)}`
+      return `${label}: ${resultText(item, 'Himalayas')}`
     },
     onSuccess: (note) => {
       setPresetNote(note)
@@ -126,7 +192,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
       <div className="flex flex-col gap-1">
         <h2 className="text-[17px]">Searches on job sites</h2>
         <p className="text-sm text-muted-foreground">
-          Aggregators such as Himalayas list jobs from many companies. Instead of one company’s board, the radar runs a
+          Job sites such as Himalayas or Remotive list jobs from many companies. Instead of one company’s board, the radar runs a
           saved search there every day; each search is one row in the list above.
         </p>
       </div>
@@ -138,17 +204,19 @@ export function Aggregators({ sources }: { sources: Source[] }) {
           <div className="flex flex-wrap gap-1.5">
             {searches.map((s) => (
               <span key={s.id} className={cn(PILL, 'bg-ok-bg font-normal text-ok')}>
-                ✓ {PRESETS.find(([, pq, ps]) => s.boardId === presetBoardId(pq, ps))?.[0].concat(' · PL') ?? searchLabel(s.boardId)}
+                ✓ {PROVIDER_NAME[s.provider]}:{' '}
+                {(s.provider === 'himalayas' && PRESETS.find(([, pq, ps]) => s.boardId === presetBoardId(pq, ps))?.[0].concat(' · PL')) ||
+                  searchLabel(s.boardId)}
               </span>
             ))}
           </div>
         </div>
       )}
-      {PRESETS.some(([, pq, ps]) => !searches.some((s) => s.boardId === presetBoardId(pq, ps))) && (
+      {PRESETS.some(([, pq, ps]) => !himalayas.some((s) => s.boardId === presetBoardId(pq, ps))) && (
         <div className="flex flex-col gap-1.5">
-          <b className="text-sm font-semibold">Add a ready search · Poland</b>
+          <b className="text-sm font-semibold">Add a ready search · Himalayas, Poland</b>
           <div className="flex flex-wrap gap-1.5">
-            {PRESETS.filter(([, pq, ps]) => !searches.some((s) => s.boardId === presetBoardId(pq, ps))).map((preset) => {
+            {PRESETS.filter(([, pq, ps]) => !himalayas.some((s) => s.boardId === presetBoardId(pq, ps))).map((preset) => {
               const [label] = preset
               return (
                 <button
@@ -177,46 +245,98 @@ export function Aggregators({ sources }: { sources: Source[] }) {
           the chips above */}
       <div className="flex flex-col gap-3 rounded-[10px] bg-muted px-4 py-3.5">
       <b className="text-sm font-semibold">Or make your own</b>
+      {/* The site first: each one searches by different things */}
+      <div className={SEG} role="group" aria-label="Job site">
+        {SITES.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            aria-pressed={site === x.id}
+            className={cn(SEG_ITEM, site === x.id && SEG_ON)}
+            onClick={() => {
+              setSite(x.id)
+              // Each site names places its own way: PL, europe, Berlin
+              set({ country: x.id === 'himalayas' ? 'PL' : x.id === 'jobicy' ? 'europe' : '' })
+            }}
+          >
+            {x.name}
+          </button>
+        ))}
+      </div>
+      <p className="-mt-1 text-[13px] text-muted-foreground">{SITES.find((x) => x.id === site)!.about}</p>
       <div className="flex flex-wrap items-end gap-3">
+        {site === 'weworkremotely' && (
+          <label className="flex w-44 flex-col gap-1 text-sm font-semibold">
+            Category
+            <select className={SELECT} value={fields.category} onChange={(e) => set({ category: e.target.value })}>
+              {WWR_CATEGORIES.map(([slug, name]) => (
+                <option key={slug} value={slug}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className="flex min-w-48 flex-[2_1_220px] flex-col gap-1 text-sm font-semibold">
-          Keywords
-          <input className={INPUT} value={q} onChange={(e) => setQ(e.target.value)} placeholder="typescript, applied ai" />
-        </label>
-        <div className="flex w-36 flex-col gap-1 text-sm font-semibold">
-          <span className="flex items-center gap-1.5">
-            <label htmlFor="agg-country">Country</label>
-            <InfoTip label="About country">A code (PL) or a name. Jobs open worldwide are included too.</InfoTip>
-          </span>
+          {site === 'remoteok' ? 'Tag' : site === 'jobicy' ? 'Tags' : 'Keywords'}
           <input
-            id="agg-country"
             className={INPUT}
-            value={country}
-            onChange={(e) => setCountry(e.target.value)}
-            placeholder="PL"
+            value={q}
+            onChange={(e) => set({ q: e.target.value })}
+            placeholder={site === 'remoteok' ? 'react' : site === 'jobicy' ? 'react, typescript' : site === 'weworkremotely' ? 'optional: react' : 'typescript, applied ai'}
           />
-        </div>
-        <div className="flex flex-col gap-1">
-          <span className="text-sm font-semibold" id="agg-seniority">
-            Seniority
-          </span>
-          {/* Several picks allowed: toggle chips, as the work formats on Profile */}
-          <div role="group" aria-labelledby="agg-seniority" className="flex h-[38px] items-center gap-1.5">
-            {SENIORITY.map((level) => {
-              const on = seniority.includes(level)
-              return (
-                <button
-                  key={level}
-                  type="button"
-                  aria-pressed={on}
-                  className={cn(BTN, 'h-[38px] px-3.5', on ? BTN_ON : BTN_PLAIN)}
-                  onClick={() => setSeniority(on ? seniority.filter((l) => l !== level) : [...seniority, level])}
-                >
-                  {level}
-                </button>
-              )
-            })}
+        </label>
+        {(site === 'himalayas' || site === 'jobicy' || site === 'arbeitnow') && (
+          <div className="flex w-36 flex-col gap-1 text-sm font-semibold">
+            <span className="flex items-center gap-1.5">
+              <label htmlFor="agg-country">{site === 'himalayas' ? 'Country' : site === 'jobicy' ? 'Region' : 'Location'}</label>
+              <InfoTip label="About where">
+                {site === 'himalayas'
+                  ? 'A code (PL) or a name. Jobs open worldwide are included too.'
+                  : site === 'jobicy'
+                    ? 'A region or country as Jobicy names it: europe, emea, poland, germany. Empty: anywhere.'
+                    : 'A city or country in the job’s location: Berlin, Germany. Empty: anywhere.'}
+              </InfoTip>
+            </span>
+            <input
+              id="agg-country"
+              className={INPUT}
+              value={country}
+              onChange={(e) => set({ country: e.target.value })}
+              placeholder={site === 'himalayas' ? 'PL' : site === 'jobicy' ? 'europe' : 'Berlin'}
+            />
           </div>
-        </div>
+        )}
+        {site === 'himalayas' && (
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-semibold" id="agg-seniority">
+              Seniority
+            </span>
+            {/* Several picks allowed: toggle chips, as the work formats on Profile */}
+            <div role="group" aria-labelledby="agg-seniority" className="flex h-[38px] items-center gap-1.5">
+              {SENIORITY.map((level) => {
+                const on = seniority.includes(level)
+                return (
+                  <button
+                    key={level}
+                    type="button"
+                    aria-pressed={on}
+                    className={cn(BTN, 'h-[38px] px-3.5', on ? BTN_ON : BTN_PLAIN)}
+                    onClick={() => set({ seniority: on ? seniority.filter((l) => l !== level) : [...seniority, level] })}
+                  >
+                    {level}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+        )}
+        {(site === 'remotive' || site === 'jobicy' || site === 'arbeitnow') && (
+          <label className="flex h-[38px] items-center gap-2 text-sm">
+            <Checkbox checked={fields.only} onCheckedChange={(on) => set({ only: on === true })} />
+            {site === 'arbeitnow' ? 'Remote only' : 'Software jobs only'}
+          </label>
+        )}
         <Button className="h-[38px]" disabled={empty || check.isPending || add.isPending} onClick={() => check.mutate()}>
           {/* The spinner's room is kept: Keywords takes the rest of the row and
               would shrink each time it shows */}
@@ -230,7 +350,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
 
       {result && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-[9px] bg-muted px-3.5 py-2.5 text-sm">
-          <span>{resultText(result)}</span>
+          <span>{resultText(result, siteName)}</span>
           {result.status === 'found' && result.jobCount <= MAX_JOBS && (
             <Button size="sm" disabled={add.isPending} onClick={() => add.mutate()}>
               <StableLabel className="gap-1" variants={[<><Loader2 className="animate-spin" aria-hidden />Add this search</>]}>
@@ -252,9 +372,10 @@ export function Aggregators({ sources }: { sources: Source[] }) {
       <details className="rounded-[10px] bg-muted px-4 py-2.5 text-sm">
         <summary className="font-medium text-foreground">Other job sites</summary>
         <p className="mt-1.5 text-[13px] text-muted-foreground">
-          Only Himalayas is read today. Each other site needs its own reader in the API, about half a day of work: vote
-          for the ones you want, and the most wanted comes next. LinkedIn and Indeed won’t come: they forbid reading their
-          jobs this way. Jobs from Himalayas open on its site, and Apply goes through it, as its terms ask.
+          The radar reads Himalayas, Remotive, Jobicy, Remote OK, Arbeitnow and We Work Remotely. Each other site needs
+          its own reader in the API: vote for the ones you want, or suggest one, and the most wanted comes next. LinkedIn
+          and Indeed won’t come: they forbid reading their jobs this way. A job from a job site opens on that site, and
+          Apply goes through it, as its terms ask.
         </p>
       {catalog.data && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -322,19 +443,19 @@ export function Aggregators({ sources }: { sources: Source[] }) {
   )
 }
 
-function resultText(item: BatchItem): string {
+function resultText(item: BatchItem, site: string): string {
   switch (item.status) {
     case 'found':
       return item.jobCount > MAX_JOBS
-        ? `${item.jobCount} jobs match: too wide, the radar reads up to ${MAX_JOBS}. Add keywords or pick a seniority.`
+        ? `${item.jobCount} jobs match: too wide, the radar reads up to ${MAX_JOBS}. Add keywords or narrow where.`
         : item.jobCount === 0
           ? 'No jobs match right now. You can still add it: the radar checks it every day.'
-          : `${item.jobCount} ${item.jobCount === 1 ? 'job matches' : 'jobs match'}.`
+          : `${item.jobCount} ${item.jobCount === 1 ? 'job matches' : 'jobs match'} on ${site}.`
     case 'duplicate':
       return 'This search is already on the radar.'
     case 'unavailable':
-      return 'Himalayas did not answer. Check again in a minute.'
+      return `${site} did not answer. Check again in a minute.`
     default:
-      return 'This search can’t be read. Add keywords or a country.'
+      return 'This search can’t be read. Add keywords or say where.'
   }
 }
