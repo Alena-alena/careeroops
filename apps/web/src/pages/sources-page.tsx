@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { Building2, Loader2 } from 'lucide-react'
+import { EmptyState } from '@/components/empty-state'
 import { PageTitle } from '@/components/page-title'
 import { RadarBanner } from '@/components/radar-banner'
 import { AddSources } from '@/components/sources/add-sources'
@@ -119,10 +120,11 @@ export function SourcesPage() {
           </Button>
         </div>
       ) : empty ? (
-        <div className={STATE}>
-          <b className="font-heading text-base text-foreground">No sources on the radar</b>
-          <p>Add five to ten company job boards you would really apply to.</p>
-        </div>
+        <section className={CARD}>
+          <EmptyState icon={Building2} title="No sources on the radar">
+            Add five to ten company job boards you would really apply to, or a search on a job site below.
+          </EmptyState>
+        </section>
       ) : (
         <SourcesTable sources={data} syncingAll={radar.running} />
       )}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
+import { EmptyState } from '@/components/empty-state'
 import { useQuery } from '@tanstack/react-query'
-import { MessageSquareText } from 'lucide-react'
+import { FlaskConical, MessageSquareText } from 'lucide-react'
 import { Link } from 'react-router'
 import { InfoTip } from '@/components/info-tip'
 import { PageTitle } from '@/components/page-title'
@@ -147,25 +148,21 @@ function Agreement({ s }: { s: AiStats }) {
           </div>
         </>
       ) : (
-        // An empty state that reads as one: a quiet panel (not dashed, which
-        // reads as a drop zone), an icon, room around it, one
-        // line on why it is empty and the way out
-        <div className="flex flex-col items-center gap-2 rounded-[10px] bg-muted px-5 py-9 text-center">
-          <div className="grid size-11 place-items-center rounded-full bg-card text-primary">
-            <MessageSquareText className="size-5" aria-hidden />
-          </div>
-          <b className="font-heading text-base">No ratings yet</b>
-          <p className="max-w-[52ch] text-sm text-muted-foreground">
-            {assessed
-              ? `The AI has assessed ${assessed} jobs. Open a few you know well and press Agree or Disagree: after ${a.minRated} ratings this shows how often it judges as you do.`
-              : 'Nothing is assessed yet. Verdicts appear on new jobs after a sync.'}
-          </p>
-          {assessed > 0 && (
-            <Link to="/feed?fit=ready&fit=stretch&fit=not_yet" className={cn(BTN, BTN_ON, 'mt-1 no-underline')}>
-              Rate assessed jobs
-            </Link>
-          )}
-        </div>
+        <EmptyState
+          icon={MessageSquareText}
+          title="No ratings yet"
+          action={
+            assessed > 0 && (
+              <Link to="/feed?fit=ready&fit=stretch&fit=not_yet" className={cn(BTN, BTN_ON, 'no-underline')}>
+                Rate assessed jobs
+              </Link>
+            )
+          }
+        >
+          {assessed
+            ? `The AI has assessed ${assessed} jobs. Open a few you know well and press Agree or Disagree: after ${a.minRated} ratings this shows how often it judges as you do.`
+            : 'Nothing is assessed yet. Verdicts appear on new jobs after a sync.'}
+        </EmptyState>
       )}
       {assessed > 0 && (
         <div className="flex flex-wrap items-center gap-2 text-[13.5px] text-muted-foreground">
@@ -232,7 +229,10 @@ function Reading({ s }: { s: AiStats }) {
   if (!r) {
     return (
       <Section title="Does it read postings correctly?" badge={plainPill('No eval run')}>
-        <p className="text-muted-foreground">No eval run with the model is saved yet.</p>
+        <EmptyState icon={FlaskConical} title="No eval run yet">
+          No eval run with the model is saved yet. Run <code>pnpm --filter @careeroops/api eval</code> to measure how
+          well it reads postings.
+        </EmptyState>
         <Next>
           run <code>pnpm --filter @careeroops/api eval --model</code>: it reads the hand-labelled postings in{' '}
           <code>apps/api/eval/jobs.jsonl</code> and saves the result here, for about a cent.

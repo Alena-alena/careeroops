@@ -47,7 +47,9 @@ export function AppSidebar() {
             the full name open, the initials collapsed, centred on the 60px
             rail (30px in, less the header's 12px), so neither one jumps */}
         <div className="relative flex items-center px-2.5 font-heading text-xl leading-normal font-bold whitespace-nowrap">
-          <span className="transition-opacity duration-200 group-data-[collapsible=icon]:opacity-0">
+          {/* Faded out, the full name still sticks out past the rail over the
+              page: it must not catch clicks there (it covered Back to feed) */}
+          <span className="transition-opacity duration-200 group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:opacity-0 group-data-[collapsible=icon]:select-none">
             Career<span className="text-primary">Oops</span>
           </span>
           <span
