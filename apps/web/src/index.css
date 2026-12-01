@@ -162,6 +162,8 @@
   --color-ok-bg: var(--ok-bg);
   --color-warn: var(--warn);
   --color-warn-bg: var(--warn-bg);
+  --color-warn-edge: var(--warn-edge);
+  --color-ok-edge: var(--ok-edge);
   --color-bad: var(--bad);
   --color-bad-bg: var(--bad-bg);
   --color-ai: var(--ai);
@@ -179,6 +181,22 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /* Everything you can click shows the hand: Tailwind 4 leaves buttons
+     with the arrow. Disabled controls keep the arrow */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab'],
+  [role='radio'],
+  [role='checkbox'],
+  summary,
+  select:not(:disabled),
+  label:has(> input[type='checkbox']:not(:disabled)),
+  label:has(> button[role='switch']:not(:disabled)) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
   }
   html {
     @apply font-sans;
