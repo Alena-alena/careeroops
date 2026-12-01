@@ -57,6 +57,7 @@
   /* A verdict card's edge: a deep green, and a dark amber (not red-orange) */
   --ok-edge: oklch(0.52 0.1 155);
   --warn-edge: oklch(0.64 0.13 72);
+  --bad-edge: oklch(0.55 0.15 27);
   --bad: #b3261e;
   --bad-bg: #fce5e2;
   --ai: #5b3fb0;
@@ -109,6 +110,7 @@
   --warn-bg: #352a12;
   --ok-edge: oklch(0.55 0.1 155);
   --warn-edge: oklch(0.6 0.11 72);
+  --bad-edge: oklch(0.58 0.13 27);
   --bad: #ff9187;
   --bad-bg: #3a1d1a;
   --ai: #bca9f7;
@@ -164,6 +166,7 @@
   --color-warn-bg: var(--warn-bg);
   --color-warn-edge: var(--warn-edge);
   --color-ok-edge: var(--ok-edge);
+  --color-bad-edge: var(--bad-edge);
   --color-bad: var(--bad);
   --color-bad-bg: var(--bad-bg);
   --color-ai: var(--ai);

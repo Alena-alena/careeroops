@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 import { InfoTip } from '@/components/info-tip'
 import { AiMark, VerdictPill } from '@/components/jobs/verdict'
@@ -104,8 +104,9 @@ function Body({ job, state, facts }: { job: JobDetail; state: AssessmentState; f
     case 'stale':
       return (
         <>
-          <div className="flex flex-col gap-1 rounded-[10px] bg-warn-bg px-4 py-3 text-foreground">
-            <b className="font-semibold text-warn">
+          {/* About the AI's assessment, so in the AI's violet */}
+          <div className="flex flex-col gap-1 rounded-[10px] border border-ai-line bg-ai-bg px-4 py-3 text-foreground">
+            <b className="font-semibold text-ai">
               {state.because.includes('profile') && state.because.includes('job')
                 ? 'Your profile and the posting changed after this assessment'
                 : state.because.includes('profile')
@@ -373,10 +374,12 @@ function AssessButton({ job, label, quiet }: { job: JobDetail; label: string; qu
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          className={cn(quiet ? cn(BTN, BTN_SM) : cn(BTN, AI_BTN), 'self-start')}
+          className={cn(quiet ? cn(BTN, BTN_SM) : cn(BTN, AI_BTN), 'inline-flex items-center gap-1.5 self-start')}
           disabled={running}
           onClick={() => setAsking(true)}
         >
+          {/* The AI's mark on every action that calls the model */}
+          <Sparkles className="size-3.5" aria-hidden />
           {running ? 'Assessing…' : label}
         </button>
         {assess.isError && (

@@ -20,7 +20,7 @@ export function JobCard({ job }: { job: JobListItem }) {
   const match = job.match
   const fit = job.fit ?? null
   const tone = low(job) ? {} : verdictTone(fit?.verdict)
-  const recede = low(job) || tone.className === 'low'
+  const recede = low(job)
   return (
     <article
       className={cn(CARD, job.isNew && !recede && 'border-primary', recede && CARD_LOW)}
@@ -102,9 +102,11 @@ export function JobCard({ job }: { job: JobListItem }) {
   )
 }
 
-// Closed, set aside by me or by a rule: the card recedes whatever the AI says
+// Closed or set aside by me: the card recedes whatever the AI says. One a
+// rule set aside keeps its verdict's colour when it has one (its note says
+// why it's set aside), and recedes only without one
 const low = (job: JobListItem) =>
-  Boolean(job.closedAt || job.application?.status === 'not_interested' || job.match?.filteredBy)
+  Boolean(job.closedAt || job.application?.status === 'not_interested' || (job.match?.filteredBy && !job.fit))
 
 // The prototype's .logo: the company's first letter on the soft accent
 export function Logo({ name }: { name: string }) {
