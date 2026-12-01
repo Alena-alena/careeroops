@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
+import { Check, ListChecks, Loader2, Pencil, Plus, Target, Trash2, Wrench } from 'lucide-react'
+import { EmptyState } from '@/components/empty-state'
 import { useBlocker, useLocation } from 'react-router'
 import { toast } from 'sonner'
 import { IconTip } from '@/components/icon-tip'
@@ -342,7 +343,9 @@ export function ProfilePage() {
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">No roles yet. Add the roles you’re looking for.</p>
+          <EmptyState icon={Target} title="No target roles yet">
+            Add the roles you’re looking for: the feed sets other titles aside, and the AI judges the fit against them.
+          </EmptyState>
         )}
       </section>
 
@@ -455,7 +458,9 @@ export function ProfilePage() {
               </div>
             </>
           ) : (
-            <p className="text-muted-foreground">No skills yet. Add them with a level each.</p>
+            <EmptyState icon={Wrench} title="No skills yet">
+              Add them with a level each: the fit score counts the skills a posting names that you have.
+            </EmptyState>
           )}
         </section>
       </div>
@@ -517,7 +522,9 @@ export function ProfilePage() {
             ))}
           </ul>
         ) : (
-          <p className="text-muted-foreground">No facts yet. Add the roles, projects and results you want assessments to use, or read them from your CV above.</p>
+          <EmptyState icon={ListChecks} title="No facts yet">
+            Add the roles, projects and results you want assessments to use, or read them from your CV above.
+          </EmptyState>
         )}
       </section>
       </fieldset>

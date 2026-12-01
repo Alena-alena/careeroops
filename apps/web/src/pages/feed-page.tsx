@@ -1,5 +1,6 @@
 import { keepPreviousData, useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { Loader2, Radar, SearchX } from 'lucide-react'
+import { EmptyState } from '@/components/empty-state'
 import { Link } from 'react-router'
 import { FilterBar } from '@/components/jobs/filter-bar'
 import { JobCard } from '@/components/jobs/job-card'
@@ -15,7 +16,7 @@ import { BLANK, toApiParams } from '@/lib/feed-filters'
 import { fetchFacets, fetchFeed, jobsKey } from '@/lib/jobs'
 import { syncedAt } from '@/lib/format'
 import { fetchSources, sourcesKey } from '@/lib/sources'
-import { BTN, BTN_ON } from '@/lib/styles'
+import { BTN, BTN_ON, CARD } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 export function FeedPage() {
@@ -78,15 +79,20 @@ export function FeedPage() {
       {!noSources && <RadarBanner where="feed" />}
 
       {noSources ? (
-        <State title="No jobs yet">
-          <p>
-            The radar hasn’t found anything because no sources are on it. Add a few company job boards, and the first
-            jobs appear after a sync.
-          </p>
-          <Link to="/sources" className={cn(BTN, BTN_ON, 'no-underline')}>
-            Add sources
-          </Link>
-        </State>
+        <section className={CARD}>
+          <EmptyState
+            icon={Radar}
+            title="No jobs yet"
+            action={
+              <Link to="/sources" className={cn(BTN, BTN_ON, 'no-underline')}>
+                Add sources
+              </Link>
+            }
+          >
+            The radar hasn’t found anything because no sources are on it. Add a few company job boards or job-site
+            searches, and the first jobs appear after a sync.
+          </EmptyState>
+        </section>
       ) : (
         <>
           <FilterBar filters={filters} onChange={setFilters} facets={facets.data} />
@@ -104,18 +110,23 @@ export function FeedPage() {
               </Button>
             </State>
           ) : jobs.length === 0 ? (
-            <State title="No jobs match these filters">
-              <p>
+            <section className={CARD}>
+              <EmptyState
+                icon={SearchX}
+                title="No jobs match these filters"
+                action={
+                  facets.data?.all ? (
+                    <Button variant="outline" onClick={() => setFilters({ ...BLANK, sort: filters.sort })}>
+                      Reset filters
+                    </Button>
+                  ) : null
+                }
+              >
                 {facets.data?.all
                   ? `${facets.data.all} jobs are hidden by the filters or the search.`
                   : 'The sources have no open jobs yet. Sync them to look again.'}
-              </p>
-              {facets.data?.all ? (
-                <Button variant="outline" onClick={() => setFilters({ ...BLANK, sort: filters.sort })}>
-                  Reset filters
-                </Button>
-              ) : null}
-            </State>
+              </EmptyState>
+            </section>
           ) : (
             // Dimmed while new filters load, so stale cards aren't mistaken for the answer
             // The prototype's .stack: 14px between cards
