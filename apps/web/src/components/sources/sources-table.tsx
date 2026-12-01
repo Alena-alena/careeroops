@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { ApiError } from '@/lib/api'
 import { PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
-import { AGGREGATORS, boardLabel, deleteSource, PROVIDER_NAME, setPaused, sourcesKey, syncSource, type Run, type Source } from '@/lib/sources'
+import { AGGREGATORS, boardLabel, deleteSource, PROVIDER_NAME, searchWhere, searchWords, setPaused, sourcesKey, syncSource, type Run, type Source } from '@/lib/sources'
 
 const when = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 
@@ -160,8 +160,18 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
           )}
         </TableCell>
         <TableCell className="truncate" title={boardLabel(source)}>
-          <span className="text-muted-foreground">{PROVIDER_NAME[source.provider]}</span>
-          <div className="truncate font-mono text-xs text-faint">{boardLabel(source)}</div>
+          {AGGREGATORS.has(source.provider) ? (
+            // A saved search reads as words, not as a board ID
+            <>
+              <span className="text-muted-foreground">Search: {searchWords(source.boardId)}</span>
+              <div className="truncate text-xs text-faint">{searchWhere(source.boardId)}</div>
+            </>
+          ) : (
+            <>
+              <span className="text-muted-foreground">{PROVIDER_NAME[source.provider]}</span>
+              <div className="truncate font-mono text-xs text-faint">{boardLabel(source)}</div>
+            </>
+          )}
         </TableCell>
         <TableCell className="text-right tabular-nums">
           {source.openJobs}
@@ -304,10 +314,22 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
         <TableHeader>
           <TableRow>
             <TableHead className="w-[120px]">Source</TableHead>
-            <TableHead>Board</TableHead>
-            <TableHead className="w-[88px] text-right">Open jobs</TableHead>
+            <TableHead>
+              <HeadTip tip="Where the radar reads jobs: a company's board on its hiring system (Greenhouse, Lever…), or a saved search on an aggregator: its keywords, country and seniority.">
+                Board or search
+              </HeadTip>
+            </TableHead>
+            <TableHead className="w-[96px] text-right">
+              <HeadTip tip="Jobs on this board right now, as of its last sync. “New”: how many of them were first seen in the last 7 days.">
+                Open jobs
+              </HeadTip>
+            </TableHead>
             {/* pl-6: room between the right-aligned numbers and this column */}
-            <TableHead className="w-[200px] pl-6">Last sync</TableHead>
+            <TableHead className="w-[200px] pl-6">
+              <HeadTip tip="When the radar last read this board, and what that read changed: jobs it saw for the first time (new), changed or closed.">
+                Last sync
+              </HeadTip>
+            </TableHead>
             <TableHead className="w-[104px]">
               <HeadTip tip="Turn off to pause: the radar skips the source and its jobs stay in the feed as they were. A source that fails 3 days in a row gets a hint; it is never paused automatically.">
                 Watching

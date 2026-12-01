@@ -72,6 +72,21 @@ export function searchLabel(boardId: string): string {
   return [...new URLSearchParams(boardId).values()].map((v) => v.replaceAll(',', ', ')).join(' · ')
 }
 
+// A saved search in words: "frontend", and where: "Poland · Senior"
+const COUNTRY_NAMES: Record<string, string> = { PL: 'Poland', DE: 'Germany', NL: 'Netherlands', ES: 'Spain', PT: 'Portugal', UA: 'Ukraine' }
+export function searchWords(boardId: string): string {
+  return `“${new URLSearchParams(boardId).get('q')?.replaceAll(',', ', ') ?? 'any job'}”`
+}
+export function searchWhere(boardId: string): string {
+  const p = new URLSearchParams(boardId)
+  const country = p.get('country')
+  return [
+    country ? (COUNTRY_NAMES[country.toUpperCase()] ?? country) : 'any country',
+    p.get('seniority')?.replaceAll(',', ', ') ?? 'any level',
+    'remote',
+  ].join(' · ')
+}
+
 // How the Sources table names the board: the board ID, or the search
 export const boardLabel = (s: Pick<Source, 'provider' | 'boardId'>) =>
   AGGREGATORS.has(s.provider) ? searchLabel(s.boardId) : s.boardId
