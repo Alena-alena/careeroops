@@ -12,6 +12,7 @@ const all: FeedFilters = {
   new: false,
   closed: 'include',
   notInterested: 'show',
+  setAside: 'show',
 };
 
 // One job, one card: an aggregator's copy of a job the radar also has from

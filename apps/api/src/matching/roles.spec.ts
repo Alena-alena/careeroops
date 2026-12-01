@@ -12,6 +12,10 @@ describe('matchRole', () => {
       'Software Engineer - Frontend (Remote)',
     ],
     ['developer for engineer', 'Front End Developer'],
+    ['a framework for frontend', 'Senior Angular Developer'],
+    ['Vue.js written with its dot', 'Vue.js Developer'],
+    ['a language for frontend', 'TypeScript Engineer'],
+    ['UI for frontend', 'UI Engineer'],
   ])('matches %s', (_, title) => {
     expect(matchRole(title, roles)).toBe('Frontend Engineer');
   });
@@ -24,6 +28,10 @@ describe('matchRole', () => {
 
   it('is null for a title that is none of my roles', () => {
     expect(matchRole('Backend Engineer', roles)).toBeNull();
+    // React Native is mobile
+    expect(matchRole('React Native Developer', roles)).toBeNull();
+    expect(matchRole('Node.js Developer', roles)).toBeNull();
+    expect(matchRole('Node JS Developer', roles)).toBeNull();
     expect(matchRole('Account Executive', roles)).toBeNull();
   });
 

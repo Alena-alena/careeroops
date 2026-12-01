@@ -42,12 +42,26 @@ const FILLER = new Set([
   'x',
 ]);
 
-// One word for the ways a title writes the same thing
+// One word for the ways a title writes the same thing. A frontend
+// framework or language in place of "Frontend" is a frontend role: "Senior
+// Angular Developer" was set aside as none of my roles next to my "Senior
+// Frontend Engineer" (1 Dec 2026). React Native is mobile, so it is one
+// word of its own before this map applies
 const SAME = new Map([
   ['developer', 'engineer'],
   ['dev', 'engineer'],
   ['programmer', 'engineer'],
   ['swe', 'engineer'],
+  ['angular', 'frontend'],
+  ['angularjs', 'frontend'],
+  ['react', 'frontend'],
+  ['reactjs', 'frontend'],
+  ['vue', 'frontend'],
+  ['vuejs', 'frontend'],
+  ['javascript', 'frontend'],
+  ['typescript', 'frontend'],
+  ['ui', 'frontend'],
+  ['web', 'frontend'],
 ]);
 
 const fold = (text: string) =>
@@ -57,6 +71,9 @@ const fold = (text: string) =>
     .toLowerCase()
     // "front-end", "front end" and "frontend" are one word
     .replace(/\b(front|back|full)[\s-]+(end|stack)\b/g, '$1$2')
+    // "Vue.js" is "vuejs"; "React Native" is mobile, not React
+    .replace(/\b(\w+)\.js\b/g, '$1js')
+    .replace(/\breact[\s-]+native\b/g, 'reactnative')
     // A remark in brackets: "(ex-founder or ex-product engineer)"
     .replace(/\([^)]*\)|\[[^\]]*\]/g, ' ');
 

@@ -46,6 +46,7 @@ describe('feedQuery', () => {
       new: true,
       closed: 'hide',
       notInterested: 'show',
+      setAside: 'show',
       sort: 'new',
       limit: 10,
       q: undefined,

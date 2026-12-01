@@ -136,13 +136,12 @@ describe('ExtractionService (database)', () => {
     answer = async () => example as ExtractJobResponse;
   });
 
-  it('reads only new or changed open jobs past the title filter, newest first', async () => {
+  it('reads only new or changed open jobs no rule set aside, newest first', async () => {
     const now = Date.now();
     await addJob('new', { postedAt: new Date(now - DAY) });
     await addJob('newest', { postedAt: new Date(now - 1000) });
     await addJob('wrong role', {}, { filteredBy: 'role' });
-    // The location rule doesn't keep a job from the model: it reads places
-    // better than the code
+    // Outside my countries by its location line: not worth a reading
     await addJob(
       'far away',
       { postedAt: new Date(now - 2 * DAY) },
@@ -161,9 +160,9 @@ describe('ExtractionService (database)', () => {
 
     const run = await service().refresh();
 
-    expect(run).toEqual({ extracted: 4, failed: 0, stoppedBy: null });
-    expect(calls.sort()).toEqual(['far away', 'new', 'newest', 'original']);
-    expect(await db.select().from(jobExtractions)).toHaveLength(4);
+    expect(run).toEqual({ extracted: 3, failed: 0, stoppedBy: null });
+    expect(calls.sort()).toEqual(['new', 'newest', 'original']);
+    expect(await db.select().from(jobExtractions)).toHaveLength(3);
 
     // Read once: the next run has nothing to do
     calls = [];

@@ -19,6 +19,7 @@ const all: FeedFilters = {
   new: false,
   closed: 'hide',
   notInterested: 'show',
+  setAside: 'show',
 };
 
 const req = (

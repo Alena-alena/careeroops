@@ -383,7 +383,13 @@ describe('Assessing fit (database)', () => {
     });
     // The feed card shows my verdict next to the AI's
     const [card] = await new FeedRepository(db).feed(
-      { q: undefined, new: false, closed: 'hide', notInterested: 'show' },
+      {
+        q: undefined,
+        new: false,
+        closed: 'hide',
+        notInterested: 'show',
+        setAside: 'show',
+      },
       undefined,
       10,
     );

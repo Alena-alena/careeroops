@@ -323,6 +323,13 @@ export class FeedRepository {
           )
         : undefined,
       f.status && skip !== 'status' ? status(f.status) : undefined,
+      // A job a rule set aside is out of the way unless asked for: the feed
+      // was mostly sales jobs and jobs in other countries, faded but listed.
+      // Picking "Outside your countries" on purpose shows them anyway, and
+      // one I marked (applied, interested…) never disappears
+      f.setAside === 'hide' && f.location !== 'no' && skip !== 'location'
+        ? or(isNull(jobMatches.filteredBy), isNotNull(applications.jobId))
+        : undefined,
       f.posted && skip !== 'posted'
         ? gte(postedOn, daysAgo(POSTED_DAYS[f.posted]))
         : undefined,
@@ -519,6 +526,7 @@ export class FeedRepository {
             new: false,
             closed: filters.closed,
             notInterested: 'show',
+            setAside: 'show',
           }),
         ),
       this.db

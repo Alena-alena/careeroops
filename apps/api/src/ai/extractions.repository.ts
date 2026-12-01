@@ -18,8 +18,13 @@ export class ExtractionsRepository {
   // - open, and not an aggregator's copy of a job the radar has (one card)
   // - posted (or first seen) in the last `maxAgeDays`: older postings aren't
   //   worth money, and a first sync of a big board would read them all
-  // - past the title filter of M5: the fit is counted for this content and
-  //   the title matches a target role (no profile yet: nothing is read)
+  // - not set aside by a rule of M5: the fit is counted for this content,
+  //   the title matches a target role and the location line names no place
+  //   that rules me out (no profile yet: nothing is read). The location
+  //   rule used to let a job through, as the model reads places better;
+  //   but on aggregator searches nine jobs in ten name a city or country
+  //   that isn't mine, and reading them all cost more than everything else
+  //   (1 Dec 2026: 3,800 readings, $1.21, in a day)
   // - no extraction yet, or one from other content
   // - fewer than MAX_FAILURES failed readings since the content last changed
   async stale(limit: number, maxAgeDays: number): Promise<JobToExtract[]> {
@@ -35,7 +40,7 @@ export class ExtractionsRepository {
       join job_matches m
         on m.job_id = j.id
         and m.content_hash = j.content_hash
-        and m.filtered_by is distinct from 'role'
+        and m.filtered_by is null
       left join job_extractions e on e.job_id = j.id
       where j.closed_at is null
         and j.duplicate_of_id is null

@@ -131,6 +131,54 @@ describe('matcher with the model reading', () => {
     ).toBe('fits');
   });
 
+  it('reads a country the list doesn’t know as not mine, a stray word as nothing', () => {
+    expect(
+      score({
+        ...job({ locationRaw: null }),
+        facts: facts({ allowedCountries: ['Atlantis'] }),
+      }),
+    ).toMatchObject({ location: 'no', filteredBy: 'location' });
+    expect(
+      score({
+        ...job({ locationRaw: 'Remote' }),
+        facts: facts({ allowedCountries: ['Remote'] }),
+      }).location,
+    ).toBe('unclear');
+  });
+
+  it('lets an office or hybrid job fit only in a country of mine it names', () => {
+    const onSite = matcher({ ...profile, workModes: ['remote', 'hybrid'] });
+    // A region is no promise for an office in London
+    expect(
+      onSite({
+        ...job({ locationRaw: 'Hybrid - London' }),
+        facts: facts({ allowedRegions: ['EMEA'], workMode: 'hybrid' }),
+      }),
+    ).toMatchObject({ location: 'no', filteredBy: 'location' });
+    // An office in a city of mine
+    expect(
+      onSite({
+        ...job({ locationRaw: 'Warsaw' }),
+        facts: facts({ workMode: 'office' }),
+      }).location,
+    ).toBe('fits');
+    // Nothing named: unclear until the model reads it, then not mine
+    expect(onSite(job({ locationRaw: 'Hybrid' })).location).toBe('unclear');
+    expect(
+      onSite({
+        ...job({ locationRaw: 'Hybrid' }),
+        facts: facts({ workMode: 'hybrid' }),
+      }).location,
+    ).toBe('no');
+    // Remote with a region still fits
+    expect(
+      onSite({
+        ...job({ locationRaw: 'Remote' }),
+        facts: facts({ allowedRegions: ['EMEA'], workMode: 'remote' }),
+      }).location,
+    ).toBe('fits');
+  });
+
   it('never hides a job on a name it does not know', () => {
     // A stray word: the location line decides
     expect(

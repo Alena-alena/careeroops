@@ -41,6 +41,7 @@ describe('JobsService', () => {
     new: false,
     closed: 'hide' as const,
     notInterested: 'show' as const,
+    setAside: 'show' as const,
     sort: 'new' as const,
     limit: 2,
   };
