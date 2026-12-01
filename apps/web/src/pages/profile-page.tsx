@@ -25,11 +25,13 @@ import {
   profileKey,
   ROLE_LEVELS,
   saveProfile,
+  skillHints,
   skillsKey,
   WORK_MODES,
   type Fact,
   type FactKind,
   type Profile,
+  type Skill,
   type SkillEntry,
   type SkillLevel,
   type TargetRole,
@@ -65,16 +67,16 @@ type Dialog =
   | { type: 'fact'; index: number | null; kind?: FactKind }
 
 // A skill's chip by its level, so the level reads at a glance: strong in
-// the fit colour, some in the warm one, learning faint and dashed
+// the fit colour, some in the warm one, learning faint and outlined
 const SKILL_TONE: Record<Profile['skills'][number]['level'], string> = {
   strong: 'bg-ok-bg text-ok font-semibold',
   some: 'bg-warn-bg text-warn',
-  learning: 'border border-dashed border-faint bg-transparent text-muted-foreground',
+  learning: 'border border-faint bg-transparent text-muted-foreground',
 }
 const SKILL_DOT: Record<Profile['skills'][number]['level'], string> = {
   strong: 'bg-ok',
   some: 'bg-warn',
-  learning: 'border border-dashed border-faint',
+  learning: 'border border-faint',
 }
 
 // A fact's kind: a coloured edge on the row and its name in that colour.
@@ -460,6 +462,7 @@ export function ProfilePage() {
                   )
                 })}
               </div>
+              <SkillHints skills={p.skills} />
             </>
           ) : (
             <EmptyState icon={Wrench} title="No skills yet">
@@ -872,5 +875,28 @@ function FactDialog({ fact, initialKind, normalize, onClose, onSave, onRemove }:
       <p className="text-[12.5px] text-faint">A fact you write yourself is used as it is. Save the profile to apply.</p>
       <FormError>{error}</FormError>
     </Modal>
+  )
+}
+
+// Skills that look doubled, or a language listed as a skill: a quiet note
+// under the list, for me to fix by hand
+function SkillHints({ skills }: { skills: Skill[] }) {
+  const { duplicates, languages } = skillHints(skills)
+  if (!duplicates.length && !languages.length) return null
+  return (
+    <div className="flex flex-col gap-1 rounded-[10px] bg-warn-bg px-3.5 py-2.5 text-[13px]">
+      {duplicates.length > 0 && (
+        <p>
+          <b className="font-semibold text-warn">Possibly the same skill twice:</b>{' '}
+          {duplicates.map(([a, b]) => `${a} and ${b}`).join('; ')}. Keeping one makes the fit count clearer.
+        </p>
+      )}
+      {languages.length > 0 && (
+        <p>
+          <b className="font-semibold text-warn">A language among the skills:</b> {languages.join(', ')}. Add it as a
+          Language fact instead: resumes list languages from there.
+        </p>
+      )}
+    </div>
   )
 }

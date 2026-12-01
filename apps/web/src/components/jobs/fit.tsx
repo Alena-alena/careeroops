@@ -158,7 +158,7 @@ export function SkillsRow({ match, assessed, shown = SHOWN }: { match: Match; as
         <button
           type="button"
           aria-expanded={all}
-          className="text-[12.5px] text-primary hover:underline"
+          className="-mx-1 inline-flex min-h-6 items-center px-1 text-[12.5px] text-primary hover:underline"
           onClick={() => setAll(!all)}
         >
           {all ? 'Show less' : `+${skills.length - shown} more`}

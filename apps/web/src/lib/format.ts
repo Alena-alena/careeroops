@@ -14,13 +14,17 @@ const DAY = 86_400_000
 const dayMonth = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' })
 const dayMonthYear = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
 
-// "today", "yesterday", "5 days ago", then a date: how the prototype says
-// when a job was posted
+// "today", "yesterday", "5 days ago", "3 weeks ago", "2 months ago": one
+// way to say when a job was posted, whatever its age (a list mixing "11
+// days ago" with "1 Nov" read as two kinds of date). The date itself is
+// in the element's title where it is shown
 export function daysAgo(iso: string, now = Date.now()): string {
   const days = Math.floor((now - new Date(iso).getTime()) / DAY)
   if (days <= 0) return 'today'
   if (days === 1) return 'yesterday'
   if (days < 14) return `${days} days ago`
+  if (days < 60) return `${Math.floor(days / 7)} weeks ago`
+  if (days < 365) return `${Math.floor(days / 30)} months ago`
   return formatDate(iso, now)
 }
 

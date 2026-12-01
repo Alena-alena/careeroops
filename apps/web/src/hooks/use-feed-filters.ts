@@ -1,14 +1,21 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { fromSearch, rememberedFilters, rememberFilters, toSearch, type FeedFilters } from '@/lib/feed-filters'
+import { activeCount, fromSearch, rememberedFilters, rememberFilters, toSearch, type FeedFilters } from '@/lib/feed-filters'
 
 // The feed's filters live in the URL; localStorage only remembers the last
 // ones. Opening /feed with no query (from the sidebar) restores them; a link
 // with a query wins, so a shared or bookmarked URL shows what it says.
-export function useFeedFilters(): [FeedFilters, (next: FeedFilters) => void] {
+// `restored`: the filters on screen came back from the last visit, not from
+// a click, so the bar can say so until the next change.
+export function useFeedFilters(): [FeedFilters, (next: FeedFilters) => void, boolean] {
   const [params, setParams] = useSearchParams()
   // The URL /feed was opened with, before any restoring
   const arrival = useRef(params.toString())
+  // Known on the first render: an empty URL and saved filters to bring back
+  const [restored, setRestored] = useState(() => {
+    const saved = rememberedFilters()
+    return !params.toString() && Boolean(saved) && activeCount(fromSearch(new URLSearchParams(saved))) > 0
+  })
 
   useEffect(() => {
     if (arrival.current) return
@@ -40,9 +47,10 @@ export function useFeedFilters(): [FeedFilters, (next: FeedFilters) => void] {
       // Each filter change is a history entry: Back undoes it. Typing in the
       // search box is debounced, so it adds one entry, not one per key.
       setParams(toSearch(next))
+      setRestored(false)
     },
     [setParams],
   )
 
-  return [filters, setFilters]
+  return [filters, setFilters, restored]
 }

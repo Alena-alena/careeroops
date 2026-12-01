@@ -102,3 +102,25 @@ export function completeness(p: Profile): Completeness {
   const missing = COMPLETE_CHECKS.filter(([, , done]) => !done(p)).map(([key, label]) => ({ key, label }))
   return { percent: Math.round(((COMPLETE_CHECKS.length - missing.length) / COMPLETE_CHECKS.length) * 100), missing }
 }
+
+// Skills worth a second look, as hints, never merged on their own:
+// - one that another spells out: "HTML" beside "HTML/CSS", "OAuth" beside
+//   "OAuth 2.0" (a combined name or a version); "React" and "React Native"
+//   are two skills and are left alone
+// - a spoken language among the skills ("Fluent Russian"): it belongs in a
+//   Language fact, which resumes and the completeness check read
+const LANGUAGE = /\b(english|russian|ukrainian|polish|german|french|spanish|italian|portuguese|dutch|hebrew|chinese|japanese)\b/i
+const words = (name: string) => name.toLowerCase().split(/[\s/&,+]+|(?<=\D)\.(?=\D)/).filter(Boolean)
+export function skillHints(skills: Pick<Skill, 'name'>[]): { duplicates: [string, string][]; languages: string[] } {
+  const duplicates: [string, string][] = []
+  for (const a of skills) {
+    for (const b of skills) {
+      if (a === b) continue
+      const combined = /[/&]|\d/.test(b.name)
+      const wa = words(a.name)
+      const wb = new Set(words(b.name))
+      if (combined && wa.length < wb.size && wa.every((w) => wb.has(w))) duplicates.push([a.name, b.name])
+    }
+  }
+  return { duplicates, languages: skills.filter((s) => LANGUAGE.test(s.name)).map((s) => s.name) }
+}

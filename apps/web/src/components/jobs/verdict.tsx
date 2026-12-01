@@ -30,7 +30,7 @@ export function VerdictPill({ verdict, stale }: { verdict: FitVerdict; stale?: b
 // My own verdict where I disagreed with the AI's, next to it
 export function MyVerdict({ verdict }: { verdict: FitVerdict }) {
   return (
-    <span className={cn(PILL, 'border border-dashed bg-transparent text-muted-foreground')} title="Your verdict: you disagreed with the AI">
+    <span className={cn(PILL, 'border bg-transparent text-muted-foreground')} title="Your verdict: you disagreed with the AI">
       You: {VERDICT_NAME[verdict]}
     </span>
   )
