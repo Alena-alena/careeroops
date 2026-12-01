@@ -1,0 +1,64 @@
+# Render Blueprint for the private demo (decision 011). Apply it from the
+# Render dashboard: New → Blueprint → this repository. Secrets marked
+# sync: false are asked for once, when the Blueprint is first applied.
+services:
+  # The API, which also serves the web app, behind one password
+  - type: web
+    name: careeroops
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter            # always on: the daily radar runs inside it
+    region: frankfurt
+    healthCheckPath: /api/health
+    preDeployCommand: pnpm exec drizzle-kit migrate
+    # The AI service's address is host:port on the private network
+    dockerCommand: sh -c 'AI_URL=http://$AI_HOSTPORT exec node dist/main'
+    disk:
+      name: files            # uploaded CVs
+      mountPath: /data/files
+      sizeGB: 1
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase: { name: careeroops-db, property: connectionString }
+      - key: AI_HOSTPORT
+        fromService: { type: pserv, name: careeroops-ai, property: hostport }
+      - key: AI_INTERNAL_TOKEN
+        fromService: { type: pserv, name: careeroops-ai, envVarKey: AI_INTERNAL_TOKEN }
+      - key: APP_PASSWORD
+        sync: false          # you type it once; the browser asks for it
+      - key: LLM_MONTHLY_BUDGET_USD
+        value: "5"
+      - key: INGEST_CRON
+        value: "0 7 * * *"
+      - key: INGEST_TZ
+        value: Europe/Warsaw
+      - key: LOG_FORMAT
+        value: json
+
+  # The AI service: reachable only from the API, never from the internet
+  - type: pserv
+    name: careeroops-ai
+    runtime: docker
+    rootDir: services/ai
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    region: frankfurt
+    envVars:
+      - key: AI_INTERNAL_TOKEN
+        generateValue: true
+      - key: AI_PROVIDER
+        value: openai
+      - key: AI_OPENAI_API_KEY
+        sync: false          # the separate OpenAI project's key (decision 009)
+      - key: AI_OPENAI_MODEL
+        value: gpt-6-luna
+      - key: AI_OPENAI_EFFORT
+        value: low
+
+databases:
+  - name: careeroops-db
+    plan: basic-256mb
+    region: frankfurt
+    databaseName: careeroops
+    user: careeroops
+    ipAllowList: []          # no access from outside Render

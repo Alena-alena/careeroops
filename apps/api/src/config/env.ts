@@ -43,6 +43,12 @@ export const envSchema = z.object({
   // Assessing new jobs after they are read (M7): jobs per run, 0 turns the
   // automatic run off (the button still works)
   ASSESS_MAX_PER_RUN: z.coerce.number().int().nonnegative().default(100),
+  // A deployed copy (decision 011): one password for the whole app, asked
+  // by the browser, since there is no login yet; unset locally
+  APP_PASSWORD: z.string().min(12).optional(),
+  // The built web app (apps/web/dist) when the API serves it itself, as on
+  // Render; unset in development, where Vite serves it
+  WEB_DIR: z.string().min(1).optional(),
   // Exchange rates for converting a posting's pay to my currency: the ECB's
   // daily list, fetched each working day after it is published (cron in
   // INGEST_TZ); "off" for tests and a second process
