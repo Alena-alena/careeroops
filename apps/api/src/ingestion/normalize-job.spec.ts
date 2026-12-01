@@ -93,4 +93,18 @@ describe('htmlToText', () => {
     expect(htmlToText('')).toBe('');
     expect(htmlToText('<p> </p>')).toBe('');
   });
+
+  it('keeps the lines of a posting written as Markdown, not HTML', () => {
+    const md =
+      '<div class="description">\n## Company Overview\nDisroot builds &amp; ships.\n\n## Key Responsibilities\n* Build the **web** app\n* Review code\n</div>';
+    expect(htmlToText(md)).toBe(
+      'Company Overview\nDisroot builds & ships.\n\nKey Responsibilities\n• Build the web app\n• Review code',
+    );
+  });
+
+  it('still reads real HTML as HTML: its source line breaks are spaces', () => {
+    expect(htmlToText('<p>One\nsentence.</p><p>Next</p>')).toBe(
+      'One sentence.\n\nNext',
+    );
+  });
 });

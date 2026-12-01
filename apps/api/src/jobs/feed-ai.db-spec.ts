@@ -97,7 +97,9 @@ describe('FeedRepository, filters on the model reading (database)', () => {
       .insert(sources)
       .values({ companyId, provider: 'greenhouse', boardId: 'acme' })
       .returning({ id: sources.id });
-    await db.insert(profile).values({ id: 1, version: 1, currency: 'EUR' });
+    await db
+      .insert(profile)
+      .values({ id: 1, version: 1, fitVersion: 1, currency: 'EUR' });
     await db.insert(targetRoles).values({
       title: 'Frontend Engineer',
       level: 'Senior',

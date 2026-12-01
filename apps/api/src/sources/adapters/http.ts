@@ -33,7 +33,9 @@ export async function getXml<T>(
   // could be made to expand into gigabytes ("billion laughs"). Refused
   // before parsing either way.
   if (/<!DOCTYPE|<!ENTITY/i.test(text)) {
-    throw new BoardUnavailableError(`Answer from ${url} is not a job feed`);
+    throw new BoardUnavailableError(
+      `The answer from ${siteOf(url)} is not a job feed`,
+    );
   }
   let body: unknown;
   try {
@@ -47,9 +49,29 @@ export async function getXml<T>(
       isArray: (name) => lists.includes(name),
     }).parse(text, true);
   } catch {
-    throw new BoardUnavailableError(`Answer from ${url} is not valid XML`);
+    throw new BoardUnavailableError(
+      `The answer from ${siteOf(url)} is not valid XML`,
+    );
   }
   return checked(url, schema, body);
+}
+
+// The site a URL is on, for a message people read: "himalayas.app", not
+// the whole query a search sends
+export function siteOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+// What an HTTP status means, in words
+function statusWords(status: number): string {
+  if (status === 429) return 'too many requests, it asked us to wait';
+  if (status === 401 || status === 403) return 'it refused access';
+  if (status >= 500) return 'an error on its side';
+  return 'an unexpected answer';
 }
 
 // The response of a board URL: null for 404, a normal answer ("no such
@@ -63,8 +85,11 @@ async function getBoardUrl(
     res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
   } catch (err) {
     // Network error or timeout: worth another try
+    const timedOut = err instanceof DOMException && err.name === 'TimeoutError';
     throw new BoardUnavailableError(
-      `${url} did not answer: ${String(err)}`,
+      timedOut
+        ? `${siteOf(url)} did not answer in time`
+        : `${siteOf(url)} could not be reached`,
       true,
     );
   }
@@ -73,7 +98,7 @@ async function getBoardUrl(
     // Rate limited or a server error: temporary. Any other status (401,
     // 403…) won't change by asking again.
     throw new BoardUnavailableError(
-      `${url} answered ${res.status}`,
+      `${siteOf(url)} answered ${res.status}: ${statusWords(res.status)}`,
       res.status === 429 || res.status >= 500,
     );
   }
@@ -92,7 +117,7 @@ async function readAnswer<T>(
   } catch (err) {
     const timedOut = err instanceof DOMException && err.name === 'TimeoutError';
     throw new BoardUnavailableError(
-      `Answer from ${url} ${timedOut ? 'did not finish in time' : unreadable}`,
+      `The answer from ${siteOf(url)} ${timedOut ? 'did not finish in time' : unreadable}`,
       timedOut,
     );
   }
@@ -102,7 +127,9 @@ async function readAnswer<T>(
 function checked<T>(url: string, schema: z.ZodType<T>, body: unknown): T {
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
-    throw new BoardUnavailableError(`Unexpected answer from ${url}`);
+    throw new BoardUnavailableError(
+      `${siteOf(url)} answered in a shape the radar doesn't know: its feed may have changed`,
+    );
   }
   return parsed.data;
 }

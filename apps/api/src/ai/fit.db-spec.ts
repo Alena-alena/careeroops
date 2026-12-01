@@ -128,7 +128,7 @@ describe('Assessing fit (database)', () => {
       .values({ provider: 'greenhouse', boardId: 'acme', companyId })
       .returning();
     sourceId = source.id;
-    await db.insert(profile).values({ id: 1, version: 3 });
+    await db.insert(profile).values({ id: 1, version: 3, fitVersion: 3 });
     // Ids 12 and 14, as the example cites them
     await db
       .insert(profileFacts)
@@ -195,7 +195,7 @@ describe('Assessing fit (database)', () => {
 
     // Assessed already: the next run has nothing to do, even after my
     // profile changes (that only marks it stale)
-    await db.update(profile).set({ version: 4 });
+    await db.update(profile).set({ version: 4, fitVersion: 4 });
     await expect(service().refresh()).resolves.toMatchObject({ assessed: 0 });
     expect(calls).toHaveLength(1);
   });
@@ -243,7 +243,7 @@ describe('Assessing fit (database)', () => {
       assessment: { verdict: 'stretch', coverage: 0.5, profileVersion: 3 },
     });
 
-    await db.update(profile).set({ version: 4 });
+    await db.update(profile).set({ version: 4, fitVersion: 4 });
     await expect(s.view(job.id)).resolves.toMatchObject({
       status: 'stale',
       because: ['profile'],

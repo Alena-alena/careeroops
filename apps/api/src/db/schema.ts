@@ -314,7 +314,12 @@ export const workMode = pgEnum('work_mode', ['remote', 'hybrid', 'office']);
 export const profile = pgTable('profile', {
   // Always 1: a single-user app has one profile
   id: integer().primaryKey().default(1),
+  // Every save: the page's guard against two tabs overwriting each other
   version: integer().notNull().default(0),
+  // Only when what the model reads changes (facts, skills, target roles):
+  // an assessment or a resume made before it is outdated. A salary, the
+  // language or a country don't change what the model was told.
+  fitVersion: integer().notNull().default(0),
   // One currency for every role's salary
   currency: salaryCurrency().notNull().default('EUR'),
   workModes: workMode()

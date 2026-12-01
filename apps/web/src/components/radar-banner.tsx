@@ -6,7 +6,7 @@ import { useRadar } from '@/hooks/use-radar'
 import { ApiError } from '@/lib/api'
 import { daysAgo, nextRunAt, syncedAt } from '@/lib/format'
 import { failedIn, radarProblem, type RadarRun } from '@/lib/radar'
-import { fetchSources, sourcesKey, type Source } from '@/lib/sources'
+import { AGGREGATORS, fetchSources, PROVIDER_NAME, searchLabel, sourcesKey, type Source } from '@/lib/sources'
 import { BTN_PLAIN, BTN_SM } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
@@ -116,14 +116,20 @@ export function RadarBanner({ where }: { where: Where }) {
   )
 }
 
+// A company by its name; a job-site search by the site and the search
+// ("Himalayas search “typescript · PL · Senior”"), since one site may have
+// several
+const sourceName = (s: Source) =>
+  AGGREGATORS.has(s.provider) ? `${PROVIDER_NAME[s.provider]} search “${searchLabel(s.boardId)}”` : s.company.name
+
 // The prototype's "Brightline Systems: Greenhouse answered 404. Its jobs stay
 // as they were until a sync succeeds."
 function partialText(failed: Source[]): string {
   if (failed.length === 1) {
     const [s] = failed
-    return `${s.company.name}: ${s.lastRun?.error ?? 'the board did not answer'}. Its jobs stay as they were until a sync succeeds.`
+    return `${sourceName(s)}: ${s.lastRun?.error ?? 'the board did not answer'}. Its jobs stay as they were until a sync succeeds; the radar tries again on its next run.`
   }
-  const names = failed.map((s) => s.company.name)
+  const names = failed.map(sourceName)
   const list = names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')
   return `${list ? `${list}. ` : ''}Their jobs stay as they were until a sync succeeds.`
 }

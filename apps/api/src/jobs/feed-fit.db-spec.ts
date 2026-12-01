@@ -105,7 +105,9 @@ describe('FeedRepository and fit assessments (database)', () => {
       .insert(sources)
       .values({ companyId, provider: 'greenhouse', boardId: 'acme' })
       .returning({ id: sources.id });
-    await db.insert(profile).values({ id: 1, version: 1, currency: 'EUR' });
+    await db
+      .insert(profile)
+      .values({ id: 1, version: 1, fitVersion: 1, currency: 'EUR' });
   });
 
   it('gives the card the latest assessment: verdict, must-haves and the main gap', async () => {
@@ -161,10 +163,10 @@ describe('FeedRepository and fit assessments (database)', () => {
     expect((await byTitle())['Not yet']).toBeNull();
     expect((await byTitle()).Assessed).toMatchObject({ stale: false });
 
-    await db.update(profile).set({ version: 2 });
+    await db.update(profile).set({ version: 2, fitVersion: 2 });
     expect((await byTitle()).Assessed).toMatchObject({ stale: true });
 
-    await db.update(profile).set({ version: 1 });
+    await db.update(profile).set({ version: 1, fitVersion: 1 });
     await db
       .update(jobs)
       .set({ contentHash: 'changed' })

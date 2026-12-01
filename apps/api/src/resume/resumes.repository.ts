@@ -32,7 +32,7 @@ const columns = {
   promptVersion: resumes.promptVersion,
   createdAt: resumes.createdAt,
   // No profile row yet is version 0, as FitRepository.profile() reads it
-  stale: sql<boolean>`${resumes.profileVersion} <> coalesce((select ${profile.version} from ${profile} where ${profile.id} = 1), 0)`,
+  stale: sql<boolean>`${resumes.profileVersion} <> coalesce((select ${profile.fitVersion} from ${profile} where ${profile.id} = 1), 0)`,
 };
 
 type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];

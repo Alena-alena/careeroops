@@ -39,6 +39,19 @@ export class StaleProfileError extends Error {}
 // A fact id the profile doesn't have (deleted in another tab)
 export class UnknownFactError extends Error {}
 
+// The part of the profile the model reads (FitRepository.profile): facts
+// in order, skills with their level, target roles with their level. As one
+// string, to tell whether a save changed it
+export function modelView(
+  p: Pick<ProfileView, 'facts' | 'skills' | 'roles'>,
+): string {
+  return JSON.stringify([
+    p.facts.map((f) => [f.kind, f.text, f.skills]),
+    p.skills.map((s) => [s.name, s.level]),
+    p.roles.map((r) => [r.title, r.level ?? '']),
+  ]);
+}
+
 const SKILL_ORDER = sql`array_position(array['strong','some','learning']::skill_level[], ${profileSkills.level})`;
 
 @Injectable()
@@ -97,6 +110,8 @@ export class ProfileRepository {
     return this.db.transaction(async (tx) => {
       // The single row exists from the first save on
       await tx.insert(profile).values({ id: 1 }).onConflictDoNothing();
+      // What the model reads, before this save: compared after it
+      const before = modelView(await this.get(tx));
       const bumped = await tx
         .update(profile)
         .set({
@@ -153,7 +168,14 @@ export class ProfileRepository {
       }
 
       // Read back inside the transaction: what was written, nothing later
-      return this.get(tx);
+      const saved = await this.get(tx);
+      if (modelView(saved) !== before) {
+        await tx
+          .update(profile)
+          .set({ fitVersion: sql`${profile.fitVersion} + 1` })
+          .where(eq(profile.id, 1));
+      }
+      return saved;
     });
   }
 }

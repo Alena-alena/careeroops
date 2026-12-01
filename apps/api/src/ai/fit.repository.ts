@@ -155,7 +155,7 @@ export class FitRepository {
       roles: ProfileForFit['targetRoles'] | null;
     }>(sql`
       select
-        (select version from profile where id = 1) as version,
+        (select fit_version from profile where id = 1) as version,
         (select json_agg(json_build_object('id', id, 'kind', kind, 'text', text, 'skills', skills) order by position, id)
            from profile_facts) as facts,
         (select json_agg(json_build_object('name', name, 'level', level) order by name)
@@ -243,7 +243,7 @@ export class FitRepository {
           where e.job_id = ${jobId} and e.content_hash = j.content_hash
         ) as extracted,
         (select content_hash from jobs where id = ${jobId}) as job_hash,
-        (select version from profile where id = 1) as profile_version,
+        (select fit_version from profile where id = 1) as profile_version,
         (select row_to_json(latest) from latest) as latest,
         (select row_to_json(fb) from fit_feedback fb
           where fb.assessment_id = (select id from latest)) as feedback,
