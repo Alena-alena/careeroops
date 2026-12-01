@@ -47,6 +47,8 @@ The reasons behind each choice are in [docs/decisions](docs/decisions): [NestJS 
 
 The AI quality page in the app shows all three live, with what to do next for each.
 
+**Tailored resumes** are checked the same way (`pnpm --filter @careeroops/api eval:resume`): a resume is written for my 10 newest Ready or Stretch jobs and each line is checked against the facts it cites. The first run (1 December, `tailor_resume/v1`) had 2 of 10 answers refused: the model copied skills with their level ("React (some)"). With the level stripped in code: 0 refused, 2 needing the one retry, 0 of 127 lines weakly supported or filed under another company's role, 81% of my facts used, about $0.0007 a resume.
+
 ## Seeing it
 
 There is no hosted copy (decision [011](docs/decisions/011-local-only.md)): run it with one command (below), or watch the recorded walkthrough. The script and the story behind the project are in [docs/demo.md](docs/demo.md).

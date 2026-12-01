@@ -209,6 +209,13 @@ def test_the_checks_refuse_what_the_facts_dont_support(
         check(data)
 
 
+def test_a_skill_copied_with_its_level_is_the_skill() -> None:
+    # The Skills line reads "React (strong), Playwright (some)": copied as
+    # written, it is still my skill, stored without the level
+    parsed = check(resume(skills=["React (strong)", "Playwright (some)", "Angular"]))
+    assert parsed.skills == ["React", "Playwright", "Angular"]
+
+
 def test_numbers_written_differently_are_the_same() -> None:
     assert numbers("1,200 users, 40 % faster, in 2025") == {"1200", "40", "2025"}
     # The good resume passes as it is

@@ -118,6 +118,15 @@ class TailoredResume(Strict):
     )
     other: list[ResumeOther] = Field(max_length=20)
 
+    @field_validator("skills")
+    @classmethod
+    def without_level(cls, skills: list[str]) -> list[str]:
+        # The Skills line shows each skill with my level ("React (some)"),
+        # and the model copies it "as written there" in 1 answer of 3 or so
+        # (the resume eval, 1 Dec): the name is the skill, the level isn't
+        # for the resume
+        return [_LEVEL.sub("", s).strip() for s in skills]
+
     @model_validator(mode="after")
     def check_grounding(self, info: ValidationInfo) -> Self:
         context = info.context or {}
@@ -208,6 +217,10 @@ class TailoredResume(Strict):
         if len({s.casefold() for s in self.skills}) != len(self.skills):
             raise ValueError("a skill is listed twice")
         return self
+
+
+# A level the Skills line adds after a name
+_LEVEL = re.compile(r"\s*\((?:strong|some|learning)\)\s*$", re.IGNORECASE)
 
 
 # A number as written ("40", "2025", "1.5", "1,200"): its digits only, so

@@ -1,0 +1,212 @@
+{
+  "at": "2026-12-01T14:10:36.798Z",
+  "reader": "resume-grounding",
+  "model": "gpt-6-luna",
+  "profileVersion": 97,
+  "versions": [
+    {
+      "promptVersion": "tailor_resume/v1",
+      "jobs": 10,
+      "refused": 0,
+      "retried": 2,
+      "lines": 127,
+      "weak": 0,
+      "misplaced": 0,
+      "mustHaveRate": 0.47058823529411764,
+      "factsUsedRate": 0.8117647058823529,
+      "costUsd": 0.0069653399999999996,
+      "results": [
+        {
+          "jobId": 9573,
+          "title": "Frontend Developer - Fully Remote | Upto $85/hr",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 3,
+              "of": 5
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.00060268
+        },
+        {
+          "jobId": 3740,
+          "title": "Front End Developer",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 6,
+              "of": 7
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.00061927
+        },
+        {
+          "jobId": 3739,
+          "title": "Senior Frontend Engineer",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 3,
+              "of": 6
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.0006063899999999999
+        },
+        {
+          "jobId": 3686,
+          "title": "Frontend Developer (React)",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 6,
+              "of": 14
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.000467
+        },
+        {
+          "jobId": 3692,
+          "title": "Frontend / UI Engineer",
+          "report": {
+            "lines": 11,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 1,
+              "of": 2
+            },
+            "factsUsed": {
+              "used": 13,
+              "of": 17
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.00053254
+        },
+        {
+          "jobId": 3658,
+          "title": "Staff Frontend Engineer - Trading Platform (Europe)",
+          "report": {
+            "lines": 12,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 2,
+              "of": 5
+            },
+            "factsUsed": {
+              "used": 13,
+              "of": 17
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.00064538
+        },
+        {
+          "jobId": 3736,
+          "title": "Frontend Engineer (React, TypeScript)",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 2,
+              "of": 5
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 2,
+          "costUsd": 0.0011510799999999999
+        },
+        {
+          "jobId": 3677,
+          "title": "Frontend Engineer",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 2,
+              "of": 6
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.00058488
+        },
+        {
+          "jobId": 3753,
+          "title": "Frontend Developer (React Js / Next Js)",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 7,
+              "of": 25
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.0006422999999999999
+        },
+        {
+          "jobId": 3711,
+          "title": "Senior Frontend Developer (m/w/d) React, Next.js & TypeScript",
+          "report": {
+            "lines": 13,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 8,
+              "of": 10
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 17
+            }
+          },
+          "attempts": 2,
+          "costUsd": 0.00111382
+        }
+      ]
+    }
+  ]
+}
