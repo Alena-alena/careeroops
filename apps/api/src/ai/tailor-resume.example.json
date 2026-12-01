@@ -43,7 +43,7 @@
     ]
   },
   "model": "gpt-6-luna",
-  "prompt_version": "tailor_resume/v2",
+  "prompt_version": "tailor_resume/v3",
   "estimated_cost_usd": 0.0021,
   "input_tokens": 2310,
   "output_tokens": 640,

@@ -50,6 +50,22 @@ describe('support', () => {
 });
 
 describe('checkResume', () => {
+  it('counts a role’s project as support for a line citing the role', () => {
+    const r = resume();
+    const line =
+      'Shipped features for an AI-powered consumer intelligence platform.';
+    r.experience[0].bullets[0] = { text: line, fact_ids: [1] };
+    const withAbout = facts.map((f) =>
+      f.id === 1
+        ? { ...f, about: 'An AI-powered consumer intelligence platform.' }
+        : f,
+    );
+    const weak = (fs: typeof facts) =>
+      checkResume(r, fs, []).weak.some((l) => l.text === line);
+    expect(weak(facts)).toBe(true);
+    expect(weak(withAbout)).toBe(false);
+  });
+
   it('passes the example: every line rests on its facts', () => {
     const report = checkResume(resume(), facts, [['React'], ['Playwright']]);
     expect(report.weak).toEqual([]);

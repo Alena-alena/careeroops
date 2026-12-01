@@ -12,7 +12,8 @@ import type { TailoredResume } from '../ai/extraction.js';
 //   facts it uses at all.
 // Each is a reason to read the line, not proof it is wrong.
 
-export type Fact = { id: number; kind: string; text: string };
+// about: a role's project, which a line may draw on as well
+export type Fact = { id: number; kind: string; text: string; about?: string };
 
 export type LineCheck = {
   where: string;
@@ -100,7 +101,12 @@ export function checkResume(
 ): ResumeReport {
   const byId = new Map(facts.map((f) => [f.id, f]));
   const text = (ids: number[]) =>
-    ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!.text] : []));
+    ids.flatMap((id) => {
+      const fact = byId.get(id);
+      return fact
+        ? [fact.about ? `${fact.text} ${fact.about}` : fact.text]
+        : [];
+    });
   const lines: LineCheck[] = [
     {
       where: 'summary',
