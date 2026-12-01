@@ -36,7 +36,8 @@ export function HowYouFit({ job, facts }: { job: JobDetail; facts: Fact[] }) {
   return (
     <section className={cn(CARD, AI_CARD)} aria-labelledby="fit-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 id="fit-title" className="text-[17px]">
+        {/* scroll-mt: below the sticky title bar when a link scrolls here */}
+        <h2 id="fit-title" className="scroll-mt-20 text-[17px]">
           How you fit
         </h2>
         {'assessment' in state && state.assessment && (

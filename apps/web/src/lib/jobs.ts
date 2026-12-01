@@ -101,6 +101,8 @@ export type FitVerdict = 'ready' | 'stretch' | 'not_yet'
 // The latest assessment as the card shows it (FitSummary in
 // apps/api/src/jobs/feed.repository.ts)
 export type FitSummary = {
+  // The assessment's id; missing from an older API
+  id?: number
   verdict: FitVerdict
   summary: string
   coverage: number | null
@@ -113,6 +115,8 @@ export type FitSummary = {
   stale: boolean
   // My own verdict when I disagreed; missing from an older API
   myVerdict?: FitVerdict | null
+  // I rated it, agreeing or not; missing from an older API
+  rated?: boolean
 }
 
 // One requirement of the job as the model judged it, with the ids of my

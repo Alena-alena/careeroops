@@ -17,7 +17,7 @@ from functools import cache
 from importlib.resources import files
 from typing import Literal, Self
 
-from pydantic import BaseModel, Field, ValidationInfo, model_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
 from careeroops_ai.cv import FactKind, SkillLevel
 from careeroops_ai.extract import clean
@@ -66,6 +66,19 @@ class AssessFitRequest(Strict):
     target_roles: list[TargetRole] = Field(default_factory=list, max_length=20)
     # Say what the call would cost, without it
     dry_run: bool = False
+    # Another version of the prompt than the current one: only the eval
+    # sends it, to compare versions on the jobs I rated. Left out: the
+    # current one (PROMPT_VERSION), as the API always assesses
+    prompt_version: str | None = Field(default=None, pattern=r"^assess_fit/v\d+$")
+
+    @field_validator("prompt_version")
+    @classmethod
+    def known_version(cls, version: str | None) -> str | None:
+        if version is not None and version not in prompt_versions():
+            raise ValueError(
+                f"no prompt {version}; known: {', '.join(prompt_versions())}"
+            )
+        return version
 
 
 class Requirement(Strict):
@@ -152,9 +165,19 @@ class AssessFitResponse(BaseModel):
 
 
 @cache
-def prompt() -> str:
-    task, name = PROMPT_VERSION.split("/")
+def prompt(version: str = PROMPT_VERSION) -> str:
+    task, name = version.split("/")
     return (files("careeroops_ai") / "prompts" / task / f"{name}.md").read_text()
+
+
+@cache
+def prompt_versions() -> list[str]:
+    """Every assess_fit prompt there is a file for, oldest first."""
+    folder = files("careeroops_ai") / "prompts" / "assess_fit"
+    names = [
+        f.name.removesuffix(".md") for f in folder.iterdir() if f.name.endswith(".md")
+    ]
+    return [f"assess_fit/{n}" for n in sorted(names, key=lambda n: int(n[1:]))]
 
 
 def groups(skill_groups: list[list[str]]) -> str:
@@ -206,20 +229,23 @@ def user_message(request: AssessFitRequest) -> str:
 EXPECTED_OUTPUT_TOKENS = 2_000
 
 
-def estimate(client: LLMClient, message: str) -> tuple[int, float]:
-    input_tokens = (len(prompt()) + len(message)) // 4
+def estimate(
+    client: LLMClient, message: str, version: str = PROMPT_VERSION
+) -> tuple[int, float]:
+    input_tokens = (len(prompt(version)) + len(message)) // 4
     return input_tokens, client.adapter.price.cost(input_tokens, EXPECTED_OUTPUT_TOKENS)
 
 
 async def assess_fit(client: LLMClient, request: AssessFitRequest) -> AssessFitResponse:
     message = user_message(request)
-    input_estimate, estimated = estimate(client, message)
+    version = request.prompt_version or PROMPT_VERSION
+    input_estimate, estimated = estimate(client, message, version)
     if request.dry_run:
         return AssessFitResponse(
             assessment=None,
             coverage=None,
             model=client.adapter.model,
-            prompt_version=PROMPT_VERSION,
+            prompt_version=version,
             estimated_cost_usd=estimated,
             input_tokens=input_estimate,
             output_tokens=EXPECTED_OUTPUT_TOKENS,
@@ -228,7 +254,7 @@ async def assess_fit(client: LLMClient, request: AssessFitRequest) -> AssessFitR
             attempts=0,
         )
     result: Completion[FitAssessment] = await client.complete(
-        prompt(),
+        prompt(version),
         message,
         FitAssessment,
         context={
@@ -240,7 +266,7 @@ async def assess_fit(client: LLMClient, request: AssessFitRequest) -> AssessFitR
         assessment=result.data,
         coverage=coverage(result.data),
         model=result.model,
-        prompt_version=PROMPT_VERSION,
+        prompt_version=version,
         estimated_cost_usd=estimated,
         input_tokens=result.usage.input_tokens,
         output_tokens=result.usage.output_tokens,

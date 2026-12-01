@@ -1,5 +1,6 @@
 import { Link } from 'react-router'
 import { BelowMinPill, FitScore, LocationPill, PayLine, RuleNote, SkillsRow } from '@/components/jobs/fit'
+import { RateVerdict } from '@/components/jobs/rate-verdict'
 import { StatusButtons } from '@/components/jobs/status-buttons'
 import { AiSummary, MustHaves, MyVerdict, VerdictPill } from '@/components/jobs/verdict'
 import { verdictTone } from '@/lib/verdict-tone'
@@ -69,6 +70,7 @@ export function JobCard({ job }: { job: JobListItem }) {
       {match && <RuleNote job={job} match={match} />}
       {fit && <AiSummary fit={fit} />}
       {fit && <MustHaves fit={fit} />}
+      {fit && <RateVerdict jobId={job.id} fit={fit} />}
       {match && <SkillsRow match={match} assessed={Boolean(fit)} />}
       {job.application?.note && (
         <p className="line-clamp-2 border-l-2 pl-3 text-[13px] text-muted-foreground">{job.application.note}</p>

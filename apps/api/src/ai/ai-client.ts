@@ -168,7 +168,12 @@ export class AiClient {
 
   // How my confirmed profile fits one job, or with dryRun only what that
   // would cost. The job goes as the model already read it (its extraction)
-  async assessFit(input: FitInput): Promise<AssessFitResponse> {
+  // `promptVersion`: another prompt than the service's current one; only
+  // the fit eval passes it, to compare versions on the jobs I rated
+  async assessFit(
+    input: FitInput,
+    promptVersion?: string,
+  ): Promise<AssessFitResponse> {
     const json = await this.post('/v1/assess-fit', {
       title: cut(input.title, FIT_LIMITS.title),
       company:
@@ -186,6 +191,7 @@ export class AiClient {
         level: r.level ? cut(r.level, FIT_LIMITS.roleLevel) : null,
       })),
       dry_run: input.dryRun,
+      ...(promptVersion ? { prompt_version: promptVersion } : {}),
     });
     const parsed = assessFitResponseSchema.safeParse(json);
     if (!parsed.success) {
