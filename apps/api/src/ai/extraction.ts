@@ -203,3 +203,56 @@ export const assessFitResponseSchema = z.strictObject({
   ...usage,
 });
 export type AssessFitResponse = z.infer<typeof assessFitResponseSchema>;
+
+// A resume tailored to one job (S2, decision 012), as the AI service sends
+// it: snake_case, each line with the facts it rests on. The service already
+// checked the ids, the numbers and the skills; the API checks the ids again
+// before it stores the resume (as ResumeContent, camelCase)
+const resumeLineSchema = z.strictObject({
+  text: z.string().min(1).max(400),
+  fact_ids: z.array(z.number().int()).max(8),
+});
+
+export const tailoredResumeSchema = z.strictObject({
+  headline: z.string().min(1).max(160),
+  summary: resumeLineSchema,
+  experience: z
+    .array(
+      z.strictObject({
+        role_fact_id: z.number().int(),
+        title: z.string().max(160),
+        company: z.string().max(160),
+        dates: z.string().max(80),
+        bullets: z
+          .array(
+            resumeLineSchema.extend({
+              fact_ids: z.array(z.number().int()).min(1).max(8),
+            }),
+          )
+          .max(8),
+      }),
+    )
+    .max(15),
+  skills: z.array(z.string().min(1).max(100)).max(40),
+  other: z
+    .array(
+      z.strictObject({
+        kind: z.enum(['education', 'certification', 'language']),
+        text: z.string().min(1).max(300),
+        fact_id: z.number().int(),
+      }),
+    )
+    .max(20),
+});
+export type TailoredResume = z.infer<typeof tailoredResumeSchema>;
+
+export const tailorResumeResponseSchema = z.strictObject({
+  // Null on a dry run
+  resume: tailoredResumeSchema.nullable(),
+  model: z.string().min(1),
+  prompt_version: z.string().min(1),
+  estimated_cost_usd: z.number().nonnegative(),
+  latency_ms: z.number().int().nonnegative(),
+  ...usage,
+});
+export type TailorResumeResponse = z.infer<typeof tailorResumeResponseSchema>;
