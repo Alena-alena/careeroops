@@ -125,7 +125,7 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
     <li className="flex flex-col">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 px-4 py-3.5">
         {/* What it reads: a company's board, or a saved search on a job site */}
-        <div className="flex min-w-0 flex-[1_1_260px] items-center gap-3">
+        <div className={cn('flex items-center gap-3', COL_WHAT)}>
           <div
             aria-hidden
             className={cn(
@@ -146,10 +146,10 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
             </span>
           </div>
         </div>
-        <div className="min-w-0 flex-[1_1_240px]">
+        <div className={COL_STATUS}>
           <SourceStatus source={source} syncing={sync.isPending} />
         </div>
-        <div className="flex shrink-0 items-center gap-3">
+        <div className={cn('flex items-center justify-end gap-3', COL_ACTIONS)}>
           <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
             {/* The tooltip's trigger is a span around the switch: on the switch
                 itself it overwrote data-state, which draws it on or off, so
@@ -253,6 +253,12 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
 
 type TableProps = { sources: Source[]; syncingAll: boolean }
 
+// The three columns, the same for the header and every row, so they line up
+const COL_WHAT = 'min-w-0 flex-[1_1_260px]'
+const COL_STATUS = 'min-w-0 flex-[1_1_240px]'
+const COL_ACTIONS = 'w-[200px] shrink-0'
+const HEAD = 'text-[11.5px] font-semibold tracking-[.05em] text-faint uppercase'
+
 export function SourcesTable({ sources, syncingAll }: TableProps) {
   // One delete confirmation at a time, as in the prototype: opening another
   // closes the first
@@ -260,9 +266,19 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
   return (
     // A list of rows, not a table: each source reads as a sentence (what it
     // reads, how many jobs, when it last synced), so no column needs a tip
-    // A long list scrolls in its own box: the searches and Add sources stay
+    // A long list scrolls in its own box under a header that stays, so it
+    // reads as a table you can scroll: the searches and Add sources stay
     // within reach instead of pages below
-    <ul className="flex max-h-[560px] flex-col divide-y overflow-y-auto overscroll-contain rounded-lg border bg-card">
+    <div className="overflow-hidden rounded-lg border bg-card">
+      <div aria-hidden className="flex flex-wrap items-center gap-x-5 border-b bg-card px-4 py-2.5 max-md:hidden">
+        <span className={cn(HEAD, COL_WHAT)}>Board or search</span>
+        <span className={cn(HEAD, COL_STATUS)}>Jobs and last sync</span>
+        <span className={cn(HEAD, COL_ACTIONS, 'text-right')}>Watching · actions</span>
+      </div>
+    {/* relative: the screen-reader text in each row is placed against this
+        box, so it scrolls and clips with the rows instead of stretching the
+        page far below them */}
+    <ul className="relative flex max-h-[560px] flex-col divide-y overflow-y-auto overscroll-contain">
       {sources.map((source) => (
         <SourceRow
           key={source.id}
@@ -273,5 +289,6 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
         />
       ))}
     </ul>
+    </div>
   )
 }
