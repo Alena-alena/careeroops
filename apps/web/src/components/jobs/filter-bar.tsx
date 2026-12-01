@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Link } from 'react-router'
 import { StableLabel } from '@/components/stable-label'
-import { InfoTip } from '@/components/info-tip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { activeCount, BLANK, CLOSED_FILTERS, isWorthApplying, type FeedFilters } from '@/lib/feed-filters'
 import {
@@ -245,6 +244,7 @@ export function FilterBar({ filters, onChange, facets }: Props) {
               </Option>
             ))}
           </Options>
+          <Hint>When the board says the job was posted; for a board that doesn’t, when the radar first saw it.</Hint>
         </FilterPill>
 
         <FilterPill
@@ -302,6 +302,7 @@ export function FilterBar({ filters, onChange, facets }: Props) {
           }
         >
           <CompanyOptions q={companyQ} filters={filters} facets={facets} onChange={(company) => set({ company })} />
+          <Hint>The employer named in each posting, from every source; pick several to see only theirs.</Hint>
         </FilterPill>
 
         <FilterPill
@@ -354,16 +355,11 @@ const toggled = <T,>(values: T[], value: T): T[] =>
 
 // What a filter means, behind a "?" at the bottom of its popover: there
 // when wanted, without a paragraph of grey text in every filter
-function Hint({ link, children }: { link?: boolean; children: ReactNode }) {
-  // A hint with a link stays as text: a link inside a tooltip can't be
-  // reached by keyboard, a screen reader or a finger
-  if (link) return <p className="text-[12.5px] text-faint">{children}</p>
-  return (
-    <div className="flex items-center gap-1.5 pt-0.5 text-[12.5px] text-faint">
-      <InfoTip label="About this filter">{children}</InfoTip>
-      About this filter
-    </div>
-  )
+// What a filter means: the first thing in every popover, a short muted
+// line above the options (order-first: written after them in the code, shown
+// before). Every filter has one, so none has to be searched for
+function Hint({ children }: { link?: boolean; children: ReactNode }) {
+  return <p className="order-first border-b pb-2 text-[12.5px] leading-snug text-muted-foreground">{children}</p>
 }
 
 // Under the filters the model's reading feeds: where the values come from,

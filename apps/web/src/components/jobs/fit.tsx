@@ -12,10 +12,10 @@ const SCORE_TIP =
   'Fit score 0–100, counted by code: the skills the posting names that you have (weighted by your level), its location against your countries and its work format against yours. The AI verdict next to it is a separate judgement of the whole posting.'
 
 // The prototype colours the score by the AI verdict; before there is one it
-// goes by the score itself. A job a rule set aside is grey.
-function band(match: Match, verdict?: FitVerdict): 'ready' | 'stretch' | 'low' {
+// goes by the score itself. A job a rule set aside is grey until assessed.
+function band(match: Match, verdict?: FitVerdict): 'ready' | 'stretch' | 'not_yet' | 'low' {
+  if (verdict) return verdict
   if (match.filteredBy) return 'low'
-  if (verdict) return verdict === 'not_yet' ? 'low' : verdict
   return match.score >= 70 ? 'ready' : match.score >= 40 ? 'stretch' : 'low'
 }
 
@@ -28,7 +28,7 @@ export function FitScore({ match, verdict }: { match: Match; verdict?: FitVerdic
       aria-label={`Fit score ${match.score} of 100`}
       className={cn(
         'inline-flex items-baseline gap-[3px] rounded-[10px] border-[1.5px] border-current px-2.5 py-[3px] tabular-nums',
-        tone === 'ready' ? 'text-ok' : tone === 'stretch' ? 'text-warn' : 'text-faint',
+        tone === 'ready' ? 'text-ok' : tone === 'stretch' ? 'text-warn' : tone === 'not_yet' ? 'text-bad' : 'text-faint',
       )}
     >
       <b className="font-heading text-xl leading-[1.15]">{match.score}</b>

@@ -1,3 +1,4 @@
+import { Sparkles } from 'lucide-react'
 import { VERDICT_HELP, type FitSummary, type FitVerdict } from '@/lib/jobs'
 import { PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
@@ -39,7 +40,7 @@ export function MyVerdict({ verdict }: { verdict: FitVerdict }) {
 export function AiMark({ children }: { children: string }) {
   return (
     <span className="inline-flex items-center gap-[5px] text-[11px] font-bold tracking-[.05em] whitespace-nowrap text-ai uppercase">
-      <Spark /> {children}
+      <Sparkles className="size-3" aria-hidden /> {children}
     </span>
   )
 }
@@ -49,7 +50,7 @@ export function AiSummary({ fit }: { fit: FitSummary }) {
   return (
     <div className="flex flex-col gap-1 rounded-[10px] border border-ai-line bg-linear-120 from-ai-bg to-card to-90% px-[13px] py-2.5">
       <AiMark>AI summary</AiMark>
-      <p className="text-foreground">{fit.summary}</p>
+      <p className="text-[14px] leading-relaxed text-foreground">{fit.summary}</p>
       {fit.stale && (
         <p className="text-[12.5px] text-faint">
           Your profile or the posting changed after this assessment; open the job to assess it again.
@@ -76,14 +77,5 @@ export function MustHaves({ fit }: { fit: FitSummary }) {
         </span>
       )}
     </div>
-  )
-}
-
-function Spark() {
-  return (
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
-      <path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9z" />
-      <path d="M19 15l.8 2.2 2.2.8-2.2.8L19 21l-.8-2.2-2.2-.8 2.2-.8z" />
-    </svg>
   )
 }

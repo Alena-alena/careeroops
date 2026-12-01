@@ -14,10 +14,10 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useSaveApplication } from '@/hooks/use-save-application'
 import { ApiError } from '@/lib/api'
 import { daysAgo, formatDate, safeUrl, shortLocation } from '@/lib/format'
-import { aggregatorOf, fetchJob, jobsKey, type JobDetail } from '@/lib/jobs'
+import { aggregatorOf, fetchJob, jobsKey, type FitVerdict, type JobDetail } from '@/lib/jobs'
 import { fetchProfile, profileKey } from '@/lib/profile'
 import { boardLabel, PROVIDER_NAME } from '@/lib/sources'
-import { BTN, BTN_PLAIN, BTN_SM, CARD, CARD_LOW, INPUT, LINK_BTN, PILL } from '@/lib/styles'
+import { BTN, BTN_PLAIN, BTN_SM, CARD, CARD_LOW, INPUT, LINK_BTN, MAIN_BLEED_X, MAIN_PAD_X, PILL } from '@/lib/styles'
 import { describeDiff, diffPosting } from '@/lib/posting-diff'
 import { cn } from '@/lib/utils'
 
@@ -167,7 +167,9 @@ export function JobPage() {
           </span>
         </div>
       )}
-      <section className={cn(CARD, j.closedAt && CARD_LOW)}>
+      {/* While reading further down, the title and the link stay in view */}
+      <StickyTitle watch="job-head" title={shown.title} company={j.company.name} verdict={j.fit?.verdict} stale={j.fit?.stale} original={original} via={via} />
+      <section id="job-head" className={cn(CARD, j.closedAt && CARD_LOW)}>
         {/* The head: who and what on the left, the fit on the right, as on
             the feed card; the link to the original as a real button */}
         <div className="flex items-start gap-3.5">
@@ -182,7 +184,12 @@ export function JobPage() {
                 )}
               </div>
             )}
-            <PageTitle title={shown.title} />
+            {/* The link to the original right after the title: the one action
+                used most, on the line it belongs to */}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+              <PageTitle title={shown.title} />
+              {original && <OpenLink href={original} via={via} />}
+            </div>
             <span className="text-sm text-muted-foreground">
               {[
                 j.company.name,
@@ -192,15 +199,9 @@ export function JobPage() {
                 .filter(Boolean)
                 .join(' · ')}
             </span>
-            {(original || j.copies.length > 0) && (
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
-                {original && (
-                  <a href={original} target="_blank" rel="noreferrer" className={cn(BTN, BTN_SM, 'gap-1.5 border-primary bg-card font-semibold text-primary no-underline hover:bg-accent')}>
-                    <ExternalLink className="size-3.5" aria-hidden />
-                    {via ? `Open on ${via}` : 'Open the original posting'}
-                  </a>
-                )}
-                {/* One job, one card: the aggregators that list it too */}
+            {/* One job, one card: the aggregators that list it too */}
+            {j.copies.some((copy) => safeUrl(copy.applyUrl)) && (
+              <span className="flex flex-wrap gap-x-3 text-[13px]">
                 {j.copies.map((copy) => {
                   const url = safeUrl(copy.applyUrl)
                   return url ? (
@@ -209,7 +210,7 @@ export function JobPage() {
                     </a>
                   ) : null
                 })}
-              </div>
+              </span>
             )}
           </div>
           {(j.match || j.fit) && (
@@ -294,7 +295,9 @@ export function JobPage() {
           {/* A long list of allowed countries (an aggregator's remote job):
               the header shows the count, the whole list is here, open, at the
               top of the posting in a muted box, apart from its text */}
-          {j.locationRaw && shortLocation(j.locationRaw) !== j.locationRaw && (
+          {/* Only when the AI hasn't read the job: otherwise What the job
+              asks for names the places, and the list would show twice */}
+          {!j.reading && j.locationRaw && shortLocation(j.locationRaw) !== j.locationRaw && (
             <section
               aria-labelledby="work-from-title"
               className="flex flex-col gap-1 rounded-[9px] bg-muted px-3.5 py-2.5 text-sm"
@@ -319,6 +322,71 @@ export function JobPage() {
 }
 
 // The prototype's .main: 18px between blocks
+// The original posting, as a button: the action used most on this page
+function OpenLink({ href, via }: { href: string; via: string | null }) {
+  return (
+    <a
+      href={href}
+      target="_blank"
+      rel="noreferrer"
+      className={cn(BTN, BTN_SM, 'shrink-0 gap-1.5 border-primary bg-card font-semibold text-primary no-underline hover:bg-accent')}
+    >
+      <ExternalLink className="size-3.5" aria-hidden />
+      {via ? `Open on ${via}` : 'Open the original'}
+    </a>
+  )
+}
+
+// A bar pinned to the top once the job's head has scrolled away: the title,
+// the verdict and the link, so a long posting never loses them. It takes no
+// room in the page (an h-0 sticky holder), so nothing jumps when it shows
+function StickyTitle({
+  watch,
+  title,
+  company,
+  verdict,
+  stale,
+  original,
+  via,
+}: {
+  watch: string
+  title: string
+  company: string
+  verdict: FitVerdict | undefined
+  stale: boolean | undefined
+  original: string | null
+  via: string | null
+}) {
+  const [shown, setShown] = useState(false)
+  useEffect(() => {
+    const head = document.getElementById(watch)
+    if (!head) return
+    const seen = new IntersectionObserver(([entry]) => setShown(!entry.isIntersecting), { threshold: 0 })
+    seen.observe(head)
+    return () => seen.disconnect()
+  }, [watch])
+  return (
+    <div className="sticky top-0 z-20 -mb-[18px] h-0">
+      <div
+        aria-hidden={!shown}
+        className={cn(
+          'absolute inset-x-0 top-0 flex items-center gap-3 border-b bg-card/95 py-2.5 shadow-sm backdrop-blur transition-[opacity,translate] duration-150',
+          MAIN_BLEED_X,
+          MAIN_PAD_X,
+          shown ? 'translate-y-0 opacity-100' : 'pointer-events-none -translate-y-2 opacity-0',
+        )}
+      >
+        <div className="flex min-w-0 flex-1 items-baseline gap-2">
+          <b className="truncate font-heading text-[16px]">{title}</b>
+          <span className="hidden shrink-0 text-[13px] text-muted-foreground sm:inline">{company}</span>
+        </div>
+        {verdict && <VerdictPill verdict={verdict} stale={stale} />}
+        {original && <OpenLink href={original} via={via} />}
+      </div>
+    </div>
+  )
+}
+
 function Page(props: React.ComponentProps<'div'>) {
   return <div {...props} className="flex flex-col gap-[18px]" />
 }

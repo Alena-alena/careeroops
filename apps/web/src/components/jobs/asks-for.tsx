@@ -29,8 +29,10 @@ export function AsksFor({ job }: { job: JobDetail }) {
     name(ROLE_FAMILIES, d.role_family),
     d.level.map((l) => name(LEVEL_NAMES, l)).join(' – '),
     d.work_mode === 'unstated' ? null : name(WORK_MODE_NAMES, d.work_mode),
-    [...d.allowed_countries, ...d.allowed_regions].join(', ') || null,
   ].filter(Boolean)
+  // Where you can work from: a few places by name; a long list (a remote job
+  // open to 100 countries) as a count, the names behind a "?"
+  const places = [...d.allowed_countries, ...d.allowed_regions]
   return (
     <section className={cn(CARD, AI_CARD)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -40,8 +42,23 @@ export function AsksFor({ job }: { job: JobDetail }) {
           <InfoTip label="About this reading">{note(reading)}</InfoTip>
         </span>
       </div>
-      {d.summary && <p className="text-foreground">{d.summary}</p>}
-      <p className="text-muted-foreground">{facts.join(' · ')}</p>
+      {d.summary && <p className="text-[14px] leading-relaxed text-foreground">{d.summary}</p>}
+      <p className="flex flex-wrap items-center gap-x-1.5 text-[13.5px] text-muted-foreground">
+        {facts.join(' · ')}
+        {places.length > 0 && (
+          <>
+            {facts.length > 0 && ' · '}
+            {places.length <= 3 ? (
+              `from ${places.join(', ')}`
+            ) : (
+              <span className="inline-flex items-center gap-1">
+                from {places.length} countries and regions
+                <InfoTip label="Where you can work from">{places.join(', ')}</InfoTip>
+              </span>
+            )}
+          </>
+        )}
+      </p>
       {job.match?.salary && <PayLine match={job.match} />}
       <Groups title="Must have" groups={d.must_have} mine={mine} empty="No requirements list found." />
       {d.nice_to_have.length > 0 && <Groups title="Nice to have" groups={d.nice_to_have} mine={mine} />}
