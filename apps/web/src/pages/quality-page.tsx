@@ -1,8 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { EmptyState } from '@/components/empty-state'
 import { useQuery } from '@tanstack/react-query'
 import { FlaskConical, MessageSquareText } from 'lucide-react'
-import { Link } from 'react-router'
+import { Link, useLocation } from 'react-router'
 import { InfoTip } from '@/components/info-tip'
 import { PageTitle } from '@/components/page-title'
 import { MyVerdict, VerdictPill } from '@/components/jobs/verdict'
@@ -31,6 +31,12 @@ const pct = (x: number) => `${Math.round(x * 100)}%`
 export function QualityPage() {
   const stats = useQuery({ queryKey: statsKey, queryFn: fetchAiStats })
   const s = stats.data
+  // "What it went on", from the box before an AI call: to the cost, once
+  // the numbers are in
+  const { hash } = useLocation()
+  useEffect(() => {
+    if (s && hash === '#cost') document.getElementById('cost')?.scrollIntoView({ block: 'start' })
+  }, [s, hash])
   const empty =
     s && !s.agreement.rated && !s.cost.byTask.length && !s.reading && !Object.values(s.agreement.verdicts).some(Boolean)
 
@@ -87,9 +93,9 @@ export function QualityPage() {
   )
 }
 
-function Section({ title, badge, info, children }: { title: string; badge: ReactNode; info?: ReactNode; children: ReactNode }) {
+function Section({ id, title, badge, info, children }: { id?: string; title: string; badge: ReactNode; info?: ReactNode; children: ReactNode }) {
   return (
-    <section className={cn(CARD, 'gap-4')}>
+    <section id={id} className={cn(CARD, 'scroll-mt-4 gap-4')}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <h2 className="text-[17px]">{title}</h2>
@@ -308,6 +314,7 @@ function Cost({ s }: { s: AiStats }) {
   const biggest = [...c.byTask].sort((x, y) => y.monthCostUsd - x.monthCostUsd)[0]
   return (
     <Section
+      id="cost"
       title="What does it cost?"
       info={
         <>
@@ -322,7 +329,7 @@ function Cost({ s }: { s: AiStats }) {
           {c.byTask.map((t) => (
             <div
               key={t.task}
-              className="grid grid-cols-[130px_minmax(0,1fr)_72px] items-center gap-3 text-[13.5px]"
+              className="grid grid-cols-[130px_minmax(0,1fr)_72px] items-center gap-x-3 gap-y-0.5 text-[13.5px]"
               title={t.avgCostUsd !== null ? `${t.task}: ${usd(t.avgCostUsd)} a call` : t.task}
             >
               <span>{TASK_NAMES[t.task] ?? t.task}</span>
@@ -330,10 +337,16 @@ function Cost({ s }: { s: AiStats }) {
                 <i className="block h-full bg-primary" style={{ width: pct(t.monthCostUsd / max) }} />
               </div>
               <span className="text-right whitespace-nowrap tabular-nums">{usd(t.monthCostUsd)}</span>
+              {/* What the cost is made of: many cheap calls, or a few dear ones */}
+              <span className="col-start-2 col-span-2 text-[12.5px] text-faint tabular-nums">
+                {t.monthCalls} {t.monthCalls === 1 ? 'call' : 'calls'} this month
+                {t.avgCostUsd !== null && ` · about ${usd(t.avgCostUsd)} each`}
+              </span>
             </div>
           ))}
         </div>
       )}
+      {c.byDay.length > 0 && <Days days={c.byDay} />}
       <div className="flex flex-col gap-1.5">
         <span className="text-[14px]">
           Monthly budget{' '}
@@ -353,5 +366,32 @@ function Cost({ s }: { s: AiStats }) {
             : 'nothing: no calls yet this month.'}
       </Next>
     </Section>
+  )
+}
+
+// This month day by day, newest first: a jump in the balance is one of these
+// days, and its tasks say what ran (usually reading new jobs after a sync)
+function Days({ days }: { days: AiStats['cost']['byDay'] }) {
+  const max = Math.max(...days.map((d) => d.totalUsd), 0.000001)
+  return (
+    <details className="group flex flex-col gap-2 text-[13.5px]" open={days.length <= 3}>
+      <summary className="cursor-pointer text-muted-foreground select-none">By day this month</summary>
+      <ul className="mt-2 flex flex-col gap-2">
+        {days.map((d) => (
+          <li key={d.day} className="grid grid-cols-[130px_minmax(0,1fr)_72px] items-center gap-x-3 gap-y-0.5">
+            <span>{formatDate(d.day)}</span>
+            <div className="h-2 overflow-hidden rounded-full bg-muted">
+              <i className="block h-full bg-primary" style={{ width: pct(d.totalUsd / max) }} />
+            </div>
+            <span className="text-right tabular-nums">{usd(d.totalUsd)}</span>
+            <span className="col-start-2 col-span-2 text-[12.5px] text-faint">
+              {d.byTask
+                .map((t) => `${TASK_NAMES[t.task] ?? t.task} ${usd(t.costUsd)} (${t.calls} ${t.calls === 1 ? 'call' : 'calls'})`)
+                .join(', ')}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }

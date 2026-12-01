@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useIsMutating, useMutation, useQuery } from '@tanstack/react-query'
 import { Loader2, Sparkles } from 'lucide-react'
+import { Link } from 'react-router'
 import type { FitEstimate } from '@/lib/jobs'
 import { usd } from '@/lib/suggestions'
 import { AI_BTN, BTN, BTN_SM, LINK_BTN } from '@/lib/styles'
@@ -96,7 +97,13 @@ export function AiCallButton<T>({
           <span className="text-muted-foreground"> at most</span>. This month:{' '}
           <span className="tabular-nums">
             {usd(e!.spentThisMonthUsd)} of {usd(e!.budgetUsd)}
-          </span>
+          </span>{' '}
+          {/* The month's total moves with the background work too: reading
+              and assessing new jobs after each sync. The AI quality page
+              says what each day went on */}
+          <Link to="/quality#cost" className="text-primary">
+            what it went on
+          </Link>
           .
         </p>
       )}

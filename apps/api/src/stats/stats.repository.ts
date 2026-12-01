@@ -21,11 +21,21 @@ export type TaskCost = {
   failed: number;
   costUsd: number;
   monthCostUsd: number;
+  // Calls this month: "390 calls · $0.0003 each" says what a cost is made of
+  monthCalls: number;
   // Mean cost of a call that answered, all time; null before the first
   avgCostUsd: number | null;
 };
 
 const MONTH = sql`date_trunc('month', now() at time zone 'utc') at time zone 'utc'`;
+
+// One day of this month's AI spend, newest first: what each task cost that
+// day. The day is UTC, as the month and the provider's bill
+export type DayCost = {
+  day: string;
+  totalUsd: number;
+  byTask: { task: string; calls: number; costUsd: number }[];
+};
 
 // What the AI quality page counts (M7), straight from the tables the AI
 // tasks write: fit_feedback, fit_assessments, llm_calls
@@ -106,6 +116,7 @@ export class StatsRepository {
       failed: number;
       cost: string;
       month_cost: string;
+      month_calls: number;
       avg_cost: string | null;
     }>(sql`
       select task,
@@ -113,6 +124,7 @@ export class StatsRepository {
         count(*) filter (where status <> 'ok')::int as failed,
         coalesce(sum(cost_usd), 0)::text as cost,
         coalesce(sum(cost_usd) filter (where created_at >= ${MONTH}), 0)::text as month_cost,
+        (count(*) filter (where created_at >= ${MONTH}))::int as month_calls,
         (avg(cost_usd) filter (where status = 'ok'))::text as avg_cost
       from llm_calls
       group by task
@@ -124,7 +136,40 @@ export class StatsRepository {
       failed: r.failed,
       costUsd: Number(r.cost),
       monthCostUsd: Number(r.month_cost),
+      monthCalls: r.month_calls,
       avgCostUsd: r.avg_cost === null ? null : Number(r.avg_cost),
     }));
+  }
+
+  // This month's spend day by day: a jump in the balance is one of these
+  // days, and the task in it says what ran (a sync's readings, not the
+  // resume tailored at that moment)
+  async costsByDay(): Promise<DayCost[]> {
+    const { rows } = await this.db.execute<{
+      day: string;
+      task: string;
+      calls: number;
+      cost: string;
+    }>(sql`
+      select to_char(created_at at time zone 'utc', 'YYYY-MM-DD') as day, task,
+        count(*)::int as calls,
+        coalesce(sum(cost_usd), 0)::text as cost
+      from llm_calls
+      where created_at >= ${MONTH}
+      group by 1, 2
+      order by 1 desc, sum(cost_usd) desc, task
+    `);
+    const days = new Map<string, DayCost>();
+    for (const r of rows) {
+      const day = days.get(r.day) ?? { day: r.day, totalUsd: 0, byTask: [] };
+      day.byTask.push({
+        task: r.task,
+        calls: r.calls,
+        costUsd: Number(r.cost),
+      });
+      day.totalUsd += Number(r.cost);
+      days.set(r.day, day);
+    }
+    return [...days.values()];
   }
 }
