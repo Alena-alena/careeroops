@@ -133,7 +133,8 @@ export function ProfilePage() {
       setFailedOn(null)
       // Seen wherever I am on the page: the header's status is out of view
       // once I scroll down
-      toast.success('Profile saved', { description: `Version ${next.version} · the fit of every job is counted again`, duration: 2500 })
+      // One toast, replaced by the next save: steady editing doesn't stack them
+      toast.success('Profile saved', { id: 'profile-saved', description: `Version ${next.version} · the fit of every job is counted again`, duration: 2500 })
       // Every job's fit was counted again for the new version
       void queryClient.invalidateQueries({ queryKey: jobsKey })
     },
@@ -249,7 +250,11 @@ export function ProfilePage() {
         onFix={(key) => {
           // Each missing item opens the dialog that adds it, or scrolls to its field
           if (key === 'role') setDialog({ type: 'role', index: null })
-          else if (key === 'salary') setDialog({ type: 'role', index: Math.max(0, p.roles.findIndex((r) => r.minSalary == null && r.targetSalary == null)) })
+          else if (key === 'salary') {
+            // The first role without pay; with none to fix, a new role
+            const i = p.roles.findIndex((r) => r.minSalary == null && r.targetSalary == null)
+            setDialog({ type: 'role', index: i < 0 ? null : i })
+          }
           else if (key === 'skills') setDialog({ type: 'skill' })
           else if (key === 'country') setDialog({ type: 'country' })
           else if (key === 'workMode') document.getElementById('where-and-how')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
