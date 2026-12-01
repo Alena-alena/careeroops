@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
+import { InfoTip } from '@/components/info-tip'
 import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
@@ -16,7 +17,7 @@ import {
   type BatchItem,
   type Source,
 } from '@/lib/sources'
-import { BTN_ON, BTN_PLAIN, BTN_SM, CARD, INPUT, PILL } from '@/lib/styles'
+import { BTN, BTN_ON, BTN_PLAIN, BTN_SM, CARD, INPUT, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The API refuses wider searches (MAX_SEARCH_JOBS in himalayas.adapter.ts):
@@ -32,6 +33,11 @@ const PRESETS: [label: string, q: string, seniority: string[]][] = [
   ['React, senior', 'react', ['Senior']],
   ['TypeScript, senior', 'typescript', ['Senior']],
   ['Full stack, senior', 'full stack', ['Senior']],
+  ['Angular, senior', 'angular', ['Senior']],
+  ['JavaScript, senior', 'javascript', ['Senior']],
+  ['Node.js', 'node', []],
+  ['Tech lead', 'tech lead', []],
+  ['AI engineer', 'ai engineer', []],
   ['LLM', 'llm', []],
 ]
 // The search as the API keeps it (keys in its order, lower-case keywords),
@@ -122,66 +128,71 @@ export function Aggregators({ sources }: { sources: Source[] }) {
           saved search there every day; each search is one row in the list above.
         </p>
       </div>
-      <b className="text-sm font-semibold">
-        Ready searches on Himalayas <span className="font-normal text-faint">· ✓ already on the radar</span>
-      </b>
-      {/* The prototype's category buttons: a ready search, added in one click;
-          ✓ once it is on the radar */}
-      <div className="flex flex-wrap gap-1.5">
-        {PRESETS.map((preset) => {
-          const [label, pq, ps] = preset
-          const on = searches.some((s) => s.boardId === presetBoardId(pq, ps))
-          return on ? (
-            <span key={label} className={cn(PILL, 'bg-ok-bg font-normal text-ok')}>
-              ✓ {label} · PL
-            </span>
-          ) : (
-            <button
-              key={label}
-              type="button"
-              className={cn(BTN_SM, BTN_PLAIN)}
-              disabled={addPreset.isPending}
-              onClick={() => addPreset.mutate(preset)}
-              aria-label={`Add the Himalayas search ${label} in Poland`}
-            >
-              {addPreset.isPending && addPreset.variables?.[0] === label && (
-                <Loader2 className="animate-spin" aria-hidden />
-              )}
-              + {label} · PL
-            </button>
-          )
-        })}
-      </div>
-      {presetNote && <p className="text-sm text-muted-foreground">{presetNote}</p>}
-      {/* The feeds on the radar that are not presets: searches made below */}
-      {searches.some((s) => !PRESETS.some(([, pq, ps]) => s.boardId === presetBoardId(pq, ps))) && (
-        <div className="flex flex-wrap gap-1.5">
-          {searches
-            .filter((s) => !PRESETS.some(([, pq, ps]) => s.boardId === presetBoardId(pq, ps)))
-            .map((s) => (
+      {/* Two plain groups: what the radar already runs (green, as a ✓ is
+          everywhere), and ready searches to add in one click */}
+      {searches.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <b className="text-sm font-semibold">On the radar</b>
+          <div className="flex flex-wrap gap-1.5">
+            {searches.map((s) => (
               <span key={s.id} className={cn(PILL, 'bg-ok-bg font-normal text-ok')}>
-                ✓ {searchLabel(s.boardId)}
+                ✓ {PRESETS.find(([, pq, ps]) => s.boardId === presetBoardId(pq, ps))?.[0].concat(' · PL') ?? searchLabel(s.boardId)}
               </span>
             ))}
+          </div>
+        </div>
+      )}
+      {PRESETS.some(([, pq, ps]) => !searches.some((s) => s.boardId === presetBoardId(pq, ps))) && (
+        <div className="flex flex-col gap-1.5">
+          <b className="text-sm font-semibold">Add a ready search · Poland</b>
+          <div className="flex flex-wrap gap-1.5">
+            {PRESETS.filter(([, pq, ps]) => !searches.some((s) => s.boardId === presetBoardId(pq, ps))).map((preset) => {
+              const [label] = preset
+              return (
+                <button
+                  key={label}
+                  type="button"
+                  className={cn(BTN_SM, BTN_PLAIN)}
+                  disabled={addPreset.isPending}
+                  onClick={() => addPreset.mutate(preset)}
+                  aria-label={`Add the Himalayas search ${label} in Poland`}
+                >
+                  {addPreset.isPending && addPreset.variables?.[0] === label ? (
+                    <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                  ) : (
+                    '+'
+                  )}{' '}
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+          {presetNote && <p className="text-sm text-muted-foreground">{presetNote}</p>}
         </div>
       )}
 
-      <b className="-mb-1 text-sm font-semibold">Or make your own</b>
+      {/* Your own search, in a panel of its own so the fields don't run into
+          the chips above */}
+      <div className="flex flex-col gap-3 rounded-[10px] bg-muted px-4 py-3.5">
+      <b className="text-sm font-semibold">Or make your own</b>
       <div className="flex flex-wrap items-end gap-3">
         <label className="flex min-w-48 flex-[2_1_220px] flex-col gap-1 text-sm font-semibold">
           Keywords
           <input className={INPUT} value={q} onChange={(e) => setQ(e.target.value)} placeholder="typescript, applied ai" />
         </label>
-        <label className="flex w-36 flex-col gap-1 text-sm font-semibold">
-          Country
+        <div className="flex w-36 flex-col gap-1 text-sm font-semibold">
+          <span className="flex items-center gap-1.5">
+            <label htmlFor="agg-country">Country</label>
+            <InfoTip label="About country">A code (PL) or a name. Jobs open worldwide are included too.</InfoTip>
+          </span>
           <input
+            id="agg-country"
             className={INPUT}
             value={country}
             onChange={(e) => setCountry(e.target.value)}
             placeholder="PL"
-            aria-describedby="agg-country-hint"
           />
-        </label>
+        </div>
         <div className="flex flex-col gap-1">
           <span className="text-sm font-semibold" id="agg-seniority">
             Seniority
@@ -195,7 +206,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
                   key={level}
                   type="button"
                   aria-pressed={on}
-                  className={cn(BTN_SM, on ? BTN_ON : BTN_PLAIN)}
+                  className={cn(BTN, 'h-[38px] px-3.5', on ? BTN_ON : BTN_PLAIN)}
                   onClick={() => setSeniority(on ? seniority.filter((l) => l !== level) : [...seniority, level])}
                 >
                   {level}
@@ -204,7 +215,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
             })}
           </div>
         </div>
-        <Button variant="outline" disabled={empty || check.isPending || add.isPending} onClick={() => check.mutate()}>
+        <Button className="h-[38px]" disabled={empty || check.isPending || add.isPending} onClick={() => check.mutate()}>
           {/* The spinner's room is kept: Keywords takes the rest of the row and
               would shrink each time it shows */}
           <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Check</>]}>
@@ -213,9 +224,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
           </StableLabel>
         </Button>
       </div>
-      <p id="agg-country-hint" className="text-xs text-faint">
-        Country: a code (PL) or a name. Jobs open worldwide are included too.
-      </p>
+      </div>
 
       {result && (
         <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-[9px] bg-muted px-3.5 py-2.5 text-sm">

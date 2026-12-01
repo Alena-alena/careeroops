@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useBlocker } from 'react-router'
 import { toast } from 'sonner'
+import { IconTip } from '@/components/icon-tip'
 import { InfoTip } from '@/components/info-tip'
 import { PageTitle } from '@/components/page-title'
 import { CompletenessCard } from '@/components/profile/completeness-card'
@@ -320,12 +321,12 @@ export function ProfilePage() {
                   )}
                 </div>
                 <div className="flex gap-1">
-                  <button type="button" className={ICON_BTN} onClick={() => setDialog({ type: 'role', index: i })} aria-label={`Edit role ${role.title}`} title="Edit">
+                  <IconTip label="Edit role"><button type="button" className={ICON_BTN} onClick={() => setDialog({ type: 'role', index: i })} aria-label={`Edit role ${role.title}`}>
                     <Pencil className="size-4" aria-hidden />
-                  </button>
-                  <button type="button" className={cn(ICON_BTN, 'hover:text-bad')} onClick={() => set({ roles: p.roles.filter((_, j) => j !== i) })} aria-label={`Remove role ${role.title}`} title="Remove">
+                  </button></IconTip>
+                  <IconTip label="Remove role"><button type="button" className={cn(ICON_BTN, 'hover:text-bad')} onClick={() => set({ roles: p.roles.filter((_, j) => j !== i) })} aria-label={`Remove role ${role.title}`}>
                     <Trash2 className="size-4" aria-hidden />
-                  </button>
+                  </button></IconTip>
                 </div>
               </li>
             ))}
@@ -497,9 +498,9 @@ export function ProfilePage() {
                     </div>
                   )}
                 </div>
-                <button type="button" className={cn(ICON_BTN, '-my-1 shrink-0')} onClick={() => setDialog({ type: 'fact', index: i })} aria-label={`Edit the ${fact.kind} fact: ${fact.text.slice(0, 40)}`} title="Edit">
+                <IconTip label="Edit fact"><button type="button" className={cn(ICON_BTN, '-my-1 shrink-0')} onClick={() => setDialog({ type: 'fact', index: i })} aria-label={`Edit the ${fact.kind} fact: ${fact.text.slice(0, 40)}`}>
                   <Pencil className="size-4" aria-hidden />
-                </button>
+                </button></IconTip>
               </li>
             ))}
           </ul>
