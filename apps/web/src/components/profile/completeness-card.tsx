@@ -1,4 +1,5 @@
-import type { Completeness } from '@/lib/profile'
+import { Plus } from 'lucide-react'
+import type { Completeness, MissingKey } from '@/lib/profile'
 import { CARD } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
@@ -13,7 +14,7 @@ function barColor(percent: number): string {
 
 // How complete the profile is, and what is left. Gone at 100%: the header
 // still says so
-export function CompletenessCard({ value }: { value: Completeness }) {
+export function CompletenessCard({ value, onFix }: { value: Completeness; onFix: (key: MissingKey) => void }) {
   if (!value.missing.length) return null
   return (
     <section aria-label="Profile completeness" className={cn(CARD, 'gap-2.5')}>
@@ -30,9 +31,21 @@ export function CompletenessCard({ value }: { value: Completeness }) {
           <i className={cn('block h-full rounded-full transition-[width,background-color]', barColor(value.percent))} style={{ width: `${value.percent}%` }} />
         </div>
       </div>
-      <p className="text-[13px] text-muted-foreground">
-        The fit and the AI read only this page. Still missing: {value.missing.join(', ')}.
-      </p>
+      {/* What is left, each a button that takes you to it */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[13px] text-muted-foreground">Still missing:</span>
+        {value.missing.map((m) => (
+          <button
+            key={m.key}
+            type="button"
+            onClick={() => onFix(m.key)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-warn-edge/60 bg-warn-bg px-3 py-1 text-[13px] font-medium text-warn hover:border-warn-edge"
+          >
+            <Plus className="size-3.5" aria-hidden /> {m.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-[12.5px] text-faint">The fit and the AI read only this page: each one makes their answer better.</p>
     </section>
   )
 }

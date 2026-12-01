@@ -147,10 +147,11 @@ function Agreement({ s }: { s: AiStats }) {
           </div>
         </>
       ) : (
-        // An empty state that reads as one: an icon, room around it, one
+        // An empty state that reads as one: a quiet panel (not dashed, which
+        // reads as a drop zone), an icon, room around it, one
         // line on why it is empty and the way out
-        <div className="flex flex-col items-center gap-2 rounded-[10px] border border-dashed px-5 py-9 text-center">
-          <div className="grid size-11 place-items-center rounded-full bg-accent text-primary">
+        <div className="flex flex-col items-center gap-2 rounded-[10px] bg-muted px-5 py-9 text-center">
+          <div className="grid size-11 place-items-center rounded-full bg-card text-primary">
             <MessageSquareText className="size-5" aria-hidden />
           </div>
           <b className="font-heading text-base">No ratings yet</b>

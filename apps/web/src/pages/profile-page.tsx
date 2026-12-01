@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useBlocker } from 'react-router'
+import { toast } from 'sonner'
 import { InfoTip } from '@/components/info-tip'
 import { PageTitle } from '@/components/page-title'
 import { CompletenessCard } from '@/components/profile/completeness-card'
@@ -57,7 +58,7 @@ type Dialog =
   | { type: 'skill' }
   | { type: 'skillEdit'; name: string }
   | { type: 'country' }
-  | { type: 'fact'; index: number | null }
+  | { type: 'fact'; index: number | null; kind?: FactKind }
 
 // A skill's chip by its level, so the level reads at a glance: strong in
 // the fit colour, some in the warm one, learning faint and dashed
@@ -72,15 +73,16 @@ const SKILL_DOT: Record<Profile['skills'][number]['level'], string> = {
   learning: 'border border-dashed border-faint',
 }
 
-// A fact's kind as a pill: work in the primary green, what I made in the
-// AI's violet, results in green, the rest quiet
-const FACT_TONE: Record<FactKind, string> = {
-  role: 'bg-accent text-primary',
-  project: 'bg-ai-bg text-ai',
-  achievement: 'bg-ok-bg text-ok',
-  education: 'bg-card text-muted-foreground',
-  certification: 'bg-card text-muted-foreground',
-  language: 'bg-warn-bg text-warn',
+// A fact's kind: a coloured edge on the row and its name in that colour.
+// Work in the primary green, what I made in violet, results in amber, the
+// rest quiet. The row itself stays white, so skill chips read on it
+const FACT_TONE: Record<FactKind, { edge: string; text: string }> = {
+  role: { edge: 'border-l-primary', text: 'text-primary' },
+  project: { edge: 'border-l-ai', text: 'text-ai' },
+  achievement: { edge: 'border-l-warn-edge', text: 'text-warn' },
+  education: { edge: 'border-l-faint', text: 'text-muted-foreground' },
+  certification: { edge: 'border-l-faint', text: 'text-muted-foreground' },
+  language: { edge: 'border-l-faint', text: 'text-muted-foreground' },
 }
 
 // How long after the last change the profile saves itself
@@ -129,6 +131,9 @@ export function ProfilePage() {
       queryClient.setQueryData(profileKey, next)
       setEdit({ base: next, draft: next })
       setFailedOn(null)
+      // Seen wherever I am on the page: the header's status is out of view
+      // once I scroll down
+      toast.success('Profile saved', { description: `Version ${next.version} · the fit of every job is counted again`, duration: 2500 })
       // Every job's fit was counted again for the new version
       void queryClient.invalidateQueries({ queryKey: jobsKey })
     },
@@ -239,7 +244,18 @@ export function ProfilePage() {
         </div>
       )}
 
-      <CompletenessCard value={complete} />
+      <CompletenessCard
+        value={complete}
+        onFix={(key) => {
+          // Each missing item opens the dialog that adds it, or scrolls to its field
+          if (key === 'role') setDialog({ type: 'role', index: null })
+          else if (key === 'salary') setDialog({ type: 'role', index: Math.max(0, p.roles.findIndex((r) => r.minSalary == null && r.targetSalary == null)) })
+          else if (key === 'skills') setDialog({ type: 'skill' })
+          else if (key === 'country') setDialog({ type: 'country' })
+          else if (key === 'workMode') document.getElementById('where-and-how')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          else setDialog({ type: 'fact', index: null, kind: key === 'experience' ? 'role' : key === 'language' ? 'language' : 'project' })
+        }}
+      />
 
       {/* Saved on its own, not with the profile: an upload is a file, not a
           profile change */}
@@ -317,7 +333,7 @@ export function ProfilePage() {
       {/* The prototype's .grid2; the two cards always as tall as each other */}
       <div className="grid items-stretch gap-4 md:grid-cols-2">
         <section className={CARD}>
-          <h2 className="text-[17px]">Where and how I work</h2>
+          <h2 id="where-and-how" className="text-[17px]">Where and how I work</h2>
           <div className="flex flex-col gap-1.5 text-[13px]">
             <span className="flex items-center gap-1.5 text-muted-foreground">
               Work format
@@ -459,17 +475,17 @@ export function ProfilePage() {
         {p.facts.length ? (
           <ul className="flex flex-col gap-2">
             {p.facts.map((fact, i) => ({ fact, i })).filter(({ fact }) => factKind === 'all' || fact.kind === factKind || !p.facts.some((f) => f.kind === factKind)).map(({ fact, i }) => (
-              <li key={fact.id ?? `new-${i}`} className="flex items-start gap-3 rounded-[10px] bg-muted px-4 py-3">
-                {/* The kind leads, as a pill; the row's number is no use to me */}
-                <span className={cn(PILL, 'mt-px w-[92px] shrink-0 justify-center', FACT_TONE[fact.kind])}>
-                  {FACT_KINDS.find(([k]) => k === fact.kind)?.[1]}
-                </span>
+              <li key={fact.id ?? `new-${i}`} className={cn('flex items-start gap-3 rounded-[10px] border border-l-[3px] bg-card px-4 py-3', FACT_TONE[fact.kind].edge)}>
                 <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  {/* The kind leads; the row's number is no use to me */}
+                  <span className={cn('text-[11.5px] font-semibold tracking-[.04em] uppercase', FACT_TONE[fact.kind].text)}>
+                    {FACT_KINDS.find(([k]) => k === fact.kind)?.[1]}
+                  </span>
                   <span className="text-sm">{fact.text}</span>
                   {fact.skills.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {fact.skills.map((s) => (
-                        <span key={s} className={cn(CHIP, 'bg-card')}>
+                        <span key={s} className={CHIP}>
                           {s}
                         </span>
                       ))}
@@ -539,6 +555,7 @@ export function ProfilePage() {
       {dialog?.type === 'fact' && (
         <FactDialog
           fact={dialog.index === null ? null : p.facts[dialog.index]}
+          initialKind={dialog.kind}
           normalize={normalize}
           onClose={close}
           onSave={(fact) => {
@@ -783,8 +800,8 @@ function SkillDialog({ skill, skills, dictionary, normalize, onClose, onSave, on
   )
 }
 
-function FactDialog({ fact, normalize, onClose, onSave, onRemove }: { fact: Fact | null; normalize: (s: string) => string; onClose: () => void; onSave: (fact: Fact) => void; onRemove: () => void }) {
-  const [kind, setKind] = useState<FactKind>(fact?.kind ?? 'achievement')
+function FactDialog({ fact, initialKind, normalize, onClose, onSave, onRemove }: { fact: Fact | null; initialKind?: FactKind; normalize: (s: string) => string; onClose: () => void; onSave: (fact: Fact) => void; onRemove: () => void }) {
+  const [kind, setKind] = useState<FactKind>(fact?.kind ?? initialKind ?? 'achievement')
   const [text, setText] = useState(fact?.text ?? '')
   const [skills, setSkills] = useState(fact?.skills.join(', ') ?? '')
   const [error, setError] = useState('')
