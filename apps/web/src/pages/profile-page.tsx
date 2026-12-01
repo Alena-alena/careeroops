@@ -258,7 +258,7 @@ export function ProfilePage() {
                 </div>
                 <div className="text-[13px] tabular-nums">
                   {role.minSalary === null && role.targetSalary === null ? (
-                    <button type="button" className="text-primary hover:underline" onClick={() => setDialog({ type: 'role', index: i })}>
+                    <button type="button" className="text-primary hover:underline" onClick={() => setDialog({ type: 'role', index: i })} aria-label={`Add a salary for ${role.title}`}>
                       + Add salary
                     </button>
                   ) : (
