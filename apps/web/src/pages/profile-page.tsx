@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Loader2 } from 'lucide-react'
 import { useBlocker } from 'react-router'
 import { PageTitle } from '@/components/page-title'
+import { CompletenessCard } from '@/components/profile/completeness-card'
 import { CvsCard } from '@/components/profile/cvs-card'
 import { SuggestionsCard } from '@/components/profile/suggestions-card'
 import { Button } from '@/components/ui/button'
@@ -11,6 +12,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
 import {
+  completeness,
   COUNTRIES,
   FACT_KINDS,
   fetchProfile,
@@ -174,6 +176,7 @@ export function ProfilePage() {
   const p = edit.draft
   const set = (patch: Partial<Profile>) => setEdit({ ...edit, draft: { ...p, ...patch } })
   const fresh = p.version === 0 && !dirty
+  const complete = completeness(p)
   const close = () => setDialog(null)
 
   return (
@@ -184,7 +187,7 @@ export function ProfilePage() {
           <PageTitle title="Profile" />
           <p className="text-muted-foreground">
             Everything the AI says about you comes from this page.{' '}
-            {fresh ? 'Not set up yet.' : `Profile v${p.version}`}
+            {fresh ? 'Not set up yet.' : `Profile v${p.version}${complete.missing.length ? '' : ' · complete'}`}
           </p>
         </div>
         {/* Saved on its own: the status, and a button only when a save failed */}
@@ -222,6 +225,8 @@ export function ProfilePage() {
           )}
         </div>
       )}
+
+      <CompletenessCard value={complete} />
 
       {/* Saved on its own, not with the profile: an upload is a file, not a
           profile change */}

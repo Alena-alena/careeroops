@@ -5,8 +5,9 @@
 
 // .card: radius 12px (--radius), 18px 20px padding, 12px between its parts
 export const CARD = 'flex flex-col gap-3 rounded-lg border bg-card px-5 py-[18px]'
-// .card.fit-low: closed jobs and the ones I skipped recede
-export const CARD_LOW = 'border-mute-line bg-mute-bg'
+// .card.fit-low: closed jobs and the ones I skipped recede. White like any
+// card (a grey one melted into the page), told apart by a dashed edge
+export const CARD_LOW = 'border-dashed border-faint/45 bg-card'
 
 // .chip: a skill or a country, quieter than a pill
 export const CHIP =

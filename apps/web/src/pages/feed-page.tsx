@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useFeedFilters } from '@/hooks/use-feed-filters'
 import { useRadar } from '@/hooks/use-radar'
+import { radarProblem } from '@/lib/radar'
 import { BLANK, toApiParams } from '@/lib/feed-filters'
 import { fetchFacets, fetchFeed, jobsKey } from '@/lib/jobs'
 import { syncedAt } from '@/lib/format'
@@ -46,6 +47,8 @@ export function FeedPage() {
   const noSources = sources.data?.length === 0
   // The prototype's "Radar ran today 07:00 · newest first"
   const run = radar.latest?.run
+  // A failed run says so in the subtitle too, not "Radar ran"
+  const problem = radarProblem(run, sources.data)
   const order = filters.sort === 'fit' ? 'best fit first' : 'newest first'
 
   return (
@@ -54,13 +57,13 @@ export function FeedPage() {
       <div className="flex flex-wrap items-end justify-between gap-3.5">
         <div className="flex min-w-0 flex-col gap-1.5">
           <PageTitle title="Feed" />
-          <p className="text-muted-foreground">
+          <p className={cn('text-muted-foreground', run?.status === 'failed' && problem && 'font-medium text-bad')}>
             {noSources
               ? 'The radar has nothing to check yet.'
               : run?.status === 'running'
                 ? `Radar is checking sources · ${order}`
                 : run
-                  ? `Radar ran ${syncedAt(run.startedAt)} · ${order}`
+                  ? `${run.status === 'failed' && problem ? 'Radar run failed' : 'Radar ran'} ${syncedAt(run.startedAt)} · ${order}`
                   : order[0].toUpperCase() + order.slice(1)}
           </p>
         </div>

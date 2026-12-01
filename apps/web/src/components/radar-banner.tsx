@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { CircleAlert, Loader2, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '@/components/ui/button'
 import { useRadar } from '@/hooks/use-radar'
 import { ApiError } from '@/lib/api'
 import { daysAgo, nextRunAt, syncedAt } from '@/lib/format'
-import type { RadarRun } from '@/lib/radar'
+import { failedIn, radarProblem, type RadarRun } from '@/lib/radar'
 import { fetchSources, sourcesKey, type Source } from '@/lib/sources'
 import { BTN_PLAIN, BTN_SM } from '@/lib/styles'
 import { cn } from '@/lib/utils'
@@ -61,15 +61,16 @@ export function RadarBanner({ where }: { where: Where }) {
     </span>
   )
 
-  if (run.status === 'partial') {
+  const problem = radarProblem(run, sources.data)
+  if (!problem) return null
+
+  if (problem === 'partial') {
     const failed = failedIn(run, sources.data)
-    // Every source that failed has been dealt with since (synced again,
-    // deleted): nothing left to report until the next run
-    if (sources.data && failed.length === 0) return null
     return (
-      <div role="status" className={cn(BANNER, 'bg-warn-bg')}>
+      <div role="status" className={cn(BANNER, 'border-l-4 border-warn bg-warn-bg')}>
         <div className={TEXT}>
-          <b className="font-semibold text-warn">
+          <b className="flex items-center gap-1.5 font-semibold text-warn">
+            <TriangleAlert className="size-4 shrink-0" aria-hidden />
             {run.sourcesFailed} of {run.sourcesTotal} sources failed to sync
           </b>
           <span>{partialText(failed)}</span>
@@ -87,15 +88,12 @@ export function RadarBanner({ where }: { where: Where }) {
     )
   }
 
-  // failed. When every source failed (not a run cut short) and each has
-  // synced since, as with partial, there is nothing left to report.
-  const allFailed = run.sourcesTotal > 0 && run.sourcesDone === run.sourcesTotal
-  if (allFailed && sources.data && failedIn(run, sources.data).length === 0) return null
   const today = daysAgo(run.startedAt) === 'today'
   return (
-    <div role="alert" className={cn(BANNER, 'bg-bad-bg')}>
+    <div role="alert" className={cn(BANNER, 'border-l-4 border-bad bg-bad-bg')}>
       <div className={TEXT}>
-        <b className="font-semibold text-bad">
+        <b className="flex items-center gap-1.5 text-[15px] font-semibold text-bad">
+          <CircleAlert className="size-4 shrink-0" aria-hidden />
           {today ? 'Today’s radar run failed' : `The radar run of ${syncedAt(run.startedAt)} failed`}
         </b>
         <span>
@@ -108,12 +106,6 @@ export function RadarBanner({ where }: { where: Where }) {
       {retry}
     </div>
   )
-}
-
-// The sources this run could not sync: their newest attempt failed after it
-// started. A source deleted since is just not named.
-function failedIn(run: RadarRun, sources: Source[] | undefined): Source[] {
-  return (sources ?? []).filter((s) => s.lastRun?.status === 'failed' && s.lastRun.startedAt >= run.startedAt)
 }
 
 // The prototype's "Brightline Systems: Greenhouse answered 404. Its jobs stay
