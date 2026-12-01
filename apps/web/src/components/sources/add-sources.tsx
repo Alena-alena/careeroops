@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { Textarea } from '@/components/ui/textarea'
 import { ApiError } from '@/lib/api'
-import { CARD, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
+import { BTN_PLAIN, BTN_SM, CARD, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 import {
   addSource,
@@ -297,6 +297,19 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
     }
     check.mutate(lines)
   }
+  // Clear: the results go, here and (a finished long list) on the server,
+  // so they don't come back after a reload. Added sources stay added
+  const clearResults = () => {
+    if (latest && !background) {
+      void closeImport(latest.batch.id)
+        .catch(() => undefined)
+        .then(() => queryClient.setQueryData<ImportLatest>(importKey, { batch: null }))
+    }
+    setChecked(null)
+    setSelected({})
+    setOutcomes({})
+    setShow('all')
+  }
   const checkError = check.error ?? startBackground.error
   const addedCount = Object.values(outcomes).filter((o) => o.ok).length
 
@@ -426,6 +439,11 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
                 </button>
               ))}
             </div>
+            {/* Done with this list: the table goes, the box is ready for the next */}
+            <button type="button" className={cn(BTN_SM, BTN_PLAIN, 'gap-1.5')} disabled={busy} onClick={clearResults}>
+              <X className="size-3.5" aria-hidden />
+              Clear results
+            </button>
           </div>
           {addedCount > 0 && (
             <p role="status" className="-mt-1 text-sm text-ok">

@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useRef, useState } from 'react'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import { Building2, Loader2 } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
 import { PageTitle } from '@/components/page-title'
@@ -35,28 +35,28 @@ function markImportSeen(id: number) {
   }
 }
 
-// Added in the last half hour and not read yet: its first sync is on its
-// way. An older unread one is left to the radar, not polled for forever
-const freshUnread = (s: Source) => !s.paused && !s.lastRun && Date.now() - new Date(s.createdAt).getTime() < 30 * 60_000
+// Watched and never read: waits for the next radar run, or Read them now
+const unreadSource = (s: Source) => !s.paused && !s.lastRun
 
 export function SourcesPage() {
   const radar = useRadar()
+  // Read them now was pressed: the new sources are being read in the
+  // background, and the list is polled until none is left unread
+  const [readingNew, setReadingNew] = useState(false)
   const { data, isPending, isError, refetch } = useQuery({
     queryKey: sourcesKey,
     queryFn: fetchSources,
-    // While the radar or a single sync runs, poll so each row turns into its
-    // result as soon as that source is done
-    // Sources not read yet are being read in the background right after
-    // they were added: polled too, until each has its first sync
+    // While the radar, a single sync or Read them now runs, poll so each
+    // row turns into its result as soon as that source is done
     refetchInterval: (query) =>
-      radar.running || query.state.data?.some((s) => s.lastRun?.status === 'running' || freshUnread(s)) ? 3_000 : false,
+      radar.running || readingNew || query.state.data?.some((s) => s.lastRun?.status === 'running') ? 3_000 : false,
   })
-  // Sources added before the first sync started on adding (or while the
-  // API was down) are read when the page opens
-  const unread = data?.some((s) => !s.paused && !s.lastRun) ?? false
-  useEffect(() => {
-    if (unread) void syncNewSources().catch(() => undefined)
-  }, [unread])
+  const unread = data?.filter(unreadSource).length ?? 0
+  if (readingNew && data && unread === 0) setReadingNew(false)
+  const readNew = useMutation({
+    mutationFn: syncNewSources,
+    onSuccess: () => setReadingNew(true),
+  })
   const [addOpen, setAddOpen] = useState(false)
   const addButton = useRef<HTMLButtonElement>(null)
   // Opening lands in the links box; closing returns to the button
@@ -125,6 +125,33 @@ export function SourcesPage() {
       </div>
 
       {data && !empty && <RadarBanner where="sources" />}
+      {/* New sources wait for the radar unless I say otherwise: reading
+          them pulls in every job they have at once, which I choose to do */}
+      {unread > 0 && !radar.running && (
+        <div
+          role="status"
+          className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-accent px-4 py-[11px]"
+        >
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <b className="font-semibold">
+              {readingNew
+                ? `Reading ${unread} new ${unread === 1 ? 'source' : 'sources'}…`
+                : `${unread} new ${unread === 1 ? 'source isn’t' : 'sources aren’t'} read yet`}
+            </b>
+            <span className="text-sm text-muted-foreground">
+              {readingNew
+                ? 'One after another, in the background: each row shows its jobs as it is done. You can leave this page.'
+                : `Their jobs come in at the next radar run${radar.latest?.nextAt ? `, ${nextRunAt(radar.latest.nextAt)}` : ''}, or now.`}
+            </span>
+          </span>
+          {!readingNew && (
+            <Button size="sm" disabled={readNew.isPending} onClick={() => readNew.mutate()}>
+              {readNew.isPending && <Loader2 className="animate-spin" aria-hidden />}
+              Read them now
+            </Button>
+          )}
+        </div>
+      )}
 
       {addOpen && (
         <AddSources

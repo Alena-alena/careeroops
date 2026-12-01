@@ -12,6 +12,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar'
 import { HealthStatus } from '@/components/health-status'
+import { RadarProgress } from '@/components/radar-progress'
 import { ThemeMenu } from '@/components/theme-menu'
 import { fetchRadarLatest, radarKey, radarProblem } from '@/lib/radar'
 import { fetchSources, sourcesKey } from '@/lib/sources'
@@ -71,6 +72,7 @@ export function AppSidebar() {
       </SidebarContent>
       <SidebarFooter className="gap-0 px-3 pt-5 pb-3.5 narrow:hidden">
         <SidebarMenu className={MENU}>
+          <RadarProgress />
           <HealthStatus />
           <ThemeMenu />
           <CollapseButton />

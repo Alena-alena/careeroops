@@ -44,7 +44,7 @@ function SourceStatus({ source, syncing }: StatusProps) {
   } else if (source.paused) {
     line = `Paused${run ? ` · last synced ${when.format(new Date(run.startedAt))}` : ''}`
   } else if (!run) {
-    line = 'Reading it for the first time…'
+    line = 'Not read yet: at the next radar run, or Read them now above'
   } else if (run.status === 'failed') {
     const days = source.failingDays
     line = (
@@ -184,11 +184,22 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
           <div className="flex gap-1">
             {/* The tooltip on a span: a disabled button gets no pointer
                 events, and a paused source should still say why it can't sync */}
-            <IconTip label={source.paused ? 'Paused: turn Watching on to sync' : 'Sync now: read this board again'}>
+            <IconTip
+              label={
+                source.paused
+                  ? 'Paused: turn Watching on to sync'
+                  : syncingAll || source.lastRun?.status === 'running'
+                    ? 'Syncing now'
+                    : 'Sync now: read this board again'
+              }
+            >
             <span className="inline-flex">
             <button
               type="button"
-              className={cn(ICON_BTN, 'disabled:opacity-40')}
+              // The same colour as Delete beside it, whether it can be
+              // pressed or not: a sync that can't start now just doesn't
+              // start (the tooltip says why), it isn't greyed out
+              className={cn(ICON_BTN, 'disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-muted-foreground')}
               disabled={source.paused || sync.isPending || syncingAll || source.lastRun?.status === 'running'}
               onClick={() => {
                 setLast('sync')
@@ -196,7 +207,10 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
               }}
               aria-label={`Sync ${name} now`}
             >
-              <RefreshCw className={cn('size-4', sync.isPending && 'animate-spin')} aria-hidden />
+              <RefreshCw
+                className={cn('size-4', (sync.isPending || source.lastRun?.status === 'running') && 'animate-spin')}
+                aria-hidden
+              />
             </button>
             </span>
             </IconTip>
