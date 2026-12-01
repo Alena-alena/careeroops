@@ -436,12 +436,12 @@ export function ProfilePage() {
         </div>
         {p.facts.length > 0 && (
           // Tabs by kind, only the kinds I have
-          <div className={SEG} role="tablist" aria-label="Facts by kind">
+          <div className={SEG} role="group" aria-label="Show facts by kind">
             {(['all', ...FACT_KINDS.map(([k]) => k).filter((k) => p.facts.some((f) => f.kind === k))] as const).map((k) => {
               const n = k === 'all' ? p.facts.length : p.facts.filter((f) => f.kind === k).length
               const shown = factKind === k || (k === 'all' && !p.facts.some((f) => f.kind === factKind))
               return (
-                <button key={k} type="button" role="tab" aria-selected={shown} className={cn(SEG_ITEM, shown && SEG_ON)} onClick={() => setFactKind(k)}>
+                <button key={k} type="button" aria-pressed={shown} className={cn(SEG_ITEM, shown && SEG_ON)} onClick={() => setFactKind(k)}>
                   {k === 'all' ? 'All' : FACT_KINDS.find(([v]) => v === k)?.[1]} <span className="text-faint tabular-nums">{n}</span>
                 </button>
               )
@@ -535,6 +535,8 @@ export function ProfilePage() {
           onClose={close}
           onSave={(fact) => {
             set({ facts: dialog.index === null ? [...p.facts, fact] : p.facts.map((f, i) => (i === dialog.index ? fact : f)) })
+            // Show the saved fact: on another kind's tab it would seem lost
+            if (factKind !== 'all' && factKind !== fact.kind) setFactKind(fact.kind)
             close()
           }}
           onRemove={() => {
