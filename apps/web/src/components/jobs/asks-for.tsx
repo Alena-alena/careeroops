@@ -86,18 +86,11 @@ function Groups({
   mine: Record<string, SkillLevel>
   empty?: string
 }) {
-  // Met: any alternative I know at "some" or better. Learning is a gap, as
-  // in the fit score
-  const knows = (s: string) => {
-    const level = mine[s]
-    return level === 'strong' || level === 'some'
-  }
-  const met = groups.filter((g) => g.some(knows)).length
   return (
     <div className="flex flex-col gap-1.5">
       <span className="text-[13px] text-muted-foreground">
         <b className="font-semibold text-foreground">{title}</b>
-        {groups.length > 0 && ` · you have ${met} of ${groups.length}`}
+
       </span>
       {groups.length === 0 ? (
         <span className="text-[13px] text-faint">{empty}</span>

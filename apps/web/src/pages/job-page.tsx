@@ -200,14 +200,23 @@ export function JobPage() {
               <PageTitle title={shown.title} />
               {original && <OpenLink href={original} via={via} />}
             </div>
-            <span className="text-sm text-muted-foreground">
-              {[
-                j.company.name,
-                shortLocation(shown.locationRaw),
-                j.postedAt ? `posted ${daysAgo(j.postedAt)}` : `found ${daysAgo(j.firstSeenAt)}`,
-              ]
+            <span className="flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
+              {/* A job site names the employer as the poster gave it: an
+                  agency may post for a client the text names instead */}
+              <span className="inline-flex items-center gap-1">
+                {j.company.name}
+                {via && (
+                  <InfoTip label="About the company name">
+                    The employer as {via} lists it. A recruiting agency sometimes posts for a client, and the posting
+                    below may name that client instead.
+                  </InfoTip>
+                )}
+              </span>
+              {[shortLocation(shown.locationRaw), j.postedAt ? `posted ${daysAgo(j.postedAt)}` : `found ${daysAgo(j.firstSeenAt)}`]
                 .filter(Boolean)
-                .join(' · ')}
+                .map((part) => (
+                  <span key={part}>· {part}</span>
+                ))}
             </span>
             {/* One job, one card: the aggregators that list it too */}
             {j.copies.some((copy) => safeUrl(copy.applyUrl)) && (
@@ -250,8 +259,6 @@ export function JobPage() {
             <SkillsRow match={j.match} assessed={Boolean(j.fit)} />
           </>
         )}
-        <StatusButtons job={j} size="md" />
-        <SentWith job={j} />
       </section>
 
       {/* The prototype's .cols: the posting, and a 300px column for my notes */}
@@ -315,7 +322,21 @@ export function JobPage() {
           )}
         </section>
         </div>
-        <NoteCard job={j} />
+        {/* The side column: what I do about this job, in view while the
+            posting and the AI's sections scroll (below the sticky title) */}
+        <aside className="flex flex-col gap-4 lg:sticky lg:top-[76px]">
+          <section className={CARD} aria-labelledby="application-title">
+            <h2 id="application-title" className="text-[17px]">
+              Your application
+            </h2>
+            <StatusButtons job={j} size="md" />
+            <SentWith job={j} />
+            <a href="#resume-title" className="text-[13px] text-primary">
+              Resume for this job ↓
+            </a>
+          </section>
+          <NoteCard job={j} />
+        </aside>
       </div>
     </Page>
   )
