@@ -212,6 +212,12 @@ describe('Resumes (database)', () => {
     ).toEqual({ text: 'Halved the test pipeline time.', factIds: [3] });
     // The version it started from is untouched
     expect((await resumes.get(ai.id)).content).toEqual(ai.content);
+
+    // An edit of an outdated version is made from the same old facts: it
+    // stays outdated
+    await db.update(profile).set({ version: 4 });
+    const later = await resumes.edit(jobId, ai.id, content);
+    expect(later).toMatchObject({ version: 3, profileVersion: 3, stale: true });
   });
 
   it('refuses an edit of another job, or citing a fact I deleted', async () => {

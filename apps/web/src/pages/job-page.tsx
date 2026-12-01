@@ -270,7 +270,8 @@ export function JobPage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-4">
         <HowYouFit job={j} facts={profile.data?.facts ?? []} />
-        {profile.data && <ResumeCard job={j} facts={profile.data.facts} />}
+        {/* Keyed: its version and edit state belong to one job */}
+        {profile.data && <ResumeCard key={j.id} job={j} facts={profile.data.facts} />}
         <AsksFor job={j} />
         <section className={CARD}>
           <div className="flex items-center gap-2">

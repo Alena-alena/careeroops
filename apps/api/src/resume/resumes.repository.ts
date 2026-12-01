@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { desc, eq, sql } from 'drizzle-orm';
 import { withJob, type LlmCallRow } from '../ai/ai.repository.js';
 import { DRIZZLE, type Db } from '../db/db.module.js';
 import { jobs, llmCalls, profile, resumes } from '../db/schema.js';
@@ -80,15 +80,6 @@ export class ResumesRepository {
       .from(resumes)
       .where(eq(resumes.id, id));
     return row ?? null;
-  }
-
-  // Whether a version belongs to the job (an edit starts from one of its own)
-  async belongsTo(id: number, jobId: number): Promise<boolean> {
-    const [row] = await this.db
-      .select({ id: resumes.id })
-      .from(resumes)
-      .where(and(eq(resumes.id, id), eq(resumes.jobId, jobId)));
-    return Boolean(row);
   }
 
   // The model's resume and its call together, as fit assessments are

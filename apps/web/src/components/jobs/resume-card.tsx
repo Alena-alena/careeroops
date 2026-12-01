@@ -81,6 +81,23 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
     />
   )
 
+  // Written from the AI's reading of the posting and my facts: without
+  // them, no new version (the ones written stay shown)
+  const canWrite = Boolean(job.reading) && facts.length > 0
+  const whyNot = !job.reading ? (
+    <p className="text-muted-foreground">
+      A resume is written to the AI’s reading of the posting, and this one isn’t read yet.
+    </p>
+  ) : (
+    <p className="text-muted-foreground">
+      A resume is written from your profile facts, and there are none yet.{' '}
+      <Link to="/profile" className="text-primary">
+        Add facts or read a CV
+      </Link>
+      .
+    </p>
+  )
+
   return (
     <section className={cn(CARD, AI_CARD)} aria-labelledby="resume-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -118,19 +135,7 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
         )}
       </div>
 
-      {!job.reading ? (
-        <p className="text-muted-foreground">
-          A resume is written to the AI’s reading of the posting, and this one isn’t read yet.
-        </p>
-      ) : !facts.length ? (
-        <p className="text-muted-foreground">
-          A resume is written from your profile facts, and there are none yet.{' '}
-          <Link to="/profile" className="text-primary">
-            Add facts or read a CV
-          </Link>
-          .
-        </p>
-      ) : list.isPending ? (
+      {list.isPending ? (
         <p role="status" className="flex items-center gap-2 text-muted-foreground">
           <Loader2 className="size-4 animate-spin" aria-hidden /> Loading…
         </p>
@@ -141,6 +146,8 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
       ) : !shown ? (
         list.data.running ? (
           <Writing />
+        ) : !canWrite ? (
+          whyNot
         ) : (
           <>
             <p className="text-muted-foreground">
@@ -192,7 +199,7 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
               <PrintCopy content={resume.data.content} contact={contact.data} />
             </>
           )}
-          {!editing && (list.data.running ? <Writing /> : write('Write a new version', true))}
+          {!editing && (list.data.running ? <Writing /> : canWrite && write('Write a new version', true))}
         </>
       )}
     </section>
@@ -297,7 +304,9 @@ function Sheet({ content, contact, byId }: { content: ResumeContent; contact?: C
   )
 }
 
-function Head({ content, contact }: { content: ResumeContent; contact?: Contact }) {
+// On screen a link shows its name; on paper its address, since a printed
+// "LinkedIn" leads nowhere
+function Head({ content, contact, print }: { content: ResumeContent; contact?: Contact; print?: boolean }) {
   const reach = [contact?.email, contact?.phone, contact?.location].filter(Boolean)
   return (
     <header className="flex flex-col gap-0.5">
@@ -310,7 +319,7 @@ function Head({ content, contact }: { content: ResumeContent; contact?: Contact 
           ))}
           {contact?.links.map((l) => (
             <a key={l.url} href={l.url} target="_blank" rel="noreferrer" className="text-primary">
-              {l.label}
+              {print ? l.url.replace(/^https:\/\/(www\.)?/, '').replace(/\/$/, '') : l.label}
             </a>
           ))}
         </p>
@@ -541,7 +550,7 @@ function SourceNote({ ids, byId }: { ids: number[]; byId: FactsById }) {
 function PrintCopy({ content, contact }: { content: ResumeContent; contact?: Contact }) {
   return createPortal(
     <div id="resume-print">
-      <Head content={content} contact={contact} />
+      <Head content={content} contact={contact} print />
       <Section title="Summary">
         <p>{content.summary.text}</p>
       </Section>
@@ -590,7 +599,16 @@ function PrintCopy({ content, contact }: { content: ResumeContent; contact?: Con
 function printResume(contact: Contact | undefined, company: string) {
   const title = document.title
   document.title = [contact?.fullName || 'Resume', company].join(' – ')
-  window.addEventListener('afterprint', () => (document.title = title), { once: true })
+  // Only this print shows the resume alone; Cmd+P prints the page as it is
+  document.body.classList.add('printing-resume')
+  window.addEventListener(
+    'afterprint',
+    () => {
+      document.title = title
+      document.body.classList.remove('printing-resume')
+    },
+    { once: true },
+  )
   window.print()
 }
 

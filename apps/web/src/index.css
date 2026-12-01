@@ -238,8 +238,9 @@
   background-position: right 14px center;
 }
 
-/* A resume's printed copy (resume-card.tsx): hidden on screen; printed, it
-   is the only thing on the page, on white A4 with the app's fonts */
+/* A resume's printed copy (resume-card.tsx): hidden on screen and in an
+   ordinary print; printed by Download as PDF (body.printing-resume), it is
+   the only thing on the page, on white A4 with the app's fonts */
 #resume-print {
   display: none;
 }
@@ -248,13 +249,13 @@
     size: A4;
     margin: 16mm 16mm 18mm;
   }
-  body > :not(#resume-print) {
+  body.printing-resume > :not(#resume-print) {
     display: none !important;
   }
-  body {
+  body.printing-resume {
     background: #fff;
   }
-  #resume-print {
+  body.printing-resume #resume-print {
     display: flex;
     flex-direction: column;
     gap: 14px;
