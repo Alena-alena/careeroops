@@ -18,9 +18,11 @@ import { fetchSources, sourcesKey } from '@/lib/sources'
 import { ICON_STROKE, SIDE_FOOT_ROW, SIDE_ROW } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
-// .nav: rows 2px apart; on the rail they center, in the top bar they wrap in a row
-const MENU =
-  'gap-0.5 group-data-[collapsible=icon]:items-center narrow:flex-row narrow:flex-wrap'
+// .nav: rows 2px apart, in the top bar they wrap in a row. On the rail they
+// stay left-aligned: 12px in, a 35px button is centred on the 60px rail by
+// itself. Centring them instead moved every icon to the middle of the still
+// wide sidebar the moment it began to close, and back as it shrank: a jump
+const MENU = 'gap-0.5 narrow:flex-row narrow:flex-wrap'
 
 const NAV = [
   { to: '/feed', label: 'Feed', icon: Radar },
@@ -40,9 +42,9 @@ export function AppSidebar() {
       collapsible="icon"
       className="narrow:static narrow:h-auto narrow:w-full narrow:border-r-0! narrow:border-b"
     >
-      <SidebarHeader className="gap-0 px-3 pt-[22px] pb-0 group-data-[collapsible=icon]:px-2 narrow:px-4 narrow:pt-3.5">
+      <SidebarHeader className="gap-0 px-3 pt-[22px] pb-0 narrow:px-4 narrow:pt-3.5">
         {/* .brand: padding 0 10px; collapsed, the initials sit in the middle */}
-        <div className="flex items-center px-2.5 font-heading text-xl leading-normal font-bold group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
+        <div className="flex items-center px-2.5 font-heading text-xl leading-normal font-bold whitespace-nowrap">
           {/* Two spellings: the full name open, the initials when collapsed */}
           <span className="group-data-[collapsible=icon]:hidden">
             Career<span className="text-primary">Oops</span>
@@ -52,7 +54,7 @@ export function AppSidebar() {
           </span>
         </div>
       </SidebarHeader>
-      <SidebarContent className="px-3 pt-5 group-data-[collapsible=icon]:px-2 narrow:px-4 narrow:pt-2.5 narrow:pb-3.5">
+      <SidebarContent className="px-3 pt-5 narrow:px-4 narrow:pt-2.5 narrow:pb-3.5">
         <nav aria-label="Main">
           <SidebarMenu className={MENU}>
             {NAV.map((item) => (
@@ -61,7 +63,7 @@ export function AppSidebar() {
           </SidebarMenu>
         </nav>
       </SidebarContent>
-      <SidebarFooter className="gap-0 px-3 pt-5 pb-3.5 group-data-[collapsible=icon]:px-2 narrow:hidden">
+      <SidebarFooter className="gap-0 px-3 pt-5 pb-3.5 narrow:hidden">
         <SidebarMenu className={MENU}>
           <HealthStatus />
           <ThemeMenu />

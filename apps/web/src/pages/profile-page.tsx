@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Loader2, Pencil, Trash2 } from 'lucide-react'
+import { Check, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useBlocker } from 'react-router'
+import { InfoTip } from '@/components/info-tip'
 import { PageTitle } from '@/components/page-title'
 import { CompletenessCard } from '@/components/profile/completeness-card'
 import { CvsCard } from '@/components/profile/cvs-card'
@@ -30,7 +31,7 @@ import {
   type TargetRole,
 } from '@/lib/profile'
 import { jobsKey } from '@/lib/jobs'
-import { BTN, BTN_ON, BTN_PLAIN, BTN_SM, CARD, CHIP, ICON_BTN, INPUT, PILL, SELECT } from '@/lib/styles'
+import { BTN, BTN_ON, BTN_PLAIN, BTN_SM, CARD, CHIP, ICON_BTN, INPUT, PILL, SEG, SEG_ITEM, SEG_ON, SELECT } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The same key as the API's skillKey: case, spaces, dots, hyphens don't
@@ -71,6 +72,17 @@ const SKILL_DOT: Record<Profile['skills'][number]['level'], string> = {
   learning: 'border border-dashed border-faint',
 }
 
+// A fact's kind as a pill: work in the primary green, what I made in the
+// AI's violet, results in green, the rest quiet
+const FACT_TONE: Record<FactKind, string> = {
+  role: 'bg-accent text-primary',
+  project: 'bg-ai-bg text-ai',
+  achievement: 'bg-ok-bg text-ok',
+  education: 'bg-muted text-muted-foreground',
+  certification: 'bg-muted text-muted-foreground',
+  language: 'bg-warn-bg text-warn',
+}
+
 // How long after the last change the profile saves itself
 const AUTOSAVE_MS = 800
 
@@ -103,6 +115,8 @@ export function ProfilePage() {
   if (saved && (!edit || (!dirty && edit.base !== saved))) setEdit({ base: saved, draft: saved })
 
   const [dialog, setDialog] = useState<Dialog | null>(null)
+  // The facts shown: all, or one kind
+  const [factKind, setFactKind] = useState<FactKind | 'all'>('all')
   // The draft a save failed on: not sent again by itself (a stale version
   // or an outage would fail in a loop); a new change or Try again sends it
   const [failedOn, setFailedOn] = useState<string | null>(null)
@@ -239,9 +253,9 @@ export function ProfilePage() {
       <section className={CARD}>
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-[17px]">Roles I’m looking for</h2>
-          <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'role', index: null })}>
-            + Add role
-          </button>
+          <Button variant="outline" onClick={() => setDialog({ type: 'role', index: null })}>
+            <Plus aria-hidden /> Add role
+          </Button>
         </div>
         {p.roles.length ? (
           // A list, not a table: the title leads, the level is a pill and the
@@ -358,9 +372,9 @@ export function ProfilePage() {
         <section className={CARD}>
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-[17px]">Skills</h2>
-            <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'skill' })}>
-              + Add skill
-            </button>
+            <Button variant="outline" onClick={() => setDialog({ type: 'skill' })}>
+              <Plus aria-hidden /> Add skill
+            </Button>
           </div>
           {p.skills.length ? (
             <>
@@ -406,29 +420,43 @@ export function ProfilePage() {
         </section>
       </div>
 
-      {/* Facts about me */}
+      {/* Facts about me: what an assessment cites as evidence */}
       <section className={CARD}>
         <div className="flex items-center justify-between gap-2">
-          <h2 className="text-[17px]">Facts about me</h2>
-          {p.facts.length > 0 && (
-            <span className="text-sm text-muted-foreground tabular-nums">
-              {p.facts.length} {p.facts.length === 1 ? 'fact' : 'facts'}
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            <h2 className="text-[17px]">Facts about me</h2>
+            <InfoTip label="About facts">
+              The evidence behind every assessment: your past roles, projects, results, education and languages. A fact
+              you write is used in your wording; the AI may quote it but never rewrites it.
+            </InfoTip>
+          </div>
+          <Button variant="outline" onClick={() => setDialog({ type: 'fact', index: null })}>
+            <Plus aria-hidden /> Add a fact
+          </Button>
         </div>
-        <p className="-mt-1.5 text-[12.5px] text-faint">
-          A fact you write yourself is used in assessments in your wording. The AI may quote it, but never rewrites it.
-        </p>
+        {p.facts.length > 0 && (
+          // Tabs by kind, only the kinds I have
+          <div className={SEG} role="group" aria-label="Show facts by kind">
+            {(['all', ...FACT_KINDS.map(([k]) => k).filter((k) => p.facts.some((f) => f.kind === k))] as const).map((k) => {
+              const n = k === 'all' ? p.facts.length : p.facts.filter((f) => f.kind === k).length
+              const shown = factKind === k || (k === 'all' && !p.facts.some((f) => f.kind === factKind))
+              return (
+                <button key={k} type="button" aria-pressed={shown} className={cn(SEG_ITEM, shown && SEG_ON)} onClick={() => setFactKind(k)}>
+                  {k === 'all' ? 'All' : FACT_KINDS.find(([v]) => v === k)?.[1]} <span className="text-faint tabular-nums">{n}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
         {p.facts.length ? (
-          <div className="flex flex-col gap-2">
-            {p.facts.map((fact, i) => (
-              // The prototype's .fact
-              <div key={fact.id ?? `new-${i}`} className="grid grid-cols-[38px_90px_minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2.5 rounded-[10px] bg-muted px-3.5 py-[11px] max-sm:grid-cols-[38px_minmax(0,1fr)]">
-                <span className="rounded-[6px] bg-accent px-[7px] py-px font-mono text-xs font-medium text-primary">
-                  {fact.id ? `F${fact.id}` : 'new'}
+          <ul className="flex flex-col divide-y rounded-[10px] border">
+            {p.facts.map((fact, i) => ({ fact, i })).filter(({ fact }) => factKind === 'all' || fact.kind === factKind || !p.facts.some((f) => f.kind === factKind)).map(({ fact, i }) => (
+              <li key={fact.id ?? `new-${i}`} className="flex items-start gap-3 px-4 py-3">
+                {/* The kind leads, as a pill; the row's number is no use to me */}
+                <span className={cn(PILL, 'mt-px w-[92px] shrink-0 justify-center', FACT_TONE[fact.kind])}>
+                  {FACT_KINDS.find(([k]) => k === fact.kind)?.[1]}
                 </span>
-                <span className="text-sm text-faint max-sm:hidden">{FACT_KINDS.find(([k]) => k === fact.kind)?.[1]}</span>
-                <div className="flex min-w-0 flex-col gap-1.5">
+                <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="text-sm">{fact.text}</span>
                   {fact.skills.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
@@ -440,29 +468,15 @@ export function ProfilePage() {
                     </div>
                   )}
                 </div>
-                <button type="button" className={cn(BTN_SM, BTN_PLAIN, 'max-sm:col-start-2 max-sm:justify-self-start')} onClick={() => setDialog({ type: 'fact', index: i })} aria-label={`Edit fact ${fact.id ? `F${fact.id}` : i + 1}`}>
-                  Edit
+                <button type="button" className={cn(ICON_BTN, '-my-1 shrink-0')} onClick={() => setDialog({ type: 'fact', index: i })} aria-label={`Edit the ${fact.kind} fact: ${fact.text.slice(0, 40)}`} title="Edit">
+                  <Pencil className="size-4" aria-hidden />
                 </button>
-              </div>
+              </li>
             ))}
-          </div>
+          </ul>
         ) : (
-          <p className="text-muted-foreground">No facts yet. Add the roles, projects and results you want assessments to use.</p>
+          <p className="text-muted-foreground">No facts yet. Add the roles, projects and results you want assessments to use, or read them from your CV above.</p>
         )}
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'fact', index: null })}>
-            + Add a fact by hand
-          </button>
-          <span className="text-[12.5px] text-faint">
-            Kinds:{' '}
-            {FACT_KINDS.map(([, label, hint], i) => (
-              <span key={label}>
-                {i > 0 && ' · '}
-                <b className="font-semibold">{label}</b> ({hint})
-              </span>
-            ))}
-          </span>
-        </div>
       </section>
       </fieldset>
 
@@ -521,6 +535,8 @@ export function ProfilePage() {
           onClose={close}
           onSave={(fact) => {
             set({ facts: dialog.index === null ? [...p.facts, fact] : p.facts.map((f, i) => (i === dialog.index ? fact : f)) })
+            // Show the saved fact: on another kind's tab it would seem lost
+            if (factKind !== 'all' && factKind !== fact.kind) setFactKind(fact.kind)
             close()
           }}
           onRemove={() => {
@@ -766,7 +782,7 @@ function FactDialog({ fact, normalize, onClose, onSave, onRemove }: { fact: Fact
   const [error, setError] = useState('')
   return (
     <Modal
-      title={fact ? `Edit fact ${fact.id ? `F${fact.id}` : ''}`.trim() : 'Add a fact by hand'}
+      title={fact ? 'Edit fact' : 'Add a fact'}
       onClose={onClose}
       actions={
         <Actions
