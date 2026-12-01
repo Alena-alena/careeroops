@@ -7,6 +7,7 @@ import { IconTip } from '@/components/icon-tip'
 import { InfoTip } from '@/components/info-tip'
 import { PageTitle } from '@/components/page-title'
 import { CompletenessCard } from '@/components/profile/completeness-card'
+import { ContactCard } from '@/components/profile/contact-card'
 import { CvsCard } from '@/components/profile/cvs-card'
 import { SuggestionsCard } from '@/components/profile/suggestions-card'
 import { Button } from '@/components/ui/button'
@@ -266,6 +267,7 @@ export function ProfilePage() {
       {/* Saved on its own, not with the profile: an upload is a file, not a
           profile change */}
       <CvsCard />
+      <ContactCard />
       <SuggestionsCard dirty={dirty} />
 
       {/* Nothing is edited while a save is on its way: its answer replaces

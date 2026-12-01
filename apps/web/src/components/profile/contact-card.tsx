@@ -1,0 +1,161 @@
+import { useEffect, useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Check, Loader2, Plus, Trash2 } from 'lucide-react'
+import { IconTip } from '@/components/icon-tip'
+import { InfoTip } from '@/components/info-tip'
+import { Button } from '@/components/ui/button'
+import { ApiError } from '@/lib/api'
+import { contactKey, contactProblem, fetchContact, saveContact, type Contact } from '@/lib/contact'
+import { CARD, ICON_BTN, INPUT } from '@/lib/styles'
+import { cn } from '@/lib/utils'
+
+// The contact as one string, fields in a fixed order: Postgres gives a
+// link's keys back in its own order (url before label), so comparing the
+// raw JSON would call a saved contact changed and save it again forever
+const key = (c: Contact) =>
+  JSON.stringify([c.fullName, c.email, c.phone, c.location, c.links.map((l) => [l.label, l.url])])
+
+// As the profile: saved on its own a moment after the last change
+const AUTOSAVE_MS = 800
+
+const FIELD = 'flex flex-col gap-1.5 text-[13px] text-muted-foreground'
+
+// The head of every resume (S2): name, how to reach me, my links. Kept apart
+// from the profile: it is not a new profile version, and never goes to the AI
+export function ContactCard() {
+  const queryClient = useQueryClient()
+  const contact = useQuery({ queryKey: contactKey, queryFn: fetchContact })
+  const [draft, setDraft] = useState<Contact | null>(null)
+  // The draft a save failed on: not sent again by itself, or a failing API
+  // would be called in a loop; the next change sends it
+  const [failedOn, setFailedOn] = useState<string | null>(null)
+  if (contact.data && !draft) setDraft(contact.data)
+
+  const save = useMutation({
+    mutationFn: saveContact,
+    onSuccess: (saved) => {
+      queryClient.setQueryData(contactKey, saved)
+      setDraft((d) => (d ? { ...d, updatedAt: saved.updatedAt } : d))
+      setFailedOn(null)
+    },
+    onError: (_err, sent) => setFailedOn(key(sent)),
+  })
+
+  const json = draft ? key(draft) : null
+  const savedJson = contact.data ? key(contact.data) : null
+  const dirty = json !== savedJson
+  const problem = draft ? contactProblem(draft) : null
+  const { mutate: send, isPending: sending } = save
+  useEffect(() => {
+    if (!draft || !dirty || problem || sending || json === failedOn) return
+    const timer = setTimeout(() => send(draft), AUTOSAVE_MS)
+    return () => clearTimeout(timer)
+  }, [draft, json, dirty, problem, sending, failedOn, send])
+
+  if (!draft) return null
+  const set = (patch: Partial<Contact>) => setDraft({ ...draft, ...patch })
+  const setLink = (i: number, patch: Partial<Contact['links'][number]>) =>
+    set({ links: draft.links.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
+
+  return (
+    <section className={CARD} aria-labelledby="contact-title">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <h2 id="contact-title" className="text-[17px]">
+              Contact for resumes
+            </h2>
+            <InfoTip label="About contact details">
+              The head of every resume made for a job. Kept on this page only: it is never sent to the AI, and changing
+              it doesn’t make your job assessments outdated.
+            </InfoTip>
+          </div>
+          <p className="text-sm text-muted-foreground">Your name and how to reach you, at the top of each resume.</p>
+        </div>
+        <span role="status" className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
+          {sending ? (
+            <>
+              <Loader2 className="size-4 animate-spin" aria-hidden /> Saving…
+            </>
+          ) : problem && dirty ? (
+            <span className="text-warn">{problem}</span>
+          ) : dirty ? (
+            'Saving soon…'
+          ) : draft.updatedAt ? (
+            <>
+              <Check className="size-4 text-ok" aria-hidden /> Saved
+            </>
+          ) : null}
+        </span>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={FIELD}>
+          Full name
+          <input className={INPUT} value={draft.fullName} onChange={(e) => set({ fullName: e.target.value })} placeholder="Olena Perepechyon" autoComplete="name" />
+        </label>
+        <label className={FIELD}>
+          Location
+          <input className={INPUT} value={draft.location} onChange={(e) => set({ location: e.target.value })} placeholder="Kraków, Poland" autoComplete="address-level2" />
+        </label>
+        <label className={FIELD}>
+          Email
+          <input className={INPUT} type="email" value={draft.email} onChange={(e) => set({ email: e.target.value.trim() })} placeholder="you@example.com" autoComplete="email" />
+        </label>
+        <label className={FIELD}>
+          Phone
+          <input className={INPUT} type="tel" value={draft.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+48 …" autoComplete="tel" />
+        </label>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <span className="text-[13px] text-muted-foreground">Links</span>
+        {draft.links.map((link, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <input
+              className={cn(INPUT, 'w-36 shrink-0')}
+              value={link.label}
+              onChange={(e) => setLink(i, { label: e.target.value })}
+              placeholder="LinkedIn"
+              aria-label={`Name of link ${i + 1}`}
+            />
+            <input
+              className={cn(INPUT, 'min-w-0 flex-1')}
+              value={link.url}
+              onChange={(e) => setLink(i, { url: e.target.value.trim() })}
+              placeholder="https://www.linkedin.com/in/…"
+              aria-label={`Address of link ${i + 1}`}
+              inputMode="url"
+            />
+            <IconTip label="Remove this link">
+              <button
+                type="button"
+                className={cn(ICON_BTN, 'hover:text-bad')}
+                onClick={() => set({ links: draft.links.filter((_, j) => j !== i) })}
+                aria-label={`Remove link ${link.label || i + 1}`}
+              >
+                <Trash2 className="size-4" aria-hidden />
+              </button>
+            </IconTip>
+          </div>
+        ))}
+        {draft.links.length < 6 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => set({ links: [...draft.links, { label: '', url: 'https://' }] })}
+          >
+            <Plus aria-hidden /> Add a link
+          </Button>
+        )}
+      </div>
+
+      {save.isError && (
+        <p role="alert" className="text-sm text-bad">
+          {save.error instanceof ApiError ? save.error.message : 'Could not reach the API. Your changes are still here.'}
+        </p>
+      )}
+    </section>
+  )
+}
