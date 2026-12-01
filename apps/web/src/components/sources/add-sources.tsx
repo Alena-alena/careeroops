@@ -480,8 +480,9 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
       {/* The prototype's details.explain and .steps */}
       {/* Block, not flex: a flex gap would count the hidden steps' box too and
           leave more room under the summary than above it while closed */}
-      <details className="text-[13px] text-muted-foreground">
-        <summary className="cursor-pointer text-primary">How the check works</summary>
+      {/* A quiet panel: there when wanted, not shouting */}
+      <details className="rounded-[10px] bg-muted px-4 py-2.5 text-[13px] text-muted-foreground">
+        <summary className="font-medium text-foreground">How the check works</summary>
         <p className="mt-1.5">
           It knows Greenhouse, Lever, Ashby, Personio, Teamtailor and Workable boards. {TIMING_TIP}
         </p>

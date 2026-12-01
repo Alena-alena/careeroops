@@ -119,7 +119,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
         <h2 className="text-[17px]">Searches on job sites</h2>
         <p className="text-sm text-muted-foreground">
           Aggregators such as Himalayas list jobs from many companies. Instead of one company’s board, the radar runs a
-          saved search there every day; each search is one row in the table above.
+          saved search there every day; each search is one row in the list above.
         </p>
       </div>
       <b className="text-sm font-semibold">
@@ -238,8 +238,8 @@ export function Aggregators({ sources }: { sources: Source[] }) {
 
       {/* The prototype's wishlist row, folded away: it is about what comes
           next, not what to do now */}
-      <details className="border-t pt-3 text-sm">
-        <summary className="cursor-pointer text-primary">Other job sites</summary>
+      <details className="rounded-[10px] bg-muted px-4 py-2.5 text-sm">
+        <summary className="font-medium text-foreground">Other job sites</summary>
         <p className="mt-1.5 text-[13px] text-muted-foreground">
           Only Himalayas is read today. Each other site needs its own reader in the API, about half a day of work: vote
           for the ones you want, and the most wanted comes next. LinkedIn and Indeed won’t come: they forbid reading their
