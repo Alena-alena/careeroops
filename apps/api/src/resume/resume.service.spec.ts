@@ -29,6 +29,14 @@ describe('toContent', () => {
   });
 });
 
+it('keeps a section the model left without a title editable', () => {
+  const r = structuredClone(example.resume) as TailoredResume;
+  r.experience[0].title = '';
+  expect(
+    editBody.safeParse({ basedOnId: 1, content: toContent(r) }).success,
+  ).toBe(true);
+});
+
 describe('editProblem', () => {
   it('lets me change the words', () => {
     const edited = structuredClone(content);

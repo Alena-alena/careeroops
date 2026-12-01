@@ -88,6 +88,27 @@ export type FitInput = {
 // page keeps facts and roles inside them already; cut here all the same
 const FIT_LIMITS = { title: 200, factText: 2_000, roleLevel: 40 };
 
+// What assess-fit and tailor-resume both get: the job as read and my
+// profile, cut to the service's limits; never my name or contact
+const fitBody = (input: FitInput, promptVersion?: string) => ({
+  title: cut(input.title, FIT_LIMITS.title),
+  company: input.company == null ? null : cut(input.company, FIT_LIMITS.title),
+  extraction: input.extraction,
+  facts: input.facts.map((f) => ({
+    id: f.id,
+    kind: f.kind,
+    text: cut(f.text, FIT_LIMITS.factText),
+    skills: f.skills,
+  })),
+  skills: input.skills,
+  target_roles: input.targetRoles.map((r) => ({
+    title: cut(r.title, FIT_LIMITS.title),
+    level: r.level ? cut(r.level, FIT_LIMITS.roleLevel) : null,
+  })),
+  dry_run: input.dryRun,
+  ...(promptVersion ? { prompt_version: promptVersion } : {}),
+});
+
 // HTTP to the AI service: the token, a timeout, and every answer checked
 // against the contract. It knows nothing of the budget or the database;
 // AiService does that.
@@ -168,8 +189,6 @@ export class AiClient {
     return parsed.data;
   }
 
-  // How my confirmed profile fits one job, or with dryRun only what that
-  // would cost. The job goes as the model already read it (its extraction)
   // A resume for one job from my facts (S2), or with dryRun only what that
   // would cost. The same input as assess-fit: the job as read, my facts,
   // skills and target roles; never my name or contact (decision 012)
@@ -177,25 +196,10 @@ export class AiClient {
     input: FitInput,
     promptVersion?: string,
   ): Promise<TailorResumeResponse> {
-    const json = await this.post('/v1/tailor-resume', {
-      title: cut(input.title, FIT_LIMITS.title),
-      company:
-        input.company == null ? null : cut(input.company, FIT_LIMITS.title),
-      extraction: input.extraction,
-      facts: input.facts.map((f) => ({
-        id: f.id,
-        kind: f.kind,
-        text: cut(f.text, FIT_LIMITS.factText),
-        skills: f.skills,
-      })),
-      skills: input.skills,
-      target_roles: input.targetRoles.map((r) => ({
-        title: cut(r.title, FIT_LIMITS.title),
-        level: r.level ? cut(r.level, FIT_LIMITS.roleLevel) : null,
-      })),
-      dry_run: input.dryRun,
-      ...(promptVersion ? { prompt_version: promptVersion } : {}),
-    });
+    const json = await this.post(
+      '/v1/tailor-resume',
+      fitBody(input, promptVersion),
+    );
     const parsed = tailorResumeResponseSchema.safeParse(json);
     if (!parsed.success) {
       const spent = usageSchema.safeParse(json);
@@ -209,31 +213,18 @@ export class AiClient {
     return parsed.data;
   }
 
+  // How my confirmed profile fits one job, or with dryRun only what that
+  // would cost. The job goes as the model already read it (its extraction).
   // `promptVersion`: another prompt than the service's current one; only
   // the fit eval passes it, to compare versions on the jobs I rated
   async assessFit(
     input: FitInput,
     promptVersion?: string,
   ): Promise<AssessFitResponse> {
-    const json = await this.post('/v1/assess-fit', {
-      title: cut(input.title, FIT_LIMITS.title),
-      company:
-        input.company == null ? null : cut(input.company, FIT_LIMITS.title),
-      extraction: input.extraction,
-      facts: input.facts.map((f) => ({
-        id: f.id,
-        kind: f.kind,
-        text: cut(f.text, FIT_LIMITS.factText),
-        skills: f.skills,
-      })),
-      skills: input.skills,
-      target_roles: input.targetRoles.map((r) => ({
-        title: cut(r.title, FIT_LIMITS.title),
-        level: r.level ? cut(r.level, FIT_LIMITS.roleLevel) : null,
-      })),
-      dry_run: input.dryRun,
-      ...(promptVersion ? { prompt_version: promptVersion } : {}),
-    });
+    const json = await this.post(
+      '/v1/assess-fit',
+      fitBody(input, promptVersion),
+    );
     const parsed = assessFitResponseSchema.safeParse(json);
     if (!parsed.success) {
       const spent = usageSchema.safeParse(json);

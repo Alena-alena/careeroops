@@ -226,6 +226,18 @@ describe('Resumes (database)', () => {
     });
   });
 
+  it('logs the call but stores no resume when the job went meanwhile', async () => {
+    answer = async () => {
+      await db.delete(jobs);
+      return tailored;
+    };
+    await expect(service().tailor(jobId)).rejects.toMatchObject({
+      status: 404,
+    });
+    const [call] = await db.select().from(llmCalls);
+    expect(call).toMatchObject({ status: 'ok', jobId: null });
+  });
+
   it('says why a job cannot have a resume yet', async () => {
     await expect(service().tailor(jobId + 1)).rejects.toMatchObject({
       status: 404,

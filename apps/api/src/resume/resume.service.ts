@@ -30,7 +30,7 @@ export function toContent(r: TailoredResume): ResumeContent {
         factIds: b.fact_ids,
       })),
     })),
-    skills: r.skills.map((s) => s.trim().slice(0, 60)),
+    skills: r.skills.map((s) => s.trim()),
     other: r.other.map((o) => ({
       kind: o.kind,
       text: o.text.trim(),
