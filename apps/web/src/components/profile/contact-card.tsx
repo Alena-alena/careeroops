@@ -22,7 +22,10 @@ const FIELD = 'flex flex-col gap-1.5 text-[13px] text-muted-foreground'
 
 // The head of every resume (S2): name, how to reach me, my links. Kept apart
 // from the profile: it is not a new profile version, and never goes to the AI
-export function ContactCard() {
+// About me, in one card: my contact for resumes (saved as I type, never
+// sent to the AI) and, beside it, `work`: where and how I work, which the
+// profile page saves with the profile
+export function ContactCard({ work }: { work?: React.ReactNode }) {
   const queryClient = useQueryClient()
   const contact = useQuery({ queryKey: contactKey, queryFn: fetchContact })
   const [draft, setDraft] = useState<Contact | null>(null)
@@ -58,19 +61,21 @@ export function ContactCard() {
     set({ links: draft.links.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
 
   return (
-    <section id="contact" className={cn(CARD, 'scroll-mt-4')} aria-labelledby="contact-title">
+    <section id="contact" className={cn(CARD, 'scroll-mt-4')} aria-labelledby="about-title">
+      <h2 id="about-title" className="text-[17px]">
+        About me
+      </h2>
+      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-2">
+      <div className="flex min-w-0 flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <h2 id="contact-title" className="text-[17px]">
-              Contact for resumes
-            </h2>
+            <h3 className="text-[15px] font-semibold">Contact for resumes</h3>
             <InfoTip label="About contact details">
               The head of every resume made for a job. Kept on this page only: it is never sent to the AI, and changing
               it doesn’t make your job assessments outdated.
             </InfoTip>
           </div>
-          <p className="text-sm text-muted-foreground">Your name and how to reach you, at the top of each resume.</p>
         </div>
         <span role="status" className="flex shrink-0 items-center gap-1.5 text-sm text-muted-foreground">
           {sending ? (
@@ -156,6 +161,9 @@ export function ContactCard() {
           {save.error instanceof ApiError ? save.error.message : 'Could not reach the API. Your changes are still here.'}
         </p>
       )}
+      </div>
+      {work}
+      </div>
     </section>
   )
 }

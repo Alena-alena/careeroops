@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { BelowMinPill, FitScore, LocationPill, PayLine, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { RateVerdict } from '@/components/jobs/rate-verdict'
 import { StatusButtons } from '@/components/jobs/status-buttons'
-import { AiSummary, MustHaves, MyVerdict, VerdictPill } from '@/components/jobs/verdict'
+import { AiSummary, MustHaves, VerdictPill } from '@/components/jobs/verdict'
 import { verdictTone } from '@/lib/verdict-tone'
 import { daysAgo, formatDate, safeUrl, shortLocation } from '@/lib/format'
 import { aggregatorOf, type JobListItem } from '@/lib/jobs'
@@ -20,7 +20,9 @@ export function JobCard({ job }: { job: JobListItem }) {
   const posted = job.postedAt ? daysAgo(job.postedAt) : `found ${daysAgo(job.firstSeenAt)}`
   const match = job.match
   const fit = job.fit ?? null
-  const tone = low(job) ? {} : verdictTone(fit?.verdict)
+  // My verdict, where I gave one, outranks the AI's
+  const verdict = fit?.myVerdict ?? fit?.verdict
+  const tone = low(job) ? {} : verdictTone(verdict)
   const recede = low(job)
   return (
     <article
@@ -50,9 +52,16 @@ export function JobCard({ job }: { job: JobListItem }) {
         {/* The prototype's .scorebox */}
         {(match || fit) && (
           <div className="flex shrink-0 flex-col items-end gap-1.5">
-            {match && <FitScore match={match} verdict={fit?.verdict} />}
-            {fit && <VerdictPill verdict={fit.verdict} stale={fit.stale} />}
-            {fit?.myVerdict && <MyVerdict verdict={fit.myVerdict} />}
+            {match && <FitScore match={match} verdict={verdict} />}
+            {/* One verdict: mine where I disagreed with the AI (its own in
+                the tooltip), else the AI's. Two or three pills stacked
+                here squeezed the title */}
+            {fit &&
+              (fit.myVerdict ? (
+                <VerdictPill verdict={fit.myVerdict} ai={fit.verdict} />
+              ) : (
+                <VerdictPill verdict={fit.verdict} stale={fit.stale} />
+              ))}
           </div>
         )}
       </div>

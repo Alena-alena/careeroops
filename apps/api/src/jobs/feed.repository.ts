@@ -682,7 +682,12 @@ export class FeedRepository {
             applyUrl: snapshot.applyUrl,
           }
         : null;
-    return { ...withApplication(job), copies, reading, appliedVersion };
+    return {
+      ...withApplication(job),
+      copies: distinctCopies(job.applyUrl, copies),
+      reading,
+      appliedVersion,
+    };
   }
 
   private async myLevels(
@@ -881,4 +886,15 @@ function withApplication<
             readByAi: extractedAt !== null,
           },
   };
+}
+
+// The copies worth a link: the same job found by two saved searches of one
+// aggregator is one more row with the original's own link. A link the page
+// shows already, or one listed before, is left out
+export function distinctCopies<T extends { applyUrl: string }>(
+  applyUrl: string,
+  copies: T[],
+): T[] {
+  const seen = new Set([applyUrl]);
+  return copies.filter((c) => !seen.has(c.applyUrl) && seen.add(c.applyUrl));
 }

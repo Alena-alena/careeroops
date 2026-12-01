@@ -14,11 +14,17 @@ const VERDICT_TONE: Record<FitVerdict, string> = {
   not_yet: 'bg-bad-bg text-bad',
 }
 
-// The prototype's verdict pill, its meaning in the tooltip
-export function VerdictPill({ verdict, stale }: { verdict: FitVerdict; stale?: boolean }) {
+// The prototype's verdict pill, its meaning in the tooltip. `ai`: the
+// verdict is mine, given where I disagreed with the AI's, which the tooltip
+// names
+export function VerdictPill({ verdict, stale, ai }: { verdict: FitVerdict; stale?: boolean; ai?: FitVerdict }) {
   return (
     <span
-      title={VERDICT_HELP[verdict] + (stale ? ' Made before your profile or the job last changed.' : '')}
+      title={
+        ai
+          ? `Your verdict. The AI said ${VERDICT_NAME[ai]}.`
+          : VERDICT_HELP[verdict] + (stale ? ' Made before your profile or the job last changed.' : '')
+      }
       className={cn(PILL, VERDICT_TONE[verdict])}
     >
       {VERDICT_NAME[verdict]}

@@ -282,7 +282,69 @@ export function ProfilePage() {
       {/* Saved on its own, not with the profile: an upload is a file, not a
           profile change */}
       <CvsCard />
-      <ContactCard />
+      <ContactCard
+        work={
+          // Saved with the profile, so locked while a save is on its way
+          <fieldset disabled={save.isPending} className="flex min-w-0 flex-col gap-3">
+            <h3 id="where-and-how" className="text-[15px] font-semibold">Where and how I work</h3>
+          <div className="flex flex-col gap-1.5 text-[13px]">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              Work format
+              <InfoTip label="About work format">Hybrid and office only count in the countries below.</InfoTip>
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {WORK_MODES.map(([mode, label]) => {
+                const on = p.workModes.includes(mode)
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    aria-pressed={on}
+                    className={cn(BTN_SM, on ? BTN_ON : BTN_PLAIN)}
+                    onClick={() => set({ workModes: on ? p.workModes.filter((m) => m !== mode) : [...p.workModes, mode] })}
+                  >
+                    {label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5 text-[13px]">
+            <span className="flex items-center gap-1.5 text-muted-foreground">
+              Countries I can work from
+              <InfoTip label="About countries">Remote jobs open to “EU”, “EEA” or “Europe” count as a fit.</InfoTip>
+            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {p.countries.length === 0 && <span className="text-faint">None yet</span>}
+              {p.countries.map((c) => (
+                <span key={c} className={CHIP}>
+                  {c}
+                  <button type="button" className="text-primary" aria-label={`Remove ${c}`} onClick={() => set({ countries: p.countries.filter((x) => x !== c) })}>
+                    ×
+                  </button>
+                </span>
+              ))}
+              <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'country' })}>
+                + Add country
+              </button>
+            </div>
+          </div>
+          <label className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
+            Salary currency, for all roles
+            <select className={SELECT} value={p.currency} onChange={(e) => set({ currency: e.target.value as Profile['currency'] })}>
+              <option value="EUR">Euro (€)</option>
+              <option value="USD">US dollar ($)</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
+            Language of resume and letters
+            <select className={SELECT} value={p.language} onChange={(e) => set({ language: e.target.value })}>
+              <option>English</option>
+            </select>
+          </label>
+          </fieldset>
+        }
+      />
       <SuggestionsCard dirty={dirty} />
 
       {/* Nothing is edited while a save is on its way: its answer replaces
@@ -355,67 +417,7 @@ export function ProfilePage() {
         )}
       </section>
 
-      {/* The prototype's .grid2; the two cards always as tall as each other */}
-      <div className="grid items-stretch gap-4 md:grid-cols-2">
-        <section className={CARD}>
-          <h2 id="where-and-how" className="text-[17px]">Where and how I work</h2>
-          <div className="flex flex-col gap-1.5 text-[13px]">
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              Work format
-              <InfoTip label="About work format">Hybrid and office only count in the countries below.</InfoTip>
-            </span>
-            <div className="flex flex-wrap gap-1.5">
-              {WORK_MODES.map(([mode, label]) => {
-                const on = p.workModes.includes(mode)
-                return (
-                  <button
-                    key={mode}
-                    type="button"
-                    aria-pressed={on}
-                    className={cn(BTN_SM, on ? BTN_ON : BTN_PLAIN)}
-                    onClick={() => set({ workModes: on ? p.workModes.filter((m) => m !== mode) : [...p.workModes, mode] })}
-                  >
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-          <div className="flex flex-col gap-1.5 text-[13px]">
-            <span className="flex items-center gap-1.5 text-muted-foreground">
-              Countries I can work from
-              <InfoTip label="About countries">Remote jobs open to “EU”, “EEA” or “Europe” count as a fit.</InfoTip>
-            </span>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {p.countries.length === 0 && <span className="text-faint">None yet</span>}
-              {p.countries.map((c) => (
-                <span key={c} className={CHIP}>
-                  {c}
-                  <button type="button" className="text-primary" aria-label={`Remove ${c}`} onClick={() => set({ countries: p.countries.filter((x) => x !== c) })}>
-                    ×
-                  </button>
-                </span>
-              ))}
-              <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'country' })}>
-                + Add country
-              </button>
-            </div>
-          </div>
-          <label className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
-            Salary currency, for all roles
-            <select className={SELECT} value={p.currency} onChange={(e) => set({ currency: e.target.value as Profile['currency'] })}>
-              <option value="EUR">Euro (€)</option>
-              <option value="USD">US dollar ($)</option>
-            </select>
-          </label>
-          <label className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
-            Language of resume and letters
-            <select className={SELECT} value={p.language} onChange={(e) => set({ language: e.target.value })}>
-              <option>English</option>
-            </select>
-          </label>
-        </section>
-
+      {/* Skills, the full width: a long list of chips needs the room */}
         <section className={CARD}>
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -470,7 +472,6 @@ export function ProfilePage() {
             </EmptyState>
           )}
         </section>
-      </div>
 
       {/* Facts about me: what an assessment cites as evidence */}
       <section className={CARD}>
