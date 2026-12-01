@@ -21,6 +21,7 @@ import {
 // Postgres error code for a foreign key violation
 const FOREIGN_KEY_VIOLATION = '23503';
 const CV_FOREIGN_KEY = 'applications_cv_id_cv_files_id_fk';
+const RESUME_FOREIGN_KEY = 'applications_resume_id_resumes_id_fk';
 
 @Injectable()
 export class JobsService {
@@ -114,6 +115,12 @@ export class JobsService {
           throw new BadRequestException({
             code: 'unknown_cv',
             message: `CV ${input.cvId} no longer exists: pick another`,
+          });
+        }
+        if (cause.constraint === RESUME_FOREIGN_KEY) {
+          throw new BadRequestException({
+            code: 'unknown_resume',
+            message: `Resume ${input.resumeId} no longer exists: pick another`,
           });
         }
         // Deleted with its source between the check and the insert
