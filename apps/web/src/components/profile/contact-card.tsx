@@ -58,7 +58,7 @@ export function ContactCard() {
     set({ links: draft.links.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
 
   return (
-    <section className={CARD} aria-labelledby="contact-title">
+    <section id="contact" className={cn(CARD, 'scroll-mt-4')} aria-labelledby="contact-title">
       <div className="flex items-start justify-between gap-3">
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-2">

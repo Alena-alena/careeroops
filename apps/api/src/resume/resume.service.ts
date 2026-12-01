@@ -125,7 +125,8 @@ export class ResumeService {
     basedOnId: number,
     content: ResumeContent,
   ): Promise<Resume> {
-    if (!(await this.repo.belongsTo(basedOnId, jobId))) {
+    const base = await this.repo.get(basedOnId);
+    if (base?.jobId !== jobId) {
       throw new NotFoundException(
         `Job ${jobId} has no resume version ${basedOnId}`,
       );
@@ -138,10 +139,12 @@ export class ResumeService {
         message: problem,
       });
     }
+    // Made from the same facts as the version it started from: an edit of
+    // an outdated version stays outdated
     const saved = await this.repo.saveEdit(
       jobId,
       basedOnId,
-      profile.version,
+      base.profileVersion,
       content,
     );
     if (!saved) throw new NotFoundException(`Job ${jobId} not found`);

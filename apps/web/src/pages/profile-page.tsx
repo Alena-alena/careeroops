@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useBlocker } from 'react-router'
+import { useBlocker, useLocation } from 'react-router'
 import { toast } from 'sonner'
 import { IconTip } from '@/components/icon-tip'
 import { InfoTip } from '@/components/info-tip'
@@ -104,6 +104,14 @@ export function ProfilePage() {
   const profile = useQuery({ queryKey: profileKey, queryFn: fetchProfile })
   const dictionary = useQuery({ queryKey: skillsKey, queryFn: fetchSkills, staleTime: Infinity })
   const normalize = useNormalize(dictionary.data)
+  // A link to a part of the profile (a resume's "add your contact" goes to
+  // #contact): scrolled to once the profile has rendered
+  const { hash } = useLocation()
+  const loaded = Boolean(profile.data)
+  useEffect(() => {
+    if (!loaded || !hash) return
+    document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView({ block: 'start' })
+  }, [loaded, hash])
 
   // Edits gather in a draft, saved on their own a moment after the last
   // change (AUTOSAVE_MS) as one new version: I kept forgetting the button.

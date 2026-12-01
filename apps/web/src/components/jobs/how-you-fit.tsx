@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, Sparkles } from 'lucide-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Loader2 } from 'lucide-react'
 import { Link } from 'react-router'
 import { InfoTip } from '@/components/info-tip'
+import { AiCallButton } from '@/components/jobs/ai-call-button'
+import { aiCallError } from '@/lib/ai-errors'
 import { AiMark, VerdictPill } from '@/components/jobs/verdict'
 import { ApiError } from '@/lib/api'
 import { formatDate } from '@/lib/format'
@@ -21,8 +23,7 @@ import {
   type StoredAssessment,
 } from '@/lib/jobs'
 import type { Fact } from '@/lib/profile'
-import { usd } from '@/lib/suggestions'
-import { AI_BTN, AI_CARD, BTN, BTN_ON, BTN_SM, CARD, INPUT, LINK_BTN, PILL } from '@/lib/styles'
+import { AI_CARD, BTN, BTN_ON, BTN_SM, CARD, INPUT, LINK_BTN, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The prototype's "How you fit" block (M7): the AI's verdict on the job
@@ -352,99 +353,19 @@ function Row({ r, byId }: { r: Requirement; byId: Map<number, Fact> }) {
 // the call on the second click
 function AssessButton({ job, label, quiet }: { job: JobDetail; label: string; quiet?: boolean }) {
   const queryClient = useQueryClient()
-  const [asking, setAsking] = useState(false)
-  const estimate = useQuery({
-    // Not under jobsKey: refreshing the job after an assessment must not
-    // ask for a new estimate
-    queryKey: ['assess-estimate', job.id],
-    queryFn: () => estimateFit(job.id),
-    enabled: asking,
-    gcTime: 0,
-    retry: false,
-  })
-  // An assessment still running from a moment ago: a second click pays twice
-  const running = useIsMutating({ mutationKey: ['assess', job.id] }) > 0
-  const assess = useMutation({
-    mutationKey: ['assess', job.id],
-    mutationFn: () => assessFit(job.id),
-    // The page, the card in the feed and the facets all change
-    onSettled: () => queryClient.invalidateQueries({ queryKey: jobsKey }),
-    onSuccess: () => setAsking(false),
-  })
-
-  if (!asking) {
-    return (
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className={cn(quiet ? cn(BTN, BTN_SM) : cn(BTN, AI_BTN), 'inline-flex items-center gap-1.5 self-start')}
-          disabled={running}
-          onClick={() => setAsking(true)}
-        >
-          {/* The AI's mark on every action that calls the model */}
-          <Sparkles className="size-3.5" aria-hidden />
-          {running ? 'Assessing…' : label}
-        </button>
-        {assess.isError && (
-          <span role="alert" className="text-sm text-bad">
-            {assessError(assess.error)}
-          </span>
-        )}
-      </div>
-    )
-  }
-  const e = estimate.data
-  const left = e ? e.budgetUsd - e.spentThisMonthUsd : 0
   return (
-    <div className="flex flex-col gap-2 rounded-[10px] border px-4 py-3 text-sm">
-      {estimate.isPending ? (
-        <p role="status" className="flex items-center gap-2 text-muted-foreground">
-          <Loader2 className="size-4 animate-spin" aria-hidden /> Checking the cost…
-        </p>
-      ) : estimate.isError ? (
-        <p role="alert" className="text-bad">
-          {assessError(estimate.error)}
-        </p>
-      ) : (
-        <p>
-          One model call: about <b className="font-semibold tabular-nums">{usd(e!.estimatedCostUsd)}</b>
-          <span className="text-muted-foreground"> at most</span>. This month:{' '}
-          <span className="tabular-nums">
-            {usd(e!.spentThisMonthUsd)} of {usd(e!.budgetUsd)}
-          </span>
-          .
-        </p>
-      )}
-      {e && left <= 0 && (
-        <p role="alert" className="text-bad">
-          This month’s AI budget is spent. Raise LLM_MONTHLY_BUDGET_USD in .env or wait for next month.
-        </p>
-      )}
-      {assess.isError && (
-        <p role="alert" className="text-bad">
-          {assessError(assess.error)}
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          className={cn(BTN, AI_BTN)}
-          disabled={!e || left <= 0 || running}
-          onClick={() => assess.mutate()}
-        >
-          {assess.isPending ? (
-            <span className="inline-flex items-center gap-1.5">
-              <Loader2 className="size-4 animate-spin" aria-hidden /> Assessing…
-            </span>
-          ) : (
-            'Assess'
-          )}
-        </button>
-        <button type="button" className={LINK_BTN} disabled={assess.isPending} onClick={() => setAsking(false)}>
-          Cancel
-        </button>
-      </div>
-    </div>
+    <AiCallButton
+      id={['assess', job.id]}
+      label={label}
+      run="Assess"
+      runningLabel="Assessing…"
+      quiet={quiet}
+      estimate={() => estimateFit(job.id)}
+      call={() => assessFit(job.id)}
+      // The page, the card in the feed and the facets all change
+      onSettled={() => queryClient.invalidateQueries({ queryKey: jobsKey })}
+      errorText={assessError}
+    />
   )
 }
 
@@ -466,22 +387,8 @@ function failedReason(code: string): string {
 }
 
 function assessError(err: unknown): string {
-  if (!(err instanceof ApiError)) return 'Could not reach the API. Nothing was spent.'
-  switch (err.code) {
-    case 'budget_exceeded':
-      return `${err.message}. Raise LLM_MONTHLY_BUDGET_USD in .env or wait for next month.`
-    case 'ai_not_configured':
-      return 'AI is off: set AI_INTERNAL_TOKEN in .env, and AI_PROVIDER=openai for a real model.'
-    case 'ai_unavailable':
-      return 'The AI service is not running. Start it with pnpm dev:ai and try again.'
-    case 'ai_timeout':
-      return 'The AI service took too long. Try again in a minute.'
-    case 'assessment_running':
-      return 'This job is being assessed already: the result appears here when it’s done.'
-    case 'job_not_extracted':
-    case 'profile_no_facts':
-      return err.message
-    default:
-      return `The assessment failed (${err.message}). Try again.`
+  if (err instanceof ApiError && err.code === 'assessment_running') {
+    return 'This job is being assessed already: the result appears here when it’s done.'
   }
+  return aiCallError(err, 'The assessment')
 }
