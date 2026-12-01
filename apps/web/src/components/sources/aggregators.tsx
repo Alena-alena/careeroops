@@ -240,7 +240,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
 
       {/* The prototype's wishlist row, folded away: it is about what comes
           next, not what to do now */}
-      <details className="flex flex-col gap-2 border-t pt-3 text-sm">
+      <details className="border-t pt-3 text-sm">
         <summary className="cursor-pointer text-primary">Other job sites</summary>
         <p className="mt-1.5 text-[13px] text-muted-foreground">
           Only Himalayas is read today. Each other site needs its own reader in the API, about half a day of work: vote
