@@ -1,5 +1,5 @@
-import { useState, useSyncExternalStore, type CSSProperties } from 'react'
-import { Outlet } from 'react-router'
+import { useLayoutEffect, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { Outlet, useLocation, useNavigationType } from 'react-router'
 import { AppSidebar } from '@/components/app-sidebar'
 import { SidebarInset, SidebarProvider } from '@/components/ui/sidebar'
 import { MAIN_PAD_X } from '@/lib/styles'
@@ -41,6 +41,7 @@ function rememberSidebar(open: boolean): void {
 export function AppShell() {
   const [open, setOpen] = useState(sidebarWasOpen)
   const narrow = useSyncExternalStore(subscribeNarrow, () => narrowQuery.matches)
+  useScrollToTop()
 
   function changeOpen(next: boolean) {
     // The top bar has nothing to collapse; Cmd/Ctrl+B there would only flip a
@@ -67,4 +68,18 @@ export function AppShell() {
       </SidebarInset>
     </SidebarProvider>
   )
+}
+
+// A new page opens at its top, not at the scroll of the one before (the
+// window scrolls, not the page, so the browser keeps it). Only a change of
+// path: the feed's filters change the query and stay where they are. Back
+// and forward (POP) are left to the browser, which returns to where I was.
+function useScrollToTop() {
+  const { pathname } = useLocation()
+  const navigation = useNavigationType()
+  useLayoutEffect(() => {
+    if (navigation !== 'POP') window.scrollTo(0, 0)
+    // Only on a new path: the navigation type alone is no reason to scroll
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname])
 }

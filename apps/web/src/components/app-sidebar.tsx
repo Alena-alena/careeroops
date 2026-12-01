@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query'
 import { NavLink, useMatch } from 'react-router'
 import { Building2, ChartLine, CircleUser, PanelLeftClose, PanelLeftOpen, Radar, type LucideIcon } from 'lucide-react'
 import {
@@ -12,6 +13,8 @@ import {
 } from '@/components/ui/sidebar'
 import { HealthStatus } from '@/components/health-status'
 import { ThemeMenu } from '@/components/theme-menu'
+import { fetchRadarLatest, radarKey, radarProblem } from '@/lib/radar'
+import { fetchSources, sourcesKey } from '@/lib/sources'
 import { ICON_STROKE, SIDE_FOOT_ROW, SIDE_ROW } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +30,7 @@ const NAV = [
 ]
 
 export function AppSidebar() {
+  const problem = useRadarProblem()
   return (
     // collapsible="icon": collapsed, the sidebar keeps a rail of icons instead of hiding
     // The prototype's .side: 22px 12px 14px around, 20px between the name, the menu
@@ -52,7 +56,7 @@ export function AppSidebar() {
         <nav aria-label="Main">
           <SidebarMenu className={MENU}>
             {NAV.map((item) => (
-              <NavItem key={item.to} {...item} />
+              <NavItem key={item.to} {...item} mark={item.to === '/sources' ? problem : null} />
             ))}
           </SidebarMenu>
         </nav>
@@ -91,7 +95,17 @@ function CollapseButton() {
   )
 }
 
-function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: LucideIcon }) {
+// A failed radar run, seen from every page: a dot on Sources, where it is
+// fixed. The same test as the banner on the Feed and Sources pages
+function useRadarProblem() {
+  const latest = useQuery({ queryKey: radarKey, queryFn: fetchRadarLatest, refetchInterval: 60_000 })
+  const sources = useQuery({ queryKey: sourcesKey, queryFn: fetchSources })
+  return radarProblem(latest.data?.run, sources.data)
+}
+
+type Mark = ReturnType<typeof radarProblem>
+
+function NavItem({ to, label, icon: Icon, mark }: { to: string; label: string; icon: LucideIcon; mark?: Mark }) {
   // end: false keeps the item active on nested pages, e.g. /feed/123
   const active = useMatch({ path: to, end: false }) !== null
 
@@ -109,9 +123,20 @@ function NavItem({ to, label, icon: Icon }: { to: string; label: string; icon: L
           'text-muted-foreground no-underline hover:bg-muted hover:text-foreground data-active:font-semibold data-active:text-primary data-active:hover:bg-sidebar-accent data-active:hover:text-primary',
         )}
       >
-        <NavLink to={to}>
+        <NavLink to={to} className="relative">
           <Icon strokeWidth={ICON_STROKE} />
           <span>{label}</span>
+          {mark && (
+            <span
+              title={mark === 'failed' ? 'The last radar run failed' : 'Some sources failed to sync'}
+              className={cn(
+                'absolute top-1.5 left-[22px] size-2 rounded-full ring-2 ring-sidebar',
+                mark === 'failed' ? 'bg-bad' : 'bg-warn',
+              )}
+            >
+              <span className="sr-only">{mark === 'failed' ? ' (the last radar run failed)' : ' (some sources failed to sync)'}</span>
+            </span>
+          )}
         </NavLink>
       </SidebarMenuButton>
     </SidebarMenuItem>

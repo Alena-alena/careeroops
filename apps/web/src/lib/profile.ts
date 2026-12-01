@@ -80,3 +80,24 @@ export const COUNTRIES = [
   'Latvia', 'Lithuania', 'Romania', 'Bulgaria', 'Croatia', 'Slovakia', 'Slovenia', 'Hungary', 'Greece', 'Cyprus',
   'Malta', 'Luxembourg', 'United States', 'Canada',
 ]
+
+// How complete the profile is, for what the fit and the AI assessment read
+// from it: each check is one equal step. `missing` names what is left, in
+// the order the page shows it.
+export type Completeness = { percent: number; missing: string[] }
+
+const COMPLETE_CHECKS: [string, (p: Profile) => boolean][] = [
+  ['a target role', (p) => p.roles.length > 0],
+  ['a salary for each role', (p) => p.roles.length > 0 && p.roles.every((r) => r.minSalary != null || r.targetSalary != null)],
+  ['a work format', (p) => p.workModes.length > 0],
+  ['a country you can work from', (p) => p.countries.length > 0],
+  ['at least 5 skills', (p) => p.skills.length >= 5],
+  ['a past role (work experience)', (p) => p.facts.some((f) => f.kind === 'role')],
+  ['2 projects or achievements', (p) => p.facts.filter((f) => f.kind === 'project' || f.kind === 'achievement').length >= 2],
+  ['a spoken language', (p) => p.facts.some((f) => f.kind === 'language')],
+]
+
+export function completeness(p: Profile): Completeness {
+  const missing = COMPLETE_CHECKS.filter(([, done]) => !done(p)).map(([label]) => label)
+  return { percent: Math.round(((COMPLETE_CHECKS.length - missing.length) / COMPLETE_CHECKS.length) * 100), missing }
+}

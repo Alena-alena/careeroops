@@ -45,20 +45,20 @@ export function LocationPill({ match }: { match: Match }) {
   return null
 }
 
-// The prototype's .aisum.rule: why a rule set the job aside
+// Why a rule set the job aside
 export function RuleNote({ job, match }: { job: JobListItem; match: Match }) {
   if (!match.filteredBy) return null
   return (
-    <div className="flex flex-col gap-1 rounded-[10px] border bg-muted px-[13px] py-2.5">
-      <span className="inline-flex items-center gap-[5px] text-[11px] font-bold tracking-[.05em] whitespace-nowrap text-muted-foreground uppercase">
-        <Funnel /> Filtered by a rule
-      </span>
-      <p className="text-foreground">
+    // One quiet line: the card already recedes, this only says why
+    <p className="flex items-center gap-1.5 text-[12.5px] text-faint">
+      <Funnel />
+      <span>
+        <span className="font-semibold">Filtered by a rule:</span>{' '}
         {match.filteredBy === 'location'
-          ? `${job.locationRaw ?? 'Its location'}: none of the countries in your profile.`
+          ? `${job.locationRaw ?? 'its location'} is none of the countries in your profile.`
           : `“${job.title}” is none of your target roles.`}
-      </p>
-    </div>
+      </span>
+    </p>
   )
 }
 
@@ -119,6 +119,7 @@ export function SkillsRow({ match, assessed }: { match: Match; assessed?: boolea
 function Funnel() {
   return (
     <svg
+      className="shrink-0"
       width="13"
       height="13"
       viewBox="0 0 24 24"

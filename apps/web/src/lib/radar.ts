@@ -1,4 +1,5 @@
 import { api } from '@/lib/api'
+import type { Source } from '@/lib/sources'
 
 // Same shape as the API: RadarRunView in apps/api/src/radar/radar.repository.ts.
 // One run of the daily radar over every watched source; dates as ISO strings.
@@ -25,3 +26,22 @@ export const radarKey = ['radar'] as const
 export const fetchRadarLatest = () => api<RadarLatest>('/radar/latest')
 // 202 with the new run; 409 radar_busy while another one is going
 export const startRadarRun = () => api<RadarRun>('/radar/runs', { method: 'POST' })
+
+// What the latest run left to report: some sources failed, or the whole
+// run. Nothing once every source that failed has synced since (or was
+// deleted): the banner and the menu's mark go together.
+export function radarProblem(run: RadarRun | null | undefined, sources: Source[] | undefined): 'partial' | 'failed' | null {
+  if (!run || (run.status !== 'partial' && run.status !== 'failed')) return null
+  const dealtWith = sources !== undefined && failedIn(run, sources).length === 0
+  if (run.status === 'partial') return dealtWith ? null : 'partial'
+  // A run cut short (the API stopped) is still a failed run, whatever its
+  // sources did since
+  const allFailed = run.sourcesTotal > 0 && run.sourcesDone === run.sourcesTotal
+  return allFailed && dealtWith ? null : 'failed'
+}
+
+// The sources this run could not sync: their newest attempt failed after it
+// started. A source deleted since is just not named.
+export function failedIn(run: RadarRun, sources: Source[] | undefined): Source[] {
+  return (sources ?? []).filter((s) => s.lastRun?.status === 'failed' && s.lastRun.startedAt >= run.startedAt)
+}
