@@ -26,6 +26,7 @@ import type {
   Requirement,
 } from '../ai/extraction.js';
 import type { StoredSalary } from '../matching/salary.js';
+import type { ResumeContent } from '../resume/resume-content.js';
 
 // Columns are camelCase here and snake_case in Postgres: `casing` in
 // drizzle.config.ts and in DbModule does the mapping
@@ -654,4 +655,54 @@ export const cvSuggestions = pgTable(
     // Deleting a CV sets its suggestions' cv_id to NULL
     index().on(t.cvId),
   ],
+);
+
+// My contact details for the head of every resume (S2): one row, like
+// profile. Apart from profile on purpose: changing a phone number is not a
+// new profile version, so it doesn't mark every fit assessment outdated.
+// Never sent to the model: code puts it into the resume when it is shown.
+export const resumeContact = pgTable('resume_contact', {
+  id: integer().primaryKey().default(1),
+  fullName: text().notNull().default(''),
+  email: text().notNull().default(''),
+  phone: text().notNull().default(''),
+  location: text().notNull().default(''),
+  // LinkedIn, GitHub, a site: label and https link, in my order
+  links: jsonb()
+    .$type<{ label: string; url: string }[]>()
+    .notNull()
+    .default(sql`'[]'::jsonb`),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+// Who wrote a resume version: the model, or me editing one
+export const resumeSource = pgEnum('resume_source', ['ai', 'edit']);
+
+// Resumes tailored to a job (S2), every version kept: a new tailoring and
+// each save of my edits is the next version, numbered per job, so I can see
+// which one went with an application. The content cites profile facts by id
+// (checked before it is stored).
+export const resumes = pgTable(
+  'resumes',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    jobId: integer()
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    version: integer().notNull(),
+    source: resumeSource().notNull(),
+    content: jsonb().$type<ResumeContent>().notNull(),
+    // What it was made from: the profile version, and for an edit the
+    // version it started from
+    profileVersion: integer().notNull(),
+    basedOnId: integer(),
+    // The model's version only (null for an edit)
+    model: text(),
+    promptVersion: text(),
+    llmCallId: integer().references(() => llmCalls.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('resumes_job_version_unique').on(t.jobId, t.version)],
 );
