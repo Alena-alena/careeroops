@@ -295,9 +295,11 @@ export function JobPage() {
           {/* A long list of allowed countries (an aggregator's remote job):
               the header shows the count, the whole list is here, open, at the
               top of the posting in a muted box, apart from its text */}
-          {/* Only when the AI hasn't read the job: otherwise What the job
-              asks for names the places, and the list would show twice */}
-          {!j.reading && j.locationRaw && shortLocation(j.locationRaw) !== j.locationRaw && (
+          {/* Only when the AI's reading names no places: otherwise What the
+              job asks for names them, and the list would show twice */}
+          {!(j.reading?.data.allowed_countries.length || j.reading?.data.allowed_regions.length) &&
+            j.locationRaw &&
+            shortLocation(j.locationRaw) !== j.locationRaw && (
             <section
               aria-labelledby="work-from-title"
               className="flex flex-col gap-1 rounded-[9px] bg-muted px-3.5 py-2.5 text-sm"
@@ -368,7 +370,8 @@ function StickyTitle({
   return (
     <div className="sticky top-0 z-20 -mb-[18px] h-0">
       <div
-        aria-hidden={!shown}
+        // Hidden, it is out of reach too: no Tab stop on an invisible link
+        inert={!shown}
         className={cn(
           'absolute inset-x-0 top-0 flex items-center gap-3 border-b bg-card/95 py-2.5 shadow-sm backdrop-blur transition-[opacity,translate] duration-150',
           MAIN_BLEED_X,

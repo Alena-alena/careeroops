@@ -20,7 +20,7 @@ export function JobCard({ job }: { job: JobListItem }) {
   const match = job.match
   const fit = job.fit ?? null
   const tone = low(job) ? {} : verdictTone(fit?.verdict)
-  const recede = low(job) || tone.className === 'low'
+  const recede = low(job)
   return (
     <article
       className={cn(CARD, job.isNew && !recede && 'border-primary', recede && CARD_LOW)}
