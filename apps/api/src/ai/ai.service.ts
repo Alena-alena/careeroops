@@ -12,6 +12,7 @@ import type {
   CvDraft,
   FitAssessment,
   JobExtraction,
+  TailoredResume,
   Usage,
 } from './extraction.js';
 
@@ -225,6 +226,85 @@ export class AiService {
       assessmentId,
       assessment: result.assessment,
       coverage: result.coverage,
+      costUsd: result.cost_usd,
+    };
+  }
+
+  // What tailoring a resume would cost, and where the budget stands. No
+  // model call, nothing spent, nothing logged. Throws AiError.
+  async estimateResume(
+    job: JobToAssess,
+    profile: ProfileForFit,
+  ): Promise<FitEstimate> {
+    this.requireConfigured();
+    const answer = await this.client.tailorResume(fitInput(job, profile, true));
+    return {
+      estimatedCostUsd: answer.estimated_cost_usd,
+      ...(await this.budget()),
+    };
+  }
+
+  // A resume for the job (S2). The AI service checks every cited fact, and
+  // so does this side: a resume goes out in my name, so a line citing a
+  // fact I don't have is refused and logged as a bad response, its cost
+  // counted. Answers the resume with its call row, which ResumeService
+  // stores together with the resume. Throws AiError.
+  async tailorResume(
+    job: JobToAssess,
+    profile: ProfileForFit,
+  ): Promise<{
+    resume: TailoredResume;
+    call: LlmCallRow;
+    model: string;
+    promptVersion: string;
+    costUsd: number;
+  }> {
+    const sent = new Set(profile.facts.map((f) => f.id));
+    const { result, call } = await this.run(
+      'tailor_resume',
+      job.id,
+      async () => {
+        const answer = await this.client.tailorResume(
+          fitInput(job, profile, false),
+        );
+        const spent = {
+          inputTokens: answer.input_tokens,
+          outputTokens: answer.output_tokens,
+          costUsd: answer.cost_usd,
+          attempts: answer.attempts,
+        };
+        if (!answer.resume) {
+          throw new AiError(
+            'ai_bad_response',
+            'tailor-resume answered without a resume',
+            spent,
+          );
+        }
+        const r = answer.resume;
+        const cited = [
+          ...r.summary.fact_ids,
+          ...r.experience.flatMap((e) => [
+            e.role_fact_id,
+            ...e.bullets.flatMap((b) => b.fact_ids),
+          ]),
+          ...r.other.map((o) => o.fact_id),
+        ];
+        const unknown = [...new Set(cited.filter((id) => !sent.has(id)))];
+        if (unknown.length) {
+          throw new AiError(
+            'ai_bad_response',
+            `tailor-resume cited facts the profile doesn't have: ${unknown.join(', ')}`,
+            spent,
+          );
+        }
+        return { ...answer, resume: r };
+      },
+    );
+    return {
+      resume: result.resume,
+      call,
+      model: result.model,
+      promptVersion: result.prompt_version,
       costUsd: result.cost_usd,
     };
   }

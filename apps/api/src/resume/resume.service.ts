@@ -1,0 +1,191 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { AiService, type FitEstimate } from '../ai/ai.service.js';
+import type { TailoredResume } from '../ai/extraction.js';
+import { FitRepository, type ProfileForFit } from '../ai/fit.repository.js';
+import { citedFactIds, type ResumeContent } from './resume-content.js';
+import {
+  ResumesRepository,
+  type Resume,
+  type ResumeVersion,
+} from './resumes.repository.js';
+
+// The model's answer (snake_case, as the AI service speaks) as the resume is
+// stored and edited
+export function toContent(r: TailoredResume): ResumeContent {
+  return {
+    headline: r.headline.trim(),
+    summary: { text: r.summary.text.trim(), factIds: r.summary.fact_ids },
+    experience: r.experience.map((e) => ({
+      roleFactId: e.role_fact_id,
+      title: e.title.trim(),
+      company: e.company.trim(),
+      dates: e.dates.trim(),
+      bullets: e.bullets.map((b) => ({
+        text: b.text.trim(),
+        factIds: b.fact_ids,
+      })),
+    })),
+    skills: r.skills.map((s) => s.trim()),
+    other: r.other.map((o) => ({
+      kind: o.kind,
+      text: o.text.trim(),
+      factId: o.fact_id,
+    })),
+  };
+}
+
+// What an edit may not do: cite a fact I don't have, put a section on a
+// fact that isn't a role, or show a fact as another kind than it is. The
+// words are mine to change; where they come from stays checkable.
+// Answers the first problem, or null
+export function editProblem(
+  content: ResumeContent,
+  facts: ProfileForFit['facts'],
+): string | null {
+  const byId = new Map(facts.map((f) => [f.id, f]));
+  const unknown = [...citedFactIds(content)].filter((id) => !byId.has(id));
+  if (unknown.length) {
+    return `Facts ${unknown.join(', ')} are no longer in your profile: take out the lines that cite them`;
+  }
+  const roles = new Set<number>();
+  for (const e of content.experience) {
+    if (byId.get(e.roleFactId)!.kind !== 'role') {
+      return `Fact ${e.roleFactId} is not a role: a section is one of your roles`;
+    }
+    if (roles.has(e.roleFactId)) {
+      return `Role ${e.roleFactId} has two sections`;
+    }
+    roles.add(e.roleFactId);
+  }
+  for (const o of content.other) {
+    const kind = byId.get(o.factId)!.kind;
+    if (kind !== o.kind) {
+      return `Fact ${o.factId} is ${kind}, not ${o.kind}`;
+    }
+  }
+  return null;
+}
+
+// Resumes tailored to a job (S2, decision 012): the model writes one from my
+// facts (tailor, after its cost is shown by estimate), I edit it, and every
+// save is a new version, so what went with an application stays as it was.
+@Injectable()
+export class ResumeService {
+  // Jobs being tailored now: a second click doesn't pay twice
+  private readonly running = new Set<number>();
+
+  constructor(
+    private readonly ai: AiService,
+    private readonly fit: FitRepository,
+    private readonly repo: ResumesRepository,
+  ) {}
+
+  // What tailoring a resume for the job would cost, and the month's budget
+  async estimate(jobId: number): Promise<FitEstimate> {
+    const { job, profile } = await this.input(jobId);
+    return this.ai.estimateResume(job, profile);
+  }
+
+  // A new version written by the model. 409 resume_running while one is
+  // being written for the job; AiError for a refused or failed call
+  async tailor(jobId: number): Promise<Resume> {
+    const { job, profile } = await this.input(jobId);
+    if (this.running.has(jobId)) {
+      throw new ConflictException({
+        code: 'resume_running',
+        message: `A resume for job ${jobId} is being written already`,
+      });
+    }
+    this.running.add(jobId);
+    try {
+      const { resume, call } = await this.ai.tailorResume(job, profile);
+      const saved = await this.repo.saveTailored(
+        call,
+        jobId,
+        profile.version,
+        toContent(resume),
+      );
+      if (!saved) throw new NotFoundException(`Job ${jobId} not found`);
+      return saved;
+    } finally {
+      this.running.delete(jobId);
+    }
+  }
+
+  // My edit of one of the job's versions, saved as the next version. 404
+  // for no such job or a version of another job; 400 unknown_facts when
+  // it cites what my profile doesn't hold
+  async edit(
+    jobId: number,
+    basedOnId: number,
+    content: ResumeContent,
+  ): Promise<Resume> {
+    if (!(await this.repo.belongsTo(basedOnId, jobId))) {
+      throw new NotFoundException(
+        `Job ${jobId} has no resume version ${basedOnId}`,
+      );
+    }
+    const profile = await this.fit.profile();
+    const problem = editProblem(content, profile.facts);
+    if (problem) {
+      throw new BadRequestException({
+        code: 'unknown_facts',
+        message: problem,
+      });
+    }
+    const saved = await this.repo.saveEdit(
+      jobId,
+      basedOnId,
+      profile.version,
+      content,
+    );
+    if (!saved) throw new NotFoundException(`Job ${jobId} not found`);
+    return saved;
+  }
+
+  // The job's versions, newest first, and whether one is being written now
+  async list(
+    jobId: number,
+  ): Promise<{ running: boolean; versions: ResumeVersion[] }> {
+    return {
+      running: this.running.has(jobId),
+      versions: await this.repo.list(jobId),
+    };
+  }
+
+  async get(id: number): Promise<Resume> {
+    const resume = await this.repo.get(id);
+    if (!resume) throw new NotFoundException(`Resume ${id} not found`);
+    return resume;
+  }
+
+  // As FitService reads it: the job as the model read it, and my facts
+  private async input(jobId: number) {
+    const [found, profile] = await Promise.all([
+      this.fit.job(jobId),
+      this.fit.profile(),
+    ]);
+    if (found === 'missing') {
+      throw new NotFoundException(`Job ${jobId} not found`);
+    }
+    if (found === 'not_extracted') {
+      throw new ConflictException({
+        code: 'job_not_extracted',
+        message: `Job ${jobId} isn't read by the model yet: a resume is tailored to that reading`,
+      });
+    }
+    if (!profile.facts.length) {
+      throw new ConflictException({
+        code: 'profile_no_facts',
+        message:
+          'Add facts to the profile first: a resume is written from them',
+      });
+    }
+    return { job: found, profile };
+  }
+}

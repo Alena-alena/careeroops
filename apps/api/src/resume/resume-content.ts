@@ -19,7 +19,8 @@ export const groundedLineSchema = z.object({
 // fact states them, then the bullets chosen and reworded for this job
 export const experienceSchema = z.object({
   roleFactId: z.number().int().positive(),
-  title: z.string().trim().min(1).max(160),
+  // May be empty, as the model may leave it: the role fact still says it
+  title: z.string().trim().max(160),
   company: z.string().trim().max(160),
   dates: z.string().trim().max(80),
   bullets: z
@@ -40,7 +41,7 @@ export const resumeContentSchema = z.object({
   summary: groundedLineSchema,
   experience: z.array(experienceSchema).max(15),
   // Most relevant to the job first; names from my skills
-  skills: z.array(z.string().trim().min(1).max(60)).max(40),
+  skills: z.array(z.string().trim().min(1).max(100)).max(40),
   other: z.array(otherSchema).max(20),
 });
 
