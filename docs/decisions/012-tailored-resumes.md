@@ -28,6 +28,22 @@ The first resumes used the app's own layout. They now follow my own CV, and are 
 - **Bold.** The model marks the job's key words in `**double asterisks**`, as my CV bolds them; the page prints them bold. An ATS reads bold text like any other.
 - Older resumes keep their stored shape (a flat skills list, education and languages together) and show in the new layout.
 
+## Update, 2 Dec 2026: prompt v3, written for the recruiter and the ATS
+
+`tailor_resume/v3` writes for two readers, in this order:
+
+- **The ATS.** Every must-have the person has goes in Skills, and into a bullet where a fact supports it. The job's spelling is kept only when it is the same skill ("React.js" for React). A broader category the job names is never added. The job's title opens the headline when the profile supports it.
+- **The recruiter's first scan.**
+  - The summary is built on the current role: years, the team and product now, the strongest result with numbers, then the current stack.
+  - Dated technology (AngularJS, jQuery, Gulp…) never goes in the summary, only in the bullet of the role that used it.
+  - Bullets per role follow recency: 5–7 for the current role, down to 2–3 for the oldest. Each bullet is action + what + how + the result with its number.
+  - The current role is in the present tense.
+  - Bold marks numbers and the job's must-haves, by the same rule in every role.
+
+Code accepts as a skill what the Skills line holds, what a fact names ("AngularJS"), and the job's spelling of either. A part of a combined skill ("CSS" next to "HTML/CSS") is dropped.
+
+Eval on three jobs against v2: no refusals, no weak lines, facts used 77–86% (v2: 73%).
+
 ## Alternatives
 
 - **Let the model write freely and review it by hand.** Faster to build; but I would have to check every line of every resume against my memory, which is the work this is meant to save, and the eval could not measure grounding.

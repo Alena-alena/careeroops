@@ -1,0 +1,79 @@
+{
+  "at": "2026-12-01T20:10:01.374Z",
+  "reader": "resume-grounding",
+  "model": "gpt-6-luna",
+  "profileVersion": 153,
+  "versions": [
+    {
+      "promptVersion": "tailor_resume/v3",
+      "jobs": 3,
+      "refused": 0,
+      "retried": 0,
+      "lines": 54,
+      "weak": 0,
+      "misplaced": 0,
+      "mustHaveRate": 0.5333333333333333,
+      "factsUsedRate": 0.7727272727272727,
+      "costUsd": 0.0039722,
+      "results": [
+        {
+          "jobId": 21814,
+          "title": "Full-Stack Software Engineer, (Forward Deployed), GPS",
+          "report": {
+            "lines": 17,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 5,
+              "of": 8
+            },
+            "factsUsed": {
+              "used": 16,
+              "of": 22
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.0012374
+        },
+        {
+          "jobId": 21861,
+          "title": "Senior Full-Stack Software Engineer, (Forward deployed), GPS",
+          "report": {
+            "lines": 17,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 8,
+              "of": 11
+            },
+            "factsUsed": {
+              "used": 16,
+              "of": 22
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.0012745
+        },
+        {
+          "jobId": 23289,
+          "title": "Software Engineer - AI Tooling",
+          "report": {
+            "lines": 20,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 3,
+              "of": 11
+            },
+            "factsUsed": {
+              "used": 19,
+              "of": 22
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.0014602999999999999
+        }
+      ]
+    }
+  ]
+}

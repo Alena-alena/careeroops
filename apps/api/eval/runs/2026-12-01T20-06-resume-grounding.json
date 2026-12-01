@@ -1,0 +1,190 @@
+{
+  "at": "2026-12-01T20:06:46.082Z",
+  "reader": "resume-grounding",
+  "model": "gpt-6-luna",
+  "profileVersion": 153,
+  "versions": [
+    {
+      "promptVersion": "tailor_resume/v2",
+      "jobs": 3,
+      "refused": 0,
+      "retried": 0,
+      "lines": 51,
+      "weak": 1,
+      "misplaced": 0,
+      "mustHaveRate": 0.5333333333333333,
+      "factsUsedRate": 0.7272727272727273,
+      "costUsd": 0.00278766,
+      "results": [
+        {
+          "jobId": 21814,
+          "title": "Full-Stack Software Engineer, (Forward Deployed), GPS",
+          "report": {
+            "lines": 16,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 5,
+              "of": 8
+            },
+            "factsUsed": {
+              "used": 15,
+              "of": 22
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.0009002200000000001
+        },
+        {
+          "jobId": 21861,
+          "title": "Senior Full-Stack Software Engineer, (Forward deployed), GPS",
+          "report": {
+            "lines": 20,
+            "weak": [
+              {
+                "where": "Revuze Project via AllstarsIT · bullet 1",
+                "text": "Lead a team of **4 senior frontend developers** delivering features for an AI-powered consumer intelligence platform.",
+                "factIds": [
+                  27,
+                  28
+                ],
+                "support": 0.45454545454545453
+              }
+            ],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 8,
+              "of": 11
+            },
+            "factsUsed": {
+              "used": 19,
+              "of": 22
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.00096932
+        },
+        {
+          "jobId": 23289,
+          "title": "Software Engineer - AI Tooling",
+          "report": {
+            "lines": 15,
+            "weak": [],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 3,
+              "of": 11
+            },
+            "factsUsed": {
+              "used": 14,
+              "of": 22
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.00091812
+        }
+      ]
+    },
+    {
+      "promptVersion": "tailor_resume/v3",
+      "jobs": 3,
+      "refused": 0,
+      "retried": 0,
+      "lines": 60,
+      "weak": 3,
+      "misplaced": 0,
+      "mustHaveRate": 0.5333333333333333,
+      "factsUsedRate": 0.8636363636363636,
+      "costUsd": 0.0036099800000000005,
+      "results": [
+        {
+          "jobId": 21861,
+          "title": "Senior Full-Stack Software Engineer, (Forward deployed), GPS",
+          "report": {
+            "lines": 20,
+            "weak": [
+              {
+                "where": "Revuze Project via AllstarsIT · bullet 1",
+                "text": "Led **4 senior frontend developers** on an AI-powered consumer intelligence platform.",
+                "factIds": [
+                  27,
+                  28
+                ],
+                "support": 0.42857142857142855
+              }
+            ],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 8,
+              "of": 11
+            },
+            "factsUsed": {
+              "used": 19,
+              "of": 22
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.0011977000000000001
+        },
+        {
+          "jobId": 21814,
+          "title": "Full-Stack Software Engineer, (Forward Deployed), GPS",
+          "report": {
+            "lines": 20,
+            "weak": [
+              {
+                "where": "Revuze Project via AllstarsIT · bullet 1",
+                "text": "Led **4 senior frontend developers** building features for Revuze, an AI-powered consumer intelligence platform.",
+                "factIds": [
+                  27,
+                  28
+                ],
+                "support": 0.4
+              }
+            ],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 5,
+              "of": 8
+            },
+            "factsUsed": {
+              "used": 19,
+              "of": 22
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.0013146
+        },
+        {
+          "jobId": 23289,
+          "title": "Software Engineer - AI Tooling",
+          "report": {
+            "lines": 20,
+            "weak": [
+              {
+                "where": "Revuze Project via AllstarsIT · bullet 1",
+                "text": "Led **4 senior frontend developers** building features for Revuze, an AI-powered consumer intelligence platform.",
+                "factIds": [
+                  27,
+                  28
+                ],
+                "support": 0.4
+              }
+            ],
+            "misplaced": [],
+            "mustHaves": {
+              "met": 3,
+              "of": 11
+            },
+            "factsUsed": {
+              "used": 19,
+              "of": 22
+            }
+          },
+          "attempts": 1,
+          "costUsd": 0.00109768
+        }
+      ]
+    }
+  ]
+}

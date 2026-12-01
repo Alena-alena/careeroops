@@ -42,7 +42,7 @@ from careeroops_ai.schemas import JobExtraction, Strict
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "tailor_resume/v2"
+PROMPT_VERSION = "tailor_resume/v3"
 # Skills in all groups together: the prompt asks for 30; the stored resume
 # holds 60 (resume-content.ts)
 MAX_SKILLS = 40
@@ -154,7 +154,23 @@ class TailoredResume(Strict):
                     names.append(name)
             if names and group.name.strip():
                 out.append(SkillGroup(name=group.name.strip(), skills=names))
-        return out
+        # "HTML/CSS" already says "CSS": a part of a combined skill listed
+        # on its own is a near-duplicate, and goes
+        parts = {
+            p.strip().casefold()
+            for g in out
+            for s in g.skills
+            if "/" in s
+            for p in s.split("/")
+        }
+        out = [
+            SkillGroup(
+                name=g.name,
+                skills=[s for s in g.skills if "/" in s or s.casefold() not in parts],
+            )
+            for g in out
+        ]
+        return [g for g in out if g.skills]
 
     @model_validator(mode="after")
     def check_grounding(self, info: ValidationInfo) -> Self:
@@ -269,13 +285,43 @@ class TailoredResume(Strict):
                 f"{MAX_SKILLS} that matter most for this job"
             )
         if skills is not None:
-            foreign = [s for s in listed if s.casefold() not in skills]
+            # A technology a fact names counts too: "AngularJS" from
+            # "…using AngularJS", which the Skills line may not hold
+            named = " ".join(f.text for f in facts.values())
+            proven = {s.casefold() for f in facts.values() for s in f.skills}
+
+            # "React.js" is React, "REST API" is REST APIs: the job's
+            # spelling of a skill I have
+            alike = {_alike(s) for s in skills | proven}
+
+            def mine(skill: str) -> bool:
+                return (
+                    skill.casefold() in skills
+                    or skill.casefold() in proven
+                    or _alike(skill) in alike
+                    or re.search(
+                        rf"(?<!\w){re.escape(skill)}(?!\w)", named, re.IGNORECASE
+                    )
+                    is not None
+                )
+
+            foreign = [s for s in listed if not mine(s)]
             if foreign:
                 raise ValueError(
                     f"skills not in the profile: {foreign}. List only skills "
+                    "a fact names or "
                     "from the profile's Skills line"
                 )
         return self
+
+
+def _alike(skill: str) -> str:
+    """A skill name without what spelling varies: case, ".js", spaces and
+    punctuation, a plural "s"."""
+    # ".js" only with its dot: AngularJS is not Angular
+    name = re.sub(r"\.js$", "", skill.casefold().strip())
+    name = re.sub(r"[^a-z0-9+#]", "", name)
+    return name.removesuffix("s") if len(name) > 3 else name
 
 
 # A year as written in a role's dates ("March 2025", "2016-2018")

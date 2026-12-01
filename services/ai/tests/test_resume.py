@@ -318,6 +318,40 @@ def test_the_summary_may_be_as_long_as_my_cvs_but_a_bullet_may_not() -> None:
         check(data)
 
 
+def test_the_jobs_spelling_of_my_skill_is_mine_a_broader_word_is_not() -> None:
+    same = [{"name": "Frontend", "skills": ["React.js", "playwright", "ANGULAR"]}]
+    check(resume(skill_groups=same))
+    # AngularJS is another framework than Angular
+    for word in ("Cloud", "Reactive", "AngularJS"):
+        broader = [{"name": "Frontend", "skills": ["React", word]}]
+        with pytest.raises(ValidationError, match=word):
+            check(resume(skill_groups=broader))
+
+
+def test_a_part_of_a_combined_skill_is_not_listed_again() -> None:
+    groups = [
+        {"name": "Frontend", "skills": ["React", "HTML/CSS", "CSS"]},
+        {"name": "Markup", "skills": ["html"]},
+    ]
+    parsed = TailoredResume.model_validate(resume(skill_groups=groups))
+    assert [(g.name, g.skills) for g in parsed.skill_groups] == [
+        ("Frontend", ["React", "HTML/CSS"])
+    ]
+
+
+def test_a_technology_a_fact_names_may_be_listed_as_a_skill() -> None:
+    # "Playwright" is on the Skills line; "Storybook" is only in a fact's
+    # skills; "component library" only in a fact's text
+    facts = {f["id"]: ProfileFact.model_validate(f) for f in FACTS}
+    facts[4] = facts[4].model_copy(update={"skills": ["React", "Storybook"]})
+    groups = [
+        {"name": "Frontend", "skills": ["React", "Storybook", "component library"]}
+    ]
+    TailoredResume.model_validate(
+        resume(skill_groups=groups), context=CONTEXT | {"facts": facts}
+    )
+
+
 def test_numbers_written_differently_are_the_same() -> None:
     assert numbers("1,200 users, 40 % faster, in 2025") == {"1200", "40", "2025"}
     # The good resume passes as it is
