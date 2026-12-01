@@ -106,6 +106,44 @@ describe('ProfileRepository (database)', () => {
     expect((await repo.save(input(), 1)).version).toBe(2);
   });
 
+  it('keeps a role’s project, and none on other kinds', async () => {
+    const saved = await repo.save(
+      input({
+        facts: [
+          {
+            kind: 'role',
+            text: 'Frontend Team Lead, Revuze, March 2025–Present',
+            about: 'Revuze is an AI-powered consumer intelligence platform.',
+            skills: [],
+          },
+          {
+            kind: 'project',
+            text: 'Built the Prompt Library across Angular and React.',
+            about: 'Not a role: no project to describe.',
+            skills: [],
+          },
+        ],
+      }),
+      0,
+    );
+    expect(saved.facts.map((f) => f.about)).toEqual([
+      'Revuze is an AI-powered consumer intelligence platform.',
+      '',
+    ]);
+    // What the model reads changed: assessments and resumes are outdated
+    const again = await repo.save(
+      input({ facts: [{ ...saved.facts[0], about: 'Revuze, rewritten.' }] }),
+      1,
+    );
+    const [{ fit_version }] = (
+      await db.execute<{ fit_version: number }>(
+        sql`select fit_version from profile`,
+      )
+    ).rows;
+    expect(again.facts[0].about).toBe('Revuze, rewritten.');
+    expect(fit_version).toBe(2);
+  });
+
   it('keeps a fact’s id when it is edited, and deletes the facts left out', async () => {
     const first = await repo.save(
       input({

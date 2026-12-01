@@ -43,6 +43,9 @@ const profileBody = z.object({
           'language',
         ]),
         text: z.string().trim().min(10).max(2_000),
+        // A role's project, printed on resumes as written; optional so an
+        // older page's save still goes through
+        about: z.string().trim().max(1_000).default(''),
         skills: z.array(skillName).max(20),
       }),
     )

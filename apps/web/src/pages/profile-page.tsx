@@ -512,6 +512,7 @@ export function ProfilePage() {
                     {FACT_KINDS.find(([k]) => k === fact.kind)?.[1]}
                   </span>
                   <span className="text-sm">{fact.text}</span>
+                  {fact.about && <span className="text-[13px] text-muted-foreground">{fact.about}</span>}
                   {fact.skills.length > 0 && (
                     <div className="flex flex-wrap gap-1.5">
                       {fact.skills.map((s) => (
@@ -835,6 +836,7 @@ function SkillDialog({ skill, skills, dictionary, normalize, onClose, onSave, on
 function FactDialog({ fact, initialKind, normalize, onClose, onSave, onRemove }: { fact: Fact | null; initialKind?: FactKind; normalize: (s: string) => string; onClose: () => void; onSave: (fact: Fact) => void; onRemove: () => void }) {
   const [kind, setKind] = useState<FactKind>(fact?.kind ?? initialKind ?? 'achievement')
   const [text, setText] = useState(fact?.text ?? '')
+  const [about, setAbout] = useState(fact?.about ?? '')
   const [skills, setSkills] = useState(fact?.skills.join(', ') ?? '')
   const [error, setError] = useState('')
   return (
@@ -849,7 +851,13 @@ function FactDialog({ fact, initialKind, normalize, onClose, onSave, onRemove }:
           onSave={() => {
             if (text.trim().length < 10) return setError('Write the fact in at least a few words.')
             const list = [...new Set(skills.split(',').map(normalize).filter(Boolean))]
-            onSave({ ...(fact?.id ? { id: fact.id } : {}), kind, text: text.trim(), skills: list })
+            onSave({
+              ...(fact?.id ? { id: fact.id } : {}),
+              kind,
+              text: text.trim(),
+              about: kind === 'role' ? about.trim() : '',
+              skills: list,
+            })
           }}
         />
       }
@@ -866,8 +874,16 @@ function FactDialog({ fact, initialKind, normalize, onClose, onSave, onRemove }:
       </label>
       <label className={FIELD}>
         The fact, in one or two sentences
-        <textarea className={cn(INPUT, 'min-h-[70px] resize-y')} value={text} onChange={(e) => setText(e.target.value)} placeholder="What you did and the result, ideally with a number" />
+        <textarea className={cn(INPUT, 'min-h-[70px] resize-y')} value={text} onChange={(e) => setText(e.target.value)} placeholder={kind === 'role' ? 'Title, company, dates: Frontend Team Lead, Revuze Project via AllstarsIT, March 2025–Present' : 'What you did and the result, ideally with a number'} />
       </label>
+      {/* A role's project is the same on every resume: printed as written */}
+      {kind === 'role' && (
+        <label className={FIELD}>
+          About the project, optional
+          <textarea className={cn(INPUT, 'min-h-[60px] resize-y')} value={about} maxLength={1000} onChange={(e) => setAbout(e.target.value)} placeholder="Revuze is an AI-powered consumer intelligence platform…" />
+          <span className="text-[12.5px] font-normal text-faint">Printed under the company on every resume, exactly as written. Two roles at one company share the newest one’s.</span>
+        </label>
+      )}
       <label className={FIELD}>
         Skills it proves, comma-separated
         <input className={INPUT} value={skills} onChange={(e) => setSkills(e.target.value)} placeholder="TypeScript, Leadership" />

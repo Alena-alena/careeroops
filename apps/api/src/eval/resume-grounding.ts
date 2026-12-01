@@ -135,7 +135,9 @@ export function checkResume(
     });
   });
 
-  const skills = new Set(resume.skills.map((s) => s.toLowerCase()));
+  const skills = new Set(
+    resume.skill_groups.flatMap((g) => g.skills.map((s) => s.toLowerCase())),
+  );
   const met = mustHave.filter((g) =>
     g.some((s) => skills.has(s.toLowerCase())),
   ).length;
@@ -143,9 +145,11 @@ export function checkResume(
   const cited = new Set([
     ...resume.summary.fact_ids,
     ...resume.experience.flatMap((e) => e.bullets.flatMap((b) => b.fact_ids)),
-    ...resume.other.map((o) => o.fact_id),
   ]);
-  const nonRole = facts.filter((f) => f.kind !== 'role');
+  // What the model chooses from: education is added by code, as written
+  const nonRole = facts.filter(
+    (f) => f.kind === 'project' || f.kind === 'achievement',
+  );
 
   return {
     lines: lines.length,

@@ -6,7 +6,11 @@ import {
 } from '@nestjs/common';
 import { AiService, type FitEstimate } from '../ai/ai.service.js';
 import type { TailoredResume } from '../ai/extraction.js';
-import { FitRepository, type ProfileForFit } from '../ai/fit.repository.js';
+import {
+  FitRepository,
+  type JobToAssess,
+  type ProfileForFit,
+} from '../ai/fit.repository.js';
 import { citedFactIds, type ResumeContent } from './resume-content.js';
 import {
   ResumesRepository,
@@ -15,28 +19,110 @@ import {
 } from './resumes.repository.js';
 
 // The model's answer (snake_case, as the AI service speaks) as the resume is
-// stored and edited
-export function toContent(r: TailoredResume): ResumeContent {
+// stored and edited, with what never changes with the job copied from my
+// profile as I wrote it: each role's project and my education
+export function toContent(
+  r: TailoredResume,
+  facts: ProfileForFit['facts'],
+  job: Pick<JobToAssess, 'title' | 'extraction'>,
+): ResumeContent {
+  const asked = askedLanguages(job);
+  const languages = facts
+    .filter((f) => f.kind === 'language' && asked.some((l) => names(f.text, l)))
+    .map((f) => ({ text: f.text.trim(), factId: f.id }));
+  const about = new Map(facts.map((f) => [f.id, f.about.trim()]));
+  const skillGroups = r.skill_groups
+    .map((g) => ({
+      name: g.name.trim(),
+      skills: g.skills.map((s) => s.trim()).filter(Boolean),
+    }))
+    .filter((g) => g.name && g.skills.length);
   return {
     headline: r.headline.trim(),
     summary: { text: r.summary.text.trim(), factIds: r.summary.fact_ids },
+    skillGroups,
+    skills: skillGroups.flatMap((g) => g.skills),
     experience: r.experience.map((e) => ({
       roleFactId: e.role_fact_id,
       title: e.title.trim(),
       company: e.company.trim(),
       dates: e.dates.trim(),
+      about: about.get(e.role_fact_id) ?? '',
       bullets: e.bullets.map((b) => ({
         text: b.text.trim(),
         factIds: b.fact_ids,
       })),
     })),
-    skills: r.skills.map((s) => s.trim()),
-    other: r.other.map((o) => ({
-      kind: o.kind,
-      text: o.text.trim(),
-      factId: o.fact_id,
-    })),
+    other: education(facts),
+    ...(languages.length ? { languages } : {}),
   };
+}
+
+// Spoken languages a posting may ask for. English is the working language
+// of every job I apply to, so asking for it is no reason to list mine
+const LANGUAGES = [
+  'Polish',
+  'German',
+  'French',
+  'Spanish',
+  'Italian',
+  'Portuguese',
+  'Dutch',
+  'Ukrainian',
+  'Russian',
+  'Czech',
+  'Slovak',
+  'Romanian',
+  'Hungarian',
+  'Swedish',
+  'Danish',
+  'Norwegian',
+  'Finnish',
+  'Lithuanian',
+  'Latvian',
+  'Estonian',
+  'Turkish',
+  'Hebrew',
+  'Arabic',
+  'Japanese',
+  'Chinese',
+];
+
+const names = (text: string, word: string) =>
+  new RegExp(`\\b${word}\\b`, 'i').test(text);
+
+// The languages other than English the job names: in its title, its
+// summary or its required and nice-to-have skills
+export function askedLanguages(
+  job: Pick<JobToAssess, 'title' | 'extraction'>,
+): string[] {
+  const e = job.extraction;
+  const text = [
+    job.title,
+    e.summary,
+    ...e.must_have.flat(),
+    ...e.nice_to_have.flat(),
+  ].join(' ');
+  return LANGUAGES.filter((l) => names(text, l));
+}
+
+// The last year a fact states ("2016–2018" is 2018); 0 for none
+const lastYear = (text: string) =>
+  Math.max(0, ...(text.match(/\b(?:19|20)\d{2}\b/g) ?? []).map(Number));
+
+// My education as I wrote it, the latest first (as my CV lists it); the
+// same on every resume
+export function education(
+  facts: ProfileForFit['facts'],
+): ResumeContent['other'] {
+  return facts
+    .filter((f) => f.kind === 'education')
+    .map((f) => ({
+      kind: 'education' as const,
+      text: f.text.trim(),
+      factId: f.id,
+    }))
+    .sort((a, b) => lastYear(b.text) - lastYear(a.text));
 }
 
 // What an edit may not do: cite a fact I don't have, put a section on a
@@ -61,6 +147,12 @@ export function editProblem(
       return `Role ${e.roleFactId} has two sections`;
     }
     roles.add(e.roleFactId);
+  }
+  for (const l of content.languages ?? []) {
+    const kind = byId.get(l.factId)!.kind;
+    if (kind !== 'language') {
+      return `Fact ${l.factId} is ${kind}, not a language`;
+    }
   }
   for (const o of content.other) {
     const kind = byId.get(o.factId)!.kind;
@@ -108,7 +200,7 @@ export class ResumeService {
         call,
         jobId,
         profile.version,
-        toContent(resume),
+        toContent(resume, profile.facts, job),
       );
       if (!saved) throw new NotFoundException(`Job ${jobId} not found`);
       return saved;

@@ -1,25 +1,29 @@
 """The tailor-resume task: one job and my confirmed profile in, a resume out (S2).
 
 The model gets what the assess-fit task gets (the job as already read, my
-facts with their ids, my skills and target roles) and returns a resume in a
-fixed shape: a headline, a summary, one section per past role with bullets
-chosen and reworded for this job, my skills in the job's order, and my
-education, certifications and languages (decision 012).
+facts with their ids, my skills and target roles) and returns the parts of
+my resume that change with the job, laid out as my own CV is: a headline, a
+summary, my skills in groups, and one section per past role with bullets
+chosen and reworded for this job (decision 012). The rest never changes and
+never comes from the model: my name and contact, each project's
+description and my education are put in by NestJS as I wrote them.
 
 A recruiter reads this in my name, so code checks what the prompt asks:
 every fact id cited is one I sent; each section is one of my role facts,
-every one of them there once; each bullet cites the facts it rests on; no
-number or date appears that its facts don't state; skills are mine. An
-answer that breaks a rule goes back once with the reason (the client's
-retry) and is refused if the model repeats it. My name and contact never
-reach the model: NestJS adds them when the resume is shown.
+every one of them there once, except that my oldest role may be left out;
+each bullet cites the facts it rests on; no number or date appears that its
+facts don't state, and the years of experience the summary claims are no
+more than the roles shown add up to; skills are mine. An answer that breaks
+a rule goes back once with the reason (the client's retry) and is refused if
+the model repeats it.
 """
 
 import logging
 import re
+from datetime import date
 from functools import cache
 from importlib.resources import files
-from typing import Literal, Self
+from typing import Self
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
@@ -38,9 +42,10 @@ from careeroops_ai.schemas import JobExtraction, Strict
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "tailor_resume/v1"
-
-OtherKind = Literal["education", "certification", "language"]
+PROMPT_VERSION = "tailor_resume/v2"
+# Skills in all groups together: the prompt asks for 30; the stored resume
+# holds 60 (resume-content.ts)
+MAX_SKILLS = 40
 
 
 @cache
@@ -86,7 +91,8 @@ class ResumeLine(Strict):
     text: str = Field(
         max_length=400,
         description="One line, in the first person "
-        "implied (no 'I'), past tense for past work",
+        "implied (no 'I'), past tense for past work; **bold** marks the "
+        "job's key words",
     )
     fact_ids: list[int] = Field(
         max_length=8, description="Ids of the profile facts this line rests on"
@@ -103,45 +109,64 @@ class ResumeRole(Strict):
     )
 
 
-class ResumeOther(Strict):
-    kind: OtherKind
-    text: str = Field(max_length=300, description="As the fact says")
-    fact_id: int
+class SkillGroup(Strict):
+    name: str = Field(
+        max_length=40, description='"Frontend", "Backend", "AI", "Tooling"…'
+    )
+    skills: list[str] = Field(
+        max_length=15, description="Profile skills, the job's most important first"
+    )
 
 
 class TailoredResume(Strict):
     headline: str = Field(max_length=160, description="The line under the name")
     summary: ResumeLine
+    skill_groups: list[SkillGroup] = Field(max_length=8)
     experience: list[ResumeRole] = Field(max_length=15)
-    skills: list[str] = Field(
-        max_length=40, description="Profile skills, the job's most important first"
-    )
-    other: list[ResumeOther] = Field(max_length=20)
 
-    @field_validator("skills")
+    @field_validator("skill_groups", mode="after")
     @classmethod
-    def without_level(cls, skills: list[str]) -> list[str]:
+    def without_level(cls, groups: list[SkillGroup]) -> list[SkillGroup]:
         # The Skills line shows each skill with my level ("React (some)"),
         # and the model copies it "as written there" in 1 answer of 3 or so
         # (the resume eval, 1 Dec): the name is the skill, the level isn't
-        # for the resume
-        # "React" and "React (some)" are one skill: keep the first
-        names = [_LEVEL.sub("", s).strip() for s in skills]
-        return [
-            n
-            for i, n in enumerate(names)
-            if n.casefold() not in {m.casefold() for m in names[:i]}
-        ]
+        # for the resume. "React" and "React (some)" are one skill, listed
+        # once in the whole resume: the first time. A group left with none
+        # is dropped
+        seen: set[str] = set()
+        out: list[SkillGroup] = []
+        for group in groups:
+            names: list[str] = []
+            for skill in group.skills:
+                name = _LEVEL.sub("", skill).strip()
+                if name and name.casefold() not in seen:
+                    seen.add(name.casefold())
+                    names.append(name)
+            if names and group.name.strip():
+                out.append(SkillGroup(name=group.name.strip(), skills=names))
+        return out
 
     @model_validator(mode="after")
     def check_grounding(self, info: ValidationInfo) -> Self:
         context = info.context or {}
         facts: dict[int, ProfileFact] | None = context.get("facts")
         skills: set[str] | None = context.get("skills")
+        year: int = context.get("year") or date.today().year
         if not self.headline.strip():
             raise ValueError("the headline is empty")
         if not self.summary.text.strip():
             raise ValueError("the summary is empty")
+        lines = [("summary", self.summary.text)] + [
+            (f"experience.{r}.bullets.{b}", bullet.text)
+            for r, role in enumerate(self.experience)
+            for b, bullet in enumerate(role.bullets)
+        ]
+        for where, text in lines:
+            if text.count("**") % 2:
+                raise ValueError(
+                    f"{where} opens a **bold** it doesn't close: mark a key "
+                    "word as **word**"
+                )
         if facts is None:
             return self
 
@@ -157,9 +182,14 @@ class TailoredResume(Strict):
                     f"{unknown}. Use only ids from <profile>"
                 )
 
-        def check_numbers(where: str, text: str, ids: list[int]) -> None:
+        def check_numbers(
+            where: str,
+            text: str,
+            ids: list[int],
+            years: frozenset[str] | set[str] = frozenset(),
+        ) -> None:
             source = " ".join(facts[i].text for i in ids if i in facts)
-            invented = numbers(text) - numbers(source)
+            invented = numbers(text) - numbers(source) - years
             if invented:
                 raise ValueError(
                     f"{where} has numbers its facts don't state: "
@@ -167,10 +197,28 @@ class TailoredResume(Strict):
                     "from the facts it cites, or leave them out"
                 )
 
-        check_ids("summary", self.summary.fact_ids)
-        check_numbers("summary", self.summary.text, self.summary.fact_ids)
-
         roles = {i for i, f in facts.items() if f.kind == "role"}
+        shown = {r.role_fact_id for r in self.experience} & roles
+        # "10 years of experience": a number no fact states, so it is
+        # checked against the roles shown instead. Fewer is true too; more
+        # than the oldest role shown allows is not
+        most = experience_years(facts, shown, year)
+        claimed = years_claimed(self.summary.text)
+        too_many = sorted(n for n in claimed if most is None or n > most)
+        if too_many:
+            raise ValueError(
+                f"the summary claims {too_many[0]} years of experience, but "
+                f"the roles in the resume add up to {most or 0}: state at "
+                "most that, or keep the oldest role"
+            )
+        check_ids("summary", self.summary.fact_ids)
+        check_numbers(
+            "summary",
+            self.summary.text,
+            self.summary.fact_ids,
+            {str(n) for n in claimed},
+        )
+
         seen: set[int] = set()
         for r, role in enumerate(self.experience):
             where = f"experience.{r}"
@@ -196,31 +244,78 @@ class TailoredResume(Strict):
                 check_ids(at, bullet.fact_ids)
                 # A bullet may use its role's own fact too (years, scope)
                 check_numbers(at, bullet.text, [*bullet.fact_ids, role.role_fact_id])
-        left_out = sorted(roles - seen)
+        left_out = sorted(roles - seen - {oldest_role(facts)})
         if left_out:
             raise ValueError(
                 f"role facts {left_out} have no section: list every role, "
-                "newest first, even with no bullet for this job"
+                "newest first, even with no bullet for this job; only the "
+                "oldest may be left out"
             )
 
-        for o, other in enumerate(self.other):
-            at = f"other.{o}"
-            check_ids(at, [other.fact_id])
-            if facts[other.fact_id].kind != other.kind:
-                raise ValueError(
-                    f"{at} is {other.kind} but fact {other.fact_id} is "
-                    f"{facts[other.fact_id].kind}"
-                )
-            check_numbers(at, other.text, [other.fact_id])
-
+        listed = [s for g in self.skill_groups for s in g.skills]
+        if len(listed) > MAX_SKILLS:
+            raise ValueError(
+                f"the skill groups list {len(listed)} skills: keep the "
+                f"{MAX_SKILLS} that matter most for this job"
+            )
         if skills is not None:
-            foreign = [s for s in self.skills if s.casefold() not in skills]
+            foreign = [s for s in listed if s.casefold() not in skills]
             if foreign:
                 raise ValueError(
                     f"skills not in the profile: {foreign}. List only skills "
                     "from the profile's Skills line"
                 )
         return self
+
+
+# A year as written in a role's dates ("March 2025", "2016-2018")
+_YEAR = re.compile(r"\b(?:19|20)\d{2}\b")
+
+
+def start_year(fact: ProfileFact) -> int | None:
+    """The year a role started: the earliest year its text states."""
+    years = [int(y) for y in _YEAR.findall(fact.text)]
+    return min(years) if years else None
+
+
+def oldest_role(facts: dict[int, ProfileFact]) -> int | None:
+    """The role a resume may leave out: the one that started first, when
+    there are others, it started before all of them, and it has ended (a
+    current job is never left out)."""
+    starts = sorted(
+        (y, i)
+        for i, f in facts.items()
+        if f.kind == "role" and (y := start_year(f)) is not None
+    )
+    if len(starts) < 2 or starts[0][0] == starts[1][0]:
+        return None
+    oldest = starts[0][1]
+    return None if _CURRENT.search(facts[oldest].text) else oldest
+
+
+_CURRENT = re.compile(r"\b(?:present|current|now)\b", re.IGNORECASE)
+
+
+def experience_years(
+    facts: dict[int, ProfileFact], roles: set[int], year: int
+) -> int | None:
+    """Years from the first of these roles to this year; None if no role
+    states a year."""
+    starts = [y for i in roles if (y := start_year(facts[i])) is not None]
+    return year - min(starts) if starts else None
+
+
+# "10 years of experience", "8+ years of professional experience", "10
+# years' experience": the total only. "5 years leading teams" is a claim
+# like any other, checked against the facts it cites
+_YEARS_CLAIM = re.compile(
+    r"(\d+)\+?\s*(?:years|yrs)['\u2019]?\**\s+(?:of\s+)?(?:professional\s+)?experience\b",
+    re.IGNORECASE,
+)
+
+
+def years_claimed(text: str) -> set[int]:
+    return {int(n) for n in _YEARS_CLAIM.findall(text)}
 
 
 # A level the Skills line adds after a name
@@ -250,10 +345,11 @@ class TailorResumeResponse(BaseModel):
     attempts: int
 
 
-def user_message(request: TailorResumeRequest) -> str:
+def user_message(request: TailorResumeRequest, year: int | None = None) -> str:
     """The job and the profile, as assess-fit sends them: the same tags and
-    escaping, so both tasks read my facts the same way."""
-    return fit_message(
+    escaping, so both tasks read my facts the same way; then my years of
+    experience, counted here so the model doesn't do date sums."""
+    message = fit_message(
         AssessFitRequest(
             title=request.title,
             company=request.company,
@@ -263,6 +359,18 @@ def user_message(request: TailorResumeRequest) -> str:
             target_roles=request.target_roles,
         )
     )
+    facts = {f.id: f for f in request.facts}
+    roles = {i for i, f in facts.items() if f.kind == "role"}
+    year = year or date.today().year
+    every = experience_years(facts, roles, year)
+    if every is None:
+        return message
+    line = f"Years of experience: {every} with every role"
+    oldest = oldest_role(facts)
+    if oldest is not None:
+        fewer = experience_years(facts, roles - {oldest}, year)
+        line += f"; {fewer} without the oldest role [id {oldest}]"
+    return message.replace("</profile>", f"{line}\n</profile>")
 
 
 # A resume runs longer than an assessment: a cautious upper figure
@@ -295,6 +403,7 @@ async def tailor_resume(
         context={
             "facts": {f.id: f for f in request.facts},
             "skills": {s.name.casefold() for s in request.skills},
+            "year": date.today().year,
         },
     )
     return TailorResumeResponse(
@@ -340,7 +449,6 @@ def placeholder_resume(messages: list[Message]) -> str:
             text="Placeholder from the fake provider: no model tailored this resume.",
             fact_ids=[],
         ),
+        skill_groups=[],
         experience=roles,
-        skills=[],
-        other=[],
     ).model_dump_json()

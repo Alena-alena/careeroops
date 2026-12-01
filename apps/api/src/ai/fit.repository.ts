@@ -28,7 +28,13 @@ export type JobToAssess = {
 // My confirmed profile, as the model sees it
 export type ProfileForFit = {
   version: number;
-  facts: { id: number; kind: string; text: string; skills: string[] }[];
+  facts: {
+    id: number;
+    kind: string;
+    text: string;
+    about: string;
+    skills: string[];
+  }[];
   skills: { name: string; level: string }[];
   targetRoles: { title: string; level: string | null }[];
 };
@@ -156,7 +162,7 @@ export class FitRepository {
     }>(sql`
       select
         (select fit_version from profile where id = 1) as version,
-        (select json_agg(json_build_object('id', id, 'kind', kind, 'text', text, 'skills', skills) order by position, id)
+        (select json_agg(json_build_object('id', id, 'kind', kind, 'text', text, 'about', about, 'skills', skills) order by position, id)
            from profile_facts) as facts,
         (select json_agg(json_build_object('name', name, 'level', level) order by name)
            from profile_skills) as skills,

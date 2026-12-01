@@ -78,7 +78,14 @@ export type FitInput = {
   title: string;
   company: string | null;
   extraction: JobExtraction;
-  facts: { id: number; kind: string; text: string; skills: string[] }[];
+  // about: a role's project, as I describe it (older callers send none)
+  facts: {
+    id: number;
+    kind: string;
+    text: string;
+    about?: string;
+    skills: string[];
+  }[];
   skills: { name: string; level: string }[];
   targetRoles: { title: string; level: string | null }[];
   dryRun: boolean;
@@ -86,7 +93,7 @@ export type FitInput = {
 
 // The AI service's limits on assess-fit (services/ai fit.py): the profile
 // page keeps facts and roles inside them already; cut here all the same
-const FIT_LIMITS = { title: 200, factText: 2_000, roleLevel: 40 };
+const FIT_LIMITS = { title: 200, factText: 2_000, about: 1_000, roleLevel: 40 };
 
 // What assess-fit and tailor-resume both get: the job as read and my
 // profile, cut to the service's limits; never my name or contact
@@ -98,6 +105,7 @@ const fitBody = (input: FitInput, promptVersion?: string) => ({
     id: f.id,
     kind: f.kind,
     text: cut(f.text, FIT_LIMITS.factText),
+    about: cut(f.about ?? '', FIT_LIMITS.about),
     skills: f.skills,
   })),
   skills: input.skills,

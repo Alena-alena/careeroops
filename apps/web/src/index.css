@@ -256,24 +256,35 @@
     background: #fff;
   }
   body.printing-resume #resume-print {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    color: #111;
+    display: block;
+    color: #1f2328;
     font-size: 10.5pt;
-    line-height: 1.45;
+    line-height: 1.4;
   }
   #resume-print * {
-    color: #111 !important;
+    color: #1f2328 !important;
   }
-  #resume-print a {
-    text-decoration: none;
+  /* My CV's sizes: the name large, headings in capitals over a rule */
+  #resume-print h3 {
+    font-size: 21pt;
   }
   #resume-print h4 {
-    border-color: #bbb;
+    font-size: 12pt;
+    border-color: #d0d7de;
+    break-after: avoid;
+  }
+  #resume-print h5 {
+    font-size: 11.5pt;
+    break-after: avoid;
   }
   #resume-print .resume-role {
     break-inside: avoid;
-    margin-bottom: 6px;
   }
+}
+
+/* The resume, on screen and on paper, in my CV's typeface: its headings
+   too, not the app's heading font */
+.resume,
+.resume :is(h3, h4, h5) {
+  font-family: Arial, Helvetica, sans-serif;
 }

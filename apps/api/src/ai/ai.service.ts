@@ -287,7 +287,6 @@ export class AiService {
             e.role_fact_id,
             ...e.bullets.flatMap((b) => b.fact_ids),
           ]),
-          ...r.other.map((o) => o.fact_id),
         ];
         const unknown = [...new Set(cited.filter((id) => !sent.has(id)))];
         if (unknown.length) {

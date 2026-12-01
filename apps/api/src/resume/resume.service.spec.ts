@@ -1,18 +1,40 @@
 import example from '../ai/tailor-resume.example.json' with { type: 'json' };
-import type { TailoredResume } from '../ai/extraction.js';
+import type { JobExtraction, TailoredResume } from '../ai/extraction.js';
 import { editBody } from './resume.controller.js';
 import { resumeContentSchema } from './resume-content.js';
-import { editProblem, toContent } from './resume.service.js';
+import { askedLanguages, editProblem, toContent } from './resume.service.js';
 
+const fact = (id: number, kind: string, text: string, about = '') => ({
+  id,
+  kind,
+  text,
+  about,
+  skills: [],
+});
 const facts = [
-  { id: 1, kind: 'role', text: 'Frontend Team Lead, Revuze', skills: [] },
-  { id: 2, kind: 'role', text: 'Senior Frontend Engineer, Getty', skills: [] },
-  { id: 3, kind: 'achievement', text: 'Cut the pipeline', skills: [] },
-  { id: 4, kind: 'project', text: 'Component library', skills: [] },
-  { id: 5, kind: 'education', text: 'MSc Computer Science', skills: [] },
+  fact(1, 'role', 'Frontend Team Lead, Revuze', ' Revuze is an AI platform. '),
+  fact(2, 'role', 'Senior Frontend Engineer, Getty'),
+  fact(3, 'achievement', 'Cut the pipeline'),
+  fact(4, 'project', 'Component library'),
+  fact(5, 'education', 'BSc Computer Engineering, Chernihiv, 2012–2016'),
+  fact(6, 'education', 'MSc Project Management, Kyiv, 2016–2018'),
+  fact(7, 'language', 'Ukrainian, English, Polish'),
 ];
 
-const content = toContent(example.resume as TailoredResume);
+const extraction: JobExtraction = {
+  role_family: 'frontend',
+  level: ['senior'],
+  work_mode: 'remote',
+  allowed_countries: [],
+  allowed_regions: ['EU'],
+  salary: null,
+  must_have: [['Angular'], ['English']],
+  nice_to_have: [],
+  summary: 'Senior Angular role.',
+};
+const job = { title: 'Senior Angular Developer', extraction };
+
+const content = toContent(example.resume as TailoredResume, facts, job);
 
 describe('toContent', () => {
   it('turns the model answer into a valid stored resume, sources kept', () => {
@@ -23,9 +45,23 @@ describe('toContent', () => {
       company: 'Revuze',
       bullets: [{ factIds: [3] }],
     });
-    expect(content.other).toEqual([
-      { kind: 'education', text: 'MSc Computer Science, 2012', factId: 5 },
+  });
+
+  it('keeps the skill groups, and every skill in their order', () => {
+    expect(content.skillGroups).toEqual([
+      { name: 'Frontend', skills: ['React', 'Angular'] },
+      { name: 'Testing', skills: ['Playwright'] },
     ]);
+    expect(content.skills).toEqual(['React', 'Angular', 'Playwright']);
+  });
+
+  it('copies each project and my education from the profile as written', () => {
+    expect(content.experience.map((e) => e.about)).toEqual([
+      'Revuze is an AI platform.',
+      '',
+    ]);
+    // The latest degree first, as my CV lists them; no languages
+    expect(content.other.map((o) => o.factId)).toEqual([6, 5]);
   });
 });
 
@@ -33,8 +69,34 @@ it('keeps a section the model left without a title editable', () => {
   const r = structuredClone(example.resume) as TailoredResume;
   r.experience[0].title = '';
   expect(
-    editBody.safeParse({ basedOnId: 1, content: toContent(r) }).success,
+    editBody.safeParse({ basedOnId: 1, content: toContent(r, facts, job) })
+      .success,
   ).toBe(true);
+});
+
+describe('languages', () => {
+  it('are left out when the job asks for none, or only for English', () => {
+    expect(askedLanguages(job)).toEqual([]);
+    expect(content.languages).toBeUndefined();
+  });
+
+  it('are listed when the job asks for one I speak', () => {
+    const polish = {
+      title: 'Frontend Developer',
+      extraction: { ...extraction, nice_to_have: [['Polish']] },
+    };
+    expect(askedLanguages(polish)).toEqual(['Polish']);
+    const r = toContent(example.resume as TailoredResume, facts, polish);
+    expect(r.languages).toEqual([
+      { text: 'Ukrainian, English, Polish', factId: 7 },
+    ]);
+    // German I don't speak: nothing to list
+    const german = { ...polish, title: 'Frontend Developer (German C1)' };
+    expect(
+      toContent(example.resume as TailoredResume, facts.slice(0, 6), german)
+        .languages,
+    ).toBeUndefined();
+  });
 });
 
 describe('editProblem', () => {
@@ -47,7 +109,7 @@ describe('editProblem', () => {
 
   it('refuses a fact my profile no longer holds', () => {
     expect(editProblem(content, facts.slice(0, 4))).toMatch(
-      /Facts 5 are no longer/,
+      /Facts 6, 5 are no longer/,
     );
   });
 

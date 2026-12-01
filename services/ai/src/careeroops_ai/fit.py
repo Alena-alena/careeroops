@@ -40,6 +40,9 @@ class ProfileFact(Strict):
     id: int
     kind: FactKind
     text: str = Field(max_length=2_000)
+    # A role's project or company, as I describe it (resumes print it as
+    # written); empty for other kinds
+    about: str = Field(default="", max_length=1_000)
     skills: list[str] = Field(default_factory=list, max_length=30)
 
 
@@ -193,6 +196,12 @@ def user_message(request: AssessFitRequest) -> str:
         "\n".join(
             f"- [id {f.id}] [{f.kind}] {clean(f.text)}"
             + (f" (skills: {clean(', '.join(f.skills))})" if f.skills else "")
+            # On its own line, so a fact line stays one fact
+            + (
+                f"\n  About the project: {clean(' '.join(f.about.split()))}"
+                if f.about.strip()
+                else ""
+            )
             for f in request.facts
         )
         or "(none)"
