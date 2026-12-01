@@ -14,9 +14,13 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useRadar } from '@/hooks/use-radar'
 import { duration, nextRunAt, syncedAt } from '@/lib/format'
 import { radarProblem, runTone, syncNewSources, type RadarLatest } from '@/lib/radar'
-import { fetchImport, fetchSources, importKey, sourcesKey } from '@/lib/sources'
+import { fetchImport, fetchSources, importKey, sourcesKey, type Source } from '@/lib/sources'
 import { CARD } from '@/lib/styles'
 import { cn } from '@/lib/utils'
+
+// Added in the last half hour and not read yet: its first sync is on its
+// way. An older unread one is left to the radar, not polled for forever
+const freshUnread = (s: Source) => !s.paused && !s.lastRun && Date.now() - new Date(s.createdAt).getTime() < 30 * 60_000
 
 export function SourcesPage() {
   const radar = useRadar()
@@ -28,9 +32,7 @@ export function SourcesPage() {
     // Sources not read yet are being read in the background right after
     // they were added: polled too, until each has its first sync
     refetchInterval: (query) =>
-      radar.running || query.state.data?.some((s) => s.lastRun?.status === 'running' || (!s.paused && !s.lastRun))
-        ? 3_000
-        : false,
+      radar.running || query.state.data?.some((s) => s.lastRun?.status === 'running' || freshUnread(s)) ? 3_000 : false,
   })
   // Sources added before the first sync started on adding (or while the
   // API was down) are read when the page opens
