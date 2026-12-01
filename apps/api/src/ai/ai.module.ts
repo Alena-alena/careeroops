@@ -26,6 +26,13 @@ import { FitService } from './fit.service.js';
     FitRepository,
     FitService,
   ],
-  exports: [AiService, AiRepository, ExtractionService, FitService],
+  // FitRepository: ResumeModule loads a job and the profile the same way
+  exports: [
+    AiService,
+    AiRepository,
+    ExtractionService,
+    FitService,
+    FitRepository,
+  ],
 })
 export class AiModule {}

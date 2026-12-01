@@ -11,6 +11,8 @@ import {
   llmErrorSchema,
   type ParseCvResponse,
   parseCvResponseSchema,
+  type TailorResumeResponse,
+  tailorResumeResponseSchema,
   type Usage,
   usageSchema,
 } from './extraction.js';
@@ -168,6 +170,45 @@ export class AiClient {
 
   // How my confirmed profile fits one job, or with dryRun only what that
   // would cost. The job goes as the model already read it (its extraction)
+  // A resume for one job from my facts (S2), or with dryRun only what that
+  // would cost. The same input as assess-fit: the job as read, my facts,
+  // skills and target roles; never my name or contact (decision 012)
+  async tailorResume(
+    input: FitInput,
+    promptVersion?: string,
+  ): Promise<TailorResumeResponse> {
+    const json = await this.post('/v1/tailor-resume', {
+      title: cut(input.title, FIT_LIMITS.title),
+      company:
+        input.company == null ? null : cut(input.company, FIT_LIMITS.title),
+      extraction: input.extraction,
+      facts: input.facts.map((f) => ({
+        id: f.id,
+        kind: f.kind,
+        text: cut(f.text, FIT_LIMITS.factText),
+        skills: f.skills,
+      })),
+      skills: input.skills,
+      target_roles: input.targetRoles.map((r) => ({
+        title: cut(r.title, FIT_LIMITS.title),
+        level: r.level ? cut(r.level, FIT_LIMITS.roleLevel) : null,
+      })),
+      dry_run: input.dryRun,
+      ...(promptVersion ? { prompt_version: promptVersion } : {}),
+    });
+    const parsed = tailorResumeResponseSchema.safeParse(json);
+    if (!parsed.success) {
+      const spent = usageSchema.safeParse(json);
+      const issue = parsed.error.issues[0];
+      throw new AiError(
+        'ai_bad_response',
+        `tailor-resume answered outside the contract: ${issue ? `${issue.path.join('.')}: ${issue.message}` : ''}`,
+        spent.success ? toSpent(spent.data) : undefined,
+      );
+    }
+    return parsed.data;
+  }
+
   // `promptVersion`: another prompt than the service's current one; only
   // the fit eval passes it, to compare versions on the jobs I rated
   async assessFit(
