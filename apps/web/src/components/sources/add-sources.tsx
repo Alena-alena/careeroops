@@ -166,8 +166,8 @@ type Outcome = { ok: true } | { ok: false; message: string }
 export function AddSources({ onClose }: { onClose?: () => void }) {
   const queryClient = useQueryClient()
   const [text, setText] = useState('')
-  // The lines the results belong to: changing a link hides stale results
-  // (blank lines and spaces around links don't count as a change)
+  // The last check's results. The box empties once a check is done, so the
+  // results stay until the next check replaces them, whatever is typed
   const [checked, setChecked] = useState<{ key: string; items: BatchItem[] } | null>(null)
   // Ticked rows by line index; found rows start ticked
   const [selected, setSelected] = useState<Record<number, boolean>>({})
@@ -190,7 +190,7 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
   const lines = toLines(text)
   // Hidden while a list runs: a re-check of the same text would otherwise
   // show last time's rows under the new progress
-  const results = !background && checked?.key === lines.join('\n') ? checked.items : null
+  const results = !background && checked ? checked.items : null
 
   // A list checked in the background: its lines back in the box (after a
   // reload, or while it runs), and its results in the table once done, with
@@ -201,7 +201,8 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
       if (!text) setText(latest.links.join('\n'))
     } else if (latest.items) {
       setShownBatch(latest.batch.id)
-      setText(latest.links.join('\n'))
+      // Done: the box empties for the next list, as after a check here
+      setText('')
       setChecked({ key: latest.links.join('\n'), items: latest.items })
       setSelected(preselect(latest.items))
       setOutcomes({})
@@ -235,6 +236,8 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
       setSelected(preselect(items))
       setOutcomes({})
       setShow('all')
+      // The lines are in the results now: the box is free for the next list
+      setText('')
     },
   })
 
@@ -275,14 +278,15 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
   }
   const checkError = check.error ?? startBackground.error
   const addedCount = Object.values(outcomes).filter((o) => o.ok).length
-  const count = (status: BatchItem['status']) => results?.filter((r) => r.status === status).length ?? 0
-  const ready = count('found')
+
   // Ready rows not added yet: what "Select all ready" ticks
   const readyIndices = results?.flatMap((item, i) => (item.status === 'found' && !outcomes[i]?.ok ? [i] : [])) ?? []
-  const shown =
-    results
-      ?.map((item, i) => [item, i] as const)
-      .filter(([item]) => show === 'all' || (show === 'ready') === (item.status === 'found')) ?? []
+  // Added rows leave the results: they are in the list of sources now
+  const left = results?.map((item, i) => [item, i] as const).filter(([, i]) => !outcomes[i]?.ok) ?? []
+  const leftReady = left.filter(([item]) => item.status === 'found').length
+  // The summary under the table counts what is left too
+  const count = (status: BatchItem['status']) => left.filter(([r]) => r.status === status).length
+  const shown = left.filter(([item]) => show === 'all' || (show === 'ready') === (item.status === 'found'))
 
   return (
     <section id="add-sources" className={CARD} aria-labelledby="add-sources-title">
@@ -307,12 +311,13 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
       <Textarea
         id="links"
         rows={5}
+        // A long list scrolls inside the box instead of stretching the page
         value={text}
         onChange={(e) => setText(e.target.value)}
         disabled={busy}
         aria-describedby="links-estimate"
         placeholder={'For example:\nhttps://job-boards.greenhouse.io/netlify\nLinear\nn8n.io'}
-        className="rounded-[9px] bg-card px-3 py-2 font-mono text-[13px]"
+        className="max-h-56 overflow-y-auto rounded-[9px] bg-card px-3 py-2 font-mono text-[13px]"
       />
       <div className="flex items-center justify-between gap-4">
         <span
@@ -327,9 +332,9 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
           disabled={busy || lines.length === 0 || lines.length > BACKGROUND_MAX}
           onClick={runCheck}
         >
-          <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Checking…</>, 'Check again', 'Check']}>
+          <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Checking…</>, 'Check']}>
             {(check.isPending || background) && <Loader2 className="animate-spin" aria-hidden />}
-            {check.isPending || background ? 'Checking…' : results ? 'Check again' : 'Check'}
+            {check.isPending || background ? 'Checking…' : 'Check'}
           </StableLabel>
         </Button>
       </div>
@@ -369,9 +374,9 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
             <div className={SEG} role="group" aria-label="Show rows">
               {(
                 [
-                  ['all', `All ${results.length}`],
-                  ['ready', `Ready ${ready}`],
-                  ['problems', `Needs a look ${results.length - ready}`],
+                  ['all', `All ${left.length}`],
+                  ['ready', `Ready ${leftReady}`],
+                  ['problems', `Needs a look ${left.length - leftReady}`],
                 ] as const
               ).map(([key, label]) => (
                 <button
@@ -385,7 +390,7 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
                 </button>
               ))}
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <Button
                 variant="link"
                 disabled={busy || readyIndices.length === 0}
@@ -396,11 +401,27 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
               <Button variant="link" disabled={busy || chosen.length === 0} onClick={() => setSelected({})}>
                 Clear selection
               </Button>
+              {/* Above the rows, not under them: with a long list the
+                  actions stay in view while the table scrolls */}
+              <Button disabled={busy || chosen.length === 0} onClick={() => add.mutate(chosen)}>
+                {/* Room for a spinner and a three-digit count, so ticking rows
+                    doesn't resize the button */}
+                <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Add 888 sources</>]}>
+                  {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
+                  {`Add ${chosen.length} ${chosen.length === 1 ? 'source' : 'sources'}`}
+                </StableLabel>
+              </Button>
             </div>
           </div>
-          <div className="overflow-hidden rounded-lg border">
+          {addedCount > 0 && (
+            <p role="status" className="-mt-1 text-sm text-ok">
+              ✓ {addedCount} {addedCount === 1 ? 'source is' : 'sources are'} on the radar now, in the list below
+            </p>
+          )}
+          {/* A long list scrolls in its own box under a header that stays */}
+          <div className="max-h-[420px] overflow-auto rounded-lg border">
             <Table className="min-w-[600px] table-fixed">
-              <TableHeader>
+              <TableHeader className="sticky top-0 z-10 bg-card">
                 <TableRow>
                   <TableHead className="w-10">
                     <span className="sr-only">Add</span>
@@ -414,7 +435,7 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
                 {shown.length === 0 && (
                   <TableRow>
                     <TableCell colSpan={4} className="text-faint">
-                      Nothing in this view.
+                      {left.length === 0 ? 'Every source was added. Paste the next list above.' : 'Nothing in this view.'}
                     </TableCell>
                   </TableRow>
                 )}
@@ -456,24 +477,11 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
               </TableBody>
             </Table>
           </div>
-          <div className="flex items-center justify-between gap-4">
-            <span className="text-sm text-muted-foreground">
-              {SUMMARY.filter(([status]) => count(status) > 0)
-                .map(([status, words]) => `${count(status)} ${words}`)
-                .join(' · ')}
-              {addedCount > 0 && `. Added ${addedCount}.`}
-            </span>
-            <Button disabled={busy || chosen.length === 0} onClick={() => add.mutate(chosen)}>
-              {/* Room for a spinner and a three-digit count, so ticking rows
-                  doesn't resize the button */}
-              <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Add 888 sources</>]}>
-                {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
-                {chosen.length === 0 && addedCount > 0
-                  ? 'Added'
-                  : `Add ${chosen.length} ${chosen.length === 1 ? 'source' : 'sources'}`}
-              </StableLabel>
-            </Button>
-          </div>
+          <span className="text-sm text-muted-foreground">
+            {SUMMARY.filter(([status]) => count(status) > 0)
+              .map(([status, words]) => `${count(status)} ${words}`)
+              .join(' · ')}
+          </span>
         </>
       )}
 
