@@ -120,7 +120,9 @@ export function Aggregators({ sources }: { sources: Source[] }) {
   const error = check.error ?? add.error ?? addPreset.error ?? wish.error ?? request.error
 
   return (
-    <section className={CARD}>
+    // More room between its parts (on the radar, ready searches, your own,
+    // other sites) than inside them, so each reads as its own group
+    <section className={cn(CARD, 'gap-6')}>
       <div className="flex flex-col gap-1">
         <h2 className="text-[17px]">Searches on job sites</h2>
         <p className="text-sm text-muted-foreground">
