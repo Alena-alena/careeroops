@@ -5,6 +5,7 @@ import type { Pool } from 'pg';
 import { connectTestDb, resetTestDb } from '../../test/test-db.js';
 import type { Db } from '../db/db.module.js';
 import {
+  applications,
   companies,
   exchangeRates,
   jobExtractions,
@@ -26,6 +27,7 @@ const all: FeedFilters = {
   new: false,
   closed: 'hide',
   notInterested: 'show',
+  setAside: 'show',
 };
 
 const input: ProfileInput = {
@@ -136,6 +138,30 @@ describe('MatchingService (database)', () => {
       role: null,
       filteredBy: 'role',
     });
+  });
+
+  it('keeps the jobs a rule set aside out of the feed when asked', async () => {
+    const fits = await addJob('fits');
+    const us = await addJob('us', { locationRaw: 'Remote · US only' });
+    const sales = await addJob('sales', { title: 'Account Executive' });
+    const applied = await addJob('applied', { title: 'Sales Engineer' });
+    await db.insert(applications).values({ jobId: applied, status: 'applied' });
+    await profiles.save(input, 0);
+    await service.refresh();
+
+    const ids = async (f: Partial<FeedFilters>) =>
+      (await feed.feed({ ...all, ...f }, undefined, 10))
+        .map((j) => j.id)
+        .sort((a, b) => a - b);
+    // A job I marked stays, whatever a rule says
+    expect(await ids({ setAside: 'hide' })).toEqual(
+      [fits, applied].sort((a, b) => a - b),
+    );
+    expect(await ids({ setAside: 'show' })).toEqual(
+      [fits, us, sales, applied].sort((a, b) => a - b),
+    );
+    // Asking for "Outside your countries" shows them all the same
+    expect(await ids({ setAside: 'hide', location: 'no' })).toEqual([us]);
   });
 
   it('recounts after a profile save, and leaves unchanged rows alone', async () => {

@@ -167,8 +167,11 @@ export function FilterBar({ filters, onChange, facets, restored }: Props) {
 
         <FilterPill
           label="Location"
-          value={LOCATIONS.find(([v]) => v === filters.location)?.[1]}
-          onClear={() => set({ location: null })}
+          value={
+            LOCATIONS.find(([v]) => v === filters.location)?.[1] ??
+            (filters.hideSetAside ? undefined : 'incl. set aside')
+          }
+          onClear={() => set({ location: null, hideSetAside: true })}
         >
           <Options label="Location">
             {[[null, 'Any location'] as const, ...LOCATIONS].map(([value, label]) => (
@@ -195,6 +198,15 @@ export function FilterBar({ filters, onChange, facets, restored }: Props) {
             ) : (
               'Read by code from the job’s location line against the countries in your profile.'
             )}
+          </Hint>
+          <Toggle
+            label="Hide jobs set aside"
+            on={filters.hideSetAside}
+            onChange={(hideSetAside) => set({ hideSetAside })}
+          />
+          <Hint>
+            On by default: jobs outside your countries or none of your target roles stay out of the feed. A job you
+            marked stays. Picking “Doesn’t fit” above shows those anyway.
           </Hint>
         </FilterPill>
 

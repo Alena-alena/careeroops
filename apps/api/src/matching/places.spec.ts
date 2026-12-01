@@ -45,6 +45,17 @@ describe('locationFit', () => {
     expect(locationFit(raw, mine)).toBe('unclear');
   });
 
+  it.each([
+    ['a US city and state code', 'Foster City, CA'],
+    ['Washington with a comma', 'Washington, DC'],
+    ['a US state by name', 'Remote - California'],
+    ['a Gulf country', 'Doha, Qatar'],
+    ['an Asian country', 'Taipei, Taiwan'],
+    ['an Indian city', 'Gurugram'],
+  ])('reads %s as a place that isn’t mine', (_, raw) => {
+    expect(locationFit(raw, mine)).toBe('no');
+  });
+
   it('does not read ordinary words as places', () => {
     // "us" and "eu" in lower case, "Austin" inside no word, "Georgia" unknown
     expect(locationFit('Join us, remote', mine)).toBe('unclear');

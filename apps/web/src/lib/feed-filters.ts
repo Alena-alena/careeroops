@@ -21,6 +21,8 @@ export type FeedFilters = {
   closed: ClosedFilter
   // Jobs I marked Not interested stay hidden unless I turn this off
   hideSkipped: boolean
+  // So do jobs a rule set aside: outside my countries, none of my roles
+  hideSetAside: boolean
   // The location label against my countries
   location: LocationFit | null
   // From the model's reading (M6)
@@ -42,6 +44,7 @@ export const BLANK: FeedFilters = {
   fresh: false,
   closed: 'hide',
   hideSkipped: true,
+  hideSetAside: true,
   location: null,
   role: [],
   level: [],
@@ -84,6 +87,7 @@ export function toSearch(f: FeedFilters): URLSearchParams {
   if (f.fresh) p.set('new', '1')
   if (f.closed !== 'hide') p.set('closed', f.closed)
   if (!f.hideSkipped) p.set('skipped', 'show')
+  if (!f.hideSetAside) p.set('aside', 'show')
   if (f.location) p.set('location', f.location)
   for (const r of f.role) p.append('role', r)
   for (const l of f.level) p.append('level', l)
@@ -109,6 +113,7 @@ export function fromSearch(p: URLSearchParams): FeedFilters {
     // '1' is the older link for include
     closed: p.get('closed') === 'only' ? 'only' : p.get('closed') === 'include' || p.get('closed') === '1' ? 'include' : 'hide',
     hideSkipped: p.get('skipped') !== 'show',
+    hideSetAside: p.get('aside') !== 'show',
     location: pick(LOCATION_VALUES, p.get('location')),
     role: [...new Set(p.getAll('role'))].filter((v): v is RoleFamily => ROLE_VALUES.includes(v as RoleFamily)),
     level: [...new Set(p.getAll('level'))].filter((v): v is Level => LEVEL_VALUES.includes(v as Level)),
@@ -131,6 +136,7 @@ export function toApiParams(f: FeedFilters): URLSearchParams {
   if (f.fresh) p.set('new', 'true')
   if (f.closed !== 'hide') p.set('closed', f.closed)
   if (f.hideSkipped) p.set('notInterested', 'hide')
+  if (f.hideSetAside) p.set('setAside', 'hide')
   if (f.location) p.set('location', f.location)
   for (const r of f.role) p.append('role', r)
   for (const l of f.level) p.append('level', l)
@@ -152,6 +158,7 @@ export function activeCount(f: FeedFilters): number {
     (f.fresh ? 1 : 0) +
     (f.closed !== 'hide' ? 1 : 0) +
     (f.hideSkipped ? 0 : 1) +
+    (f.hideSetAside ? 0 : 1) +
     (f.location ? 1 : 0) +
     f.role.length +
     f.level.length +

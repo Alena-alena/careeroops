@@ -24,6 +24,7 @@ const all: FeedFilters = {
   new: false,
   closed: 'hide',
   notInterested: 'show',
+  setAside: 'show',
 };
 
 // The feed's filters on the model's reading (M6): role, level, work format,

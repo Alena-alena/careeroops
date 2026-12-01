@@ -41,6 +41,9 @@ export const feedFilters = z.object({
   // Jobs I marked Not interested stay out of the way unless asked for. The
   // web app sends hide by default; the API's own default changes nothing.
   notInterested: z.enum(['hide', 'show']).default('show'),
+  // Jobs a rule set aside (outside my countries, none of my roles: M5)
+  // likewise: the web app sends hide by default, and a job I marked stays
+  setAside: z.enum(['hide', 'show']).default('show'),
   posted: z.enum(['1d', '7d', '30d']).optional(),
   // Only jobs that the last successful sync of their source brought in
   new: z

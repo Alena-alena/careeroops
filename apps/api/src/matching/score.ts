@@ -61,7 +61,11 @@ export type MatchJob = {
 // rules): every row counted by an older version is counted again
 // 2: the model's reading refines the location, work format and pay (M6)
 // 3: "Baltic States" and "Baltic countries" read as the Baltics
-export const MATCHER_VERSION = 3;
+// 4: an office or hybrid job fits only in a country of mine it names; a
+//    country the model names that the list doesn't know is not mine; more
+//    countries, US states and cities; a frontend framework in a title
+//    ("Angular Developer") is a frontend role
+export const MATCHER_VERSION = 4;
 
 const WEIGHT = { skills: 70, location: 15, workMode: 15 };
 
@@ -93,6 +97,34 @@ function countriesOf(facts: JobFacts): string[] {
   ];
 }
 
+// A name the model put among the countries that may be a country: not a
+// stray word for no place ("Remote", "Anywhere", "N/A")
+const namesCountry = (name: string) =>
+  name.trim() !== '' &&
+  !/^(remote|anywhere|global|worldwide|any|none|n\/?a|not stated|unspecified)$/i.test(
+    name.trim(),
+  );
+
+// An office or hybrid job against my countries: fits when it names one of
+// them as a country (the model's countries, the location line's places that
+// are countries), no when it names other places, unclear when nothing names
+// a place and the model hasn't read it yet
+function onSite(
+  job: MatchJob,
+  facts: JobFacts | null,
+  myCountries: string[],
+): LocationFit {
+  const named = [
+    ...(facts?.allowedCountries ?? []).flatMap((c) => placesIn(c)),
+    ...(job.locationRaw ? placesIn(job.locationRaw) : []),
+  ];
+  const countries = named.filter((p) => !p.region).flatMap((p) => p.countries);
+  const mine = new Set(myCountries);
+  if (countries.some((c) => mine.has(c))) return 'fits';
+  if (named.length || facts?.allowedCountries.some(namesCountry)) return 'no';
+  return facts ? 'no' : 'unclear';
+}
+
 // Builds the scorer once for a profile; it then scores any number of jobs
 export function matcher(profile: MatchProfile): (job: MatchJob) => Match {
   const levels = new Map(profile.skills.map((s) => [s.name, s.level]));
@@ -112,13 +144,30 @@ export function matcher(profile: MatchProfile): (job: MatchJob) => Match {
     // Otherwise (none named, "Remote" alone) the location line decides.
     const aiPlaces = facts ? countriesOf(facts) : [];
     const placesByAi = aiPlaces.length > 0;
-    const location = placesByAi
-      ? countriesFit(aiPlaces, profile.countries)
-      : locationFit(job.locationRaw, profile.countries);
     const modeByAi = facts !== null && facts.workMode !== 'unstated';
     const workMode = modeByAi
       ? (facts.workMode as WorkMode)
       : workModeOf(job.title, job.locationRaw);
+    let location = placesByAi
+      ? countriesFit(aiPlaces, profile.countries)
+      : locationFit(job.locationRaw, profile.countries);
+    // The model named countries, none of them one we know ("Kuwait" before
+    // the list had it), and the location line names nothing either: those
+    // are countries all the same, and none of them is mine
+    if (
+      location === 'unclear' &&
+      facts?.allowedCountries.some(namesCountry) &&
+      !placesByAi
+    ) {
+      location = 'no';
+    }
+    // In an office, some days or every day, I must live there: a region
+    // ("EMEA", "Europe") is no promise for an office in London, so only a
+    // country of mine the job names counts. Read by the model and naming
+    // no place at all, it can't be one of mine either
+    if (location !== null && (workMode === 'hybrid' || workMode === 'office')) {
+      location = onSite(job, facts, profile.countries);
+    }
     const role = matchRole(job.title, profile.roles);
     const salary = facts?.salary ? perYear(facts.salary) : null;
 
