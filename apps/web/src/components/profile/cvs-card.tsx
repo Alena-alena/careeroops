@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ExternalLink, FileText, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { IconTip } from '@/components/icon-tip'
 import { StableLabel } from '@/components/stable-label'
 import { Button } from '@/components/ui/button'
 import { AnalyseCvDialog } from '@/components/profile/analyse-cv-dialog'
@@ -178,12 +179,12 @@ export function CvsCard() {
                 <Sparkles className="size-3.5" aria-hidden /> Read with AI
               </button>
               <div className="flex gap-1">
-                <a className={cn(ICON_BTN, 'no-underline')} href={cvFileUrl(cv.id)} target="_blank" rel="noreferrer" aria-label={`Open ${cv.filename}`} title="Open">
+                <IconTip label="Open the file"><a className={cn(ICON_BTN, 'no-underline')} href={cvFileUrl(cv.id)} target="_blank" rel="noreferrer" aria-label={`Open ${cv.filename}`}>
                   <ExternalLink className="size-4" aria-hidden />
-                </a>
-                <button type="button" className={cn(ICON_BTN, 'hover:text-bad')} onClick={() => setRemoving(cv)} aria-label={`Remove ${cv.filename}`} title="Remove">
+                </a></IconTip>
+                <IconTip label="Remove this CV"><button type="button" className={cn(ICON_BTN, 'hover:text-bad')} onClick={() => setRemoving(cv)} aria-label={`Remove ${cv.filename}`}>
                   <Trash2 className="size-4" aria-hidden />
-                </button>
+                </button></IconTip>
               </div>
             </div>
           ))}

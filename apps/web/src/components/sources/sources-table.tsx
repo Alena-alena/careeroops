@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Loader2, RefreshCw, Search, Trash2 } from 'lucide-react'
+import { IconTip } from '@/components/icon-tip'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -150,9 +151,13 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
         </div>
         <div className="flex shrink-0 items-center gap-3">
           <label className="flex items-center gap-2 text-[13px] text-muted-foreground">
-            {/* The tip is on the switch itself, so a screen reader hears it */}
+            {/* The tooltip's trigger is a span around the switch: on the switch
+                itself it overwrote data-state, which draws it on or off, so
+                the thumb jumped about. A screen reader gets the tip through
+                aria-describedby */}
             <Tooltip>
               <TooltipTrigger asChild>
+                <span className="inline-flex">
                 <Switch
                   checked={!source.paused}
                   disabled={pause.isPending}
@@ -161,16 +166,22 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
                     pause.mutate(!on)
                   }}
                   aria-label={`Watch ${name}`}
+                  aria-describedby={`watch-tip-${source.id}`}
                 />
+                </span>
               </TooltipTrigger>
               <TooltipContent className="max-w-64">
                 Turn off to pause: the radar skips it and its jobs stay in the feed as they were.
               </TooltipContent>
             </Tooltip>
+            <span id={`watch-tip-${source.id}`} className="sr-only">
+              Turn off to pause: the radar skips it and its jobs stay in the feed as they were.
+            </span>
             <span className="w-[52px]">{source.paused ? 'Paused' : 'Watching'}</span>
           </label>
           {/* Icon buttons, as for edit and remove elsewhere */}
           <div className="flex gap-1">
+            <IconTip label="Sync now: read this board again">
             <button
               type="button"
               className={cn(ICON_BTN, 'disabled:opacity-40')}
@@ -180,19 +191,20 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
                 sync.mutate()
               }}
               aria-label={`Sync ${name} now`}
-              title="Sync now"
             >
               <RefreshCw className={cn('size-4', sync.isPending && 'animate-spin')} aria-hidden />
             </button>
+            </IconTip>
+            <IconTip label="Delete this source">
             <button
               type="button"
               className={cn(ICON_BTN, 'hover:text-bad')}
               onClick={() => setConfirming(true)}
               aria-label={`Delete ${name}`}
-              title="Delete"
             >
               <Trash2 className="size-4" aria-hidden />
             </button>
+            </IconTip>
           </div>
         </div>
       </div>
