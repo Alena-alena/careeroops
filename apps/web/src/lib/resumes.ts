@@ -1,0 +1,50 @@
+import { api } from '@/lib/api'
+import type { FitEstimate } from '@/lib/jobs'
+
+// Same shapes as the API: apps/api/src/resume/resume-content.ts and
+// resumes.repository.ts. Every line that says something about me carries
+// the ids of the profile facts it comes from.
+export type GroundedLine = { text: string; factIds: number[] }
+export type ResumeRole = {
+  roleFactId: number
+  title: string
+  company: string
+  dates: string
+  bullets: GroundedLine[]
+}
+export type ResumeOther = { kind: 'education' | 'certification' | 'language'; text: string; factId: number }
+export type ResumeContent = {
+  headline: string
+  summary: GroundedLine
+  experience: ResumeRole[]
+  skills: string[]
+  other: ResumeOther[]
+}
+
+export type ResumeVersion = {
+  id: number
+  version: number
+  source: 'ai' | 'edit'
+  basedOnId: number | null
+  profileVersion: number
+  // My profile changed since this version was made
+  stale: boolean
+  model: string | null
+  promptVersion: string | null
+  createdAt: string
+}
+export type Resume = ResumeVersion & { jobId: number; content: ResumeContent }
+
+export const resumesKey = (jobId: number) => ['resumes', jobId] as const
+export const resumeKey = (id: number) => ['resume', id] as const
+
+export const fetchResumes = (jobId: number) =>
+  api<{ running: boolean; versions: ResumeVersion[] }>(`/jobs/${jobId}/resumes`)
+export const fetchResume = (id: number) => api<Resume>(`/resumes/${id}`)
+// What tailoring would cost (no model call), and tailoring now
+export const estimateResume = (jobId: number) =>
+  api<FitEstimate>(`/jobs/${jobId}/resumes/tailor?dryRun=true`, { method: 'POST' })
+export const tailorResume = (jobId: number) => api<Resume>(`/jobs/${jobId}/resumes/tailor`, { method: 'POST' })
+// My edit, saved as the next version
+export const saveResumeEdit = (jobId: number, basedOnId: number, content: ResumeContent) =>
+  api<Resume>(`/jobs/${jobId}/resumes`, { method: 'POST', body: { basedOnId, content } })

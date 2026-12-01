@@ -7,6 +7,7 @@ import { SentWith, StatusButtons } from '@/components/jobs/status-buttons'
 import { PageTitle } from '@/components/page-title'
 import { AsksFor } from '@/components/jobs/asks-for'
 import { HowYouFit } from '@/components/jobs/how-you-fit'
+import { ResumeCard } from '@/components/jobs/resume-card'
 import { MustHaves, MyVerdict, VerdictPill } from '@/components/jobs/verdict'
 import { BelowMinPill, FitScore, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { Logo } from '@/components/jobs/job-card'
@@ -269,6 +270,7 @@ export function JobPage() {
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="flex min-w-0 flex-col gap-4">
         <HowYouFit job={j} facts={profile.data?.facts ?? []} />
+        {profile.data && <ResumeCard job={j} facts={profile.data.facts} />}
         <AsksFor job={j} />
         <section className={CARD}>
           <div className="flex items-center gap-2">

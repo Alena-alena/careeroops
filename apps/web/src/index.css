@@ -237,3 +237,42 @@
   background-repeat: no-repeat;
   background-position: right 14px center;
 }
+
+/* A resume's printed copy (resume-card.tsx): hidden on screen; printed, it
+   is the only thing on the page, on white A4 with the app's fonts */
+#resume-print {
+  display: none;
+}
+@media print {
+  @page {
+    size: A4;
+    margin: 16mm 16mm 18mm;
+  }
+  body > :not(#resume-print) {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+  }
+  #resume-print {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    color: #111;
+    font-size: 10.5pt;
+    line-height: 1.45;
+  }
+  #resume-print * {
+    color: #111 !important;
+  }
+  #resume-print a {
+    text-decoration: none;
+  }
+  #resume-print h4 {
+    border-color: #bbb;
+  }
+  #resume-print .resume-role {
+    break-inside: avoid;
+    margin-bottom: 6px;
+  }
+}
