@@ -52,7 +52,10 @@ export const skillGroupSchema = z.object({
 export const resumeContentSchema = z.object({
   // The line under my name, for this job ("Senior Frontend Engineer")
   headline: z.string().trim().max(160),
-  summary: groundedLineSchema,
+  // Three or four sentences: longer than a bullet
+  summary: groundedLineSchema.extend({
+    text: z.string().trim().min(1).max(1_000),
+  }),
   experience: z.array(experienceSchema).max(15),
   // "Frontend: TypeScript, Angular…", the job's first (absent in resumes
   // made before 2 Dec 2026, which have only the flat list)

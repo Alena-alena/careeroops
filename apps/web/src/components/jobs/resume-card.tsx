@@ -392,7 +392,7 @@ function Editor({
       <Field label="Summary" sources={<SourceNote ids={draft.summary.factIds} byId={byId} />}>
         <textarea
           className={cn(INPUT, 'min-h-[84px] resize-y')}
-          maxLength={600}
+          maxLength={1000}
           value={draft.summary.text}
           onChange={(e) => edit((d) => void (d.summary.text = e.target.value))}
         />

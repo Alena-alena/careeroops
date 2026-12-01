@@ -215,7 +215,8 @@ const resumeLineSchema = z.strictObject({
 
 export const tailoredResumeSchema = z.strictObject({
   headline: z.string().min(1).max(160),
-  summary: resumeLineSchema,
+  // Three or four sentences: longer than a bullet (resume.py SummaryLine)
+  summary: resumeLineSchema.extend({ text: z.string().min(1).max(800) }),
   // "Frontend: TypeScript, Angular…", as my CV's Technical Skills
   skill_groups: z
     .array(
