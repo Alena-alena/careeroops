@@ -6,7 +6,11 @@ const basic = (user: string, password: string) =>
   `Basic ${Buffer.from(`${user}:${password}`).toString('base64')}`;
 
 // Runs the gate on one request: whether it let it through, and the reply
-function run(path: string, authorization?: string) {
+function run(
+  path: string,
+  authorization?: string,
+  extra: { method?: string; headers?: Record<string, string> } = {},
+) {
   const res = {
     status: vi.fn().mockReturnThis(),
     set: vi.fn().mockReturnThis(),
@@ -14,7 +18,11 @@ function run(path: string, authorization?: string) {
   };
   const next = vi.fn() as NextFunction;
   passwordGate('a-long-demo-password')(
-    { path, headers: { authorization } } as Request,
+    {
+      path,
+      method: extra.method ?? 'GET',
+      headers: { authorization, host: 'demo.example', ...extra.headers },
+    } as unknown as Request,
     res as unknown as Response,
     next,
   );
@@ -47,6 +55,27 @@ describe('passwordGate', () => {
         'Basic realm="CareerOops", charset="UTF-8"',
       );
     }
+  });
+
+  it('accepts a change only from the app itself, not another site (CSRF)', () => {
+    const auth = basic('u', 'a-long-demo-password');
+    const post = (headers: Record<string, string>) =>
+      run('/api/sources', auth, { method: 'POST', headers });
+    expect(post({ 'sec-fetch-site': 'same-origin' }).passed).toBe(true);
+    expect(post({ origin: 'https://demo.example' }).passed).toBe(true);
+    expect(post({}).passed).toBe(true); // curl: no browser, no remembered password
+    const cross = post({
+      'sec-fetch-site': 'cross-site',
+      origin: 'https://evil.example',
+    });
+    expect(cross.passed).toBe(false);
+    expect(cross.res.status).toHaveBeenCalledWith(403);
+    expect(post({ origin: 'https://evil.example' }).passed).toBe(false);
+    // Reading stays open: the browser keeps another site from seeing the answer
+    expect(
+      run('/api/profile', auth, { headers: { 'sec-fetch-site': 'cross-site' } })
+        .passed,
+    ).toBe(true);
   });
 
   it('leaves the health check open, for the host to call', () => {

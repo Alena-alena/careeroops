@@ -19,19 +19,51 @@ export function passwordGate(password: string) {
     if (OPEN_PATHS.has(req.path)) return next();
     const given = passwordFrom(req.headers.authorization);
     if (
-      given &&
-      given.length === expected.length &&
-      timingSafeEqual(given, expected)
-    )
-      return next();
-    res
-      .status(401)
-      .set('WWW-Authenticate', 'Basic realm="CareerOops", charset="UTF-8"')
-      .json({
-        code: 'password_required',
-        message: 'This copy of CareerOops is private.',
-      });
+      !given ||
+      given.length !== expected.length ||
+      !timingSafeEqual(given, expected)
+    ) {
+      res
+        .status(401)
+        .set('WWW-Authenticate', 'Basic realm="CareerOops", charset="UTF-8"')
+        .json({
+          code: 'password_required',
+          message: 'This copy of CareerOops is private.',
+        });
+      return;
+    }
+    // The browser sends a remembered password with requests other sites
+    // make too, so a change (POST, PUT, DELETE…) must come from this app
+    // itself: a form on another page can't delete a source here (CSRF)
+    if (!SAFE_METHODS.has(req.method) && !sameOrigin(req)) {
+      res
+        .status(403)
+        .json({
+          code: 'cross_site',
+          message: 'Changes are accepted only from the app itself.',
+        });
+      return;
+    }
+    next();
   };
+}
+
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+// Same origin by the browser's own word: Sec-Fetch-Site when it sends it,
+// otherwise Origin against the Host the request came to. A request with
+// neither (curl, a script) is not a browser and carries no stolen password
+function sameOrigin(req: Request): boolean {
+  const site = req.headers['sec-fetch-site'];
+  if (typeof site === 'string')
+    return site === 'same-origin' || site === 'none';
+  const origin = req.headers.origin;
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === req.headers.host;
+  } catch {
+    return false;
+  }
 }
 
 function passwordFrom(header: string | undefined): Buffer | null {
