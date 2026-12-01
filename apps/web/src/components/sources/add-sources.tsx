@@ -103,14 +103,14 @@ function describe(
   }
 }
 
-const SUMMARY: [BatchItem['status'], string][] = [
-  ['found', 'ready to add'],
-  ['duplicate', 'already on the radar'],
-  ['repeat', 'repeated in the list'],
-  ['unsupported', 'not supported'],
-  ['aggregator', 'not supported yet'],
-  ['not_found', 'not found'],
-  ['unavailable', 'no answer'],
+const SUMMARY: [BatchItem['status'], string, Tone][] = [
+  ['found', 'ready to add', 'ok'],
+  ['duplicate', 'already on the radar', 'secondary'],
+  ['repeat', 'repeated in the list', 'secondary'],
+  ['unsupported', 'not supported', 'warn'],
+  ['aggregator', 'not supported yet', 'warn'],
+  ['not_found', 'not found', 'bad'],
+  ['unavailable', 'no answer', 'warn'],
 ]
 
 // The prototype's tip
@@ -440,7 +440,6 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
                     {/* Every ready row at once, or none: half-ticked when some are.
                         Only where there are ready rows to tick (not under
                         Needs a look) */}
-                    {shown.some(([item]) => item.status === 'found') && (
                     <Checkbox
                       checked={
                         readyIndices.length > 0 && readyIndices.every((i) => selected[i])
@@ -449,23 +448,22 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
                             ? 'indeterminate'
                             : false
                       }
-                      disabled={busy || readyIndices.length === 0}
+                      // Under Needs a look there is nothing here to tick
+                      disabled={busy || readyIndices.length === 0 || !shown.some(([item]) => item.status === 'found')}
                       onCheckedChange={(on) =>
                         setSelected(on === true ? Object.fromEntries(readyIndices.map((i) => [i, true])) : {})
                       }
                       aria-label="Select every ready source"
                     />
-                    )}
                   </TableHead>
-                  <TableHead>Link</TableHead>
-                  <TableHead className="w-[104px]">System</TableHead>
-                  <TableHead className="w-[45%]">Result</TableHead>
+                  <TableHead>What you pasted</TableHead>
+                  <TableHead className="w-[48%]">Result</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {shown.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-faint">
+                    <TableCell colSpan={3} className="py-4 text-muted-foreground">
                       {left.length === 0 ? 'Every source was added. Paste the next list above.' : 'Nothing in this view.'}
                     </TableCell>
                   </TableRow>
@@ -474,36 +472,42 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
                   const [label, tone, detail, tip] = describe(item, sources)
                   const outcome = outcomes[i]
                   return (
-                    <TableRow key={i}>
-                      <TableCell>
-                        {item.status === 'found' && (
-                          <Checkbox
-                            checked={!!selected[i]}
-                            disabled={busy || outcome?.ok}
-                            onCheckedChange={(on) => setSelected((prev) => ({ ...prev, [i]: on === true }))}
-                            aria-label={`Add ${item.companyName}`}
-                          />
-                        )}
+                    <TableRow key={i} className={cn(item.status !== 'found' && 'bg-muted/30')}>
+                      <TableCell className="py-3 align-top">
+                        {/* Every row has its box, so the rows line up; only a
+                            ready board can be ticked */}
+                        <Checkbox
+                          checked={item.status === 'found' && !!selected[i]}
+                          disabled={item.status !== 'found' || busy || outcome?.ok}
+                          onCheckedChange={(on) => setSelected((prev) => ({ ...prev, [i]: on === true }))}
+                          aria-label={item.status === 'found' ? `Add ${item.companyName}` : `${item.link}: ${label}, can’t be added`}
+                        />
                       </TableCell>
-                      <TableCell className="font-mono text-xs break-all whitespace-normal">{item.link}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {'provider' in item && item.provider ? PROVIDER_NAME[item.provider] : '—'}
+                      <TableCell className="py-3 align-top whitespace-normal">
+                        <div className="flex flex-col gap-0.5">
+                          <span className="text-[13.5px] break-all text-foreground">{item.link}</span>
+                          {'provider' in item && item.provider && (
+                            <span className="text-[12.5px] text-muted-foreground">{PROVIDER_NAME[item.provider]}</span>
+                          )}
+                        </div>
                       </TableCell>
-                      <TableCell className="whitespace-normal">
-                        {outcome ? (
-                          <>
-                            <Badge variant={outcome.ok ? 'ok' : 'bad'}>{outcome.ok ? 'Added' : 'Not added'}</Badge>
-                            {!outcome.ok && <div className="text-xs text-faint">{outcome.message}</div>}
-                          </>
-                        ) : (
-                          <>
-                            <span className="inline-flex items-center gap-1.5">
-                              <Badge variant={tone}>{label}</Badge>
-                              {tip && <InfoTip label={`About “${label}”`}>{tip}</InfoTip>}
-                            </span>
-                            {detail && <div className="text-xs text-faint">{detail}</div>}
-                          </>
-                        )}
+                      <TableCell className="py-3 align-top whitespace-normal">
+                        <div className="flex flex-col items-start gap-1">
+                          {outcome ? (
+                            <>
+                              <Badge variant={outcome.ok ? 'ok' : 'bad'}>{outcome.ok ? 'Added' : 'Not added'}</Badge>
+                              {!outcome.ok && <span className="text-[12.5px] text-muted-foreground">{outcome.message}</span>}
+                            </>
+                          ) : (
+                            <>
+                              <span className="inline-flex items-center gap-1.5">
+                                <Badge variant={tone}>{label}</Badge>
+                                {tip && <InfoTip label={`About “${label}”`}>{tip}</InfoTip>}
+                              </span>
+                              {detail && <span className="text-[12.5px] text-muted-foreground">{detail}</span>}
+                            </>
+                          )}
+                        </div>
                       </TableCell>
                     </TableRow>
                   )
@@ -511,22 +515,31 @@ export function AddSources({ onClose }: { onClose?: () => void }) {
               </TableBody>
             </Table>
           </div>
-          {/* Under the rows, after choosing them: the summary on the left,
-              the one action on the right */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-sm text-muted-foreground">
-              {SUMMARY.filter(([status]) => count(status) > 0)
-                .map(([status, words]) => `${count(status)} ${words}`)
-                .join(' · ')}
-            </span>
-              <Button disabled={busy || chosen.length === 0} onClick={() => add.mutate(chosen)}>
-                {/* Room for a spinner and a three-digit count, so ticking rows
-                    doesn't resize the button */}
-                <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Add 888 sources</>]}>
-                  {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
-                  {`Add ${chosen.length} ${chosen.length === 1 ? 'source' : 'sources'}`}
-                </StableLabel>
-              </Button>
+          {/* Under the rows, after choosing them: what the check found, as
+              counts in the colours of their rows, and the one action */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border bg-muted/40 px-4 py-3">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <b className="text-sm font-semibold">
+                {count('found') > 0
+                  ? `${chosen.length} of ${count('found')} ready ${count('found') === 1 ? 'board' : 'boards'} ticked`
+                  : 'Nothing ready to add'}
+              </b>
+              <div className="flex flex-wrap gap-1.5">
+                {SUMMARY.filter(([status]) => count(status) > 0).map(([status, words, tone]) => (
+                  <Badge key={status} variant={tone}>
+                    {count(status)} {words}
+                  </Badge>
+                ))}
+              </div>
+            </div>
+            <Button disabled={busy || chosen.length === 0} onClick={() => add.mutate(chosen)}>
+              {/* Room for a spinner and a three-digit count, so ticking rows
+                  doesn't resize the button */}
+              <StableLabel variants={[<><Loader2 className="animate-spin" aria-hidden />Add 888 sources</>]}>
+                {add.isPending && <Loader2 className="animate-spin" aria-hidden />}
+                {`Add ${chosen.length} ${chosen.length === 1 ? 'source' : 'sources'}`}
+              </StableLabel>
+            </Button>
           </div>
         </>
       )}

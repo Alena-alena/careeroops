@@ -57,17 +57,17 @@ export function JobCard({ job }: { job: JobListItem }) {
         )}
       </div>
       {/* Exceptions only, as in the prototype: a pill appears when something is off */}
-      {/* A location that doesn't fit always comes with the location rule's
-          note, which says so: the pill is for an unclear one */}
-      {(job.closedAt || match?.location === 'unclear' || match?.belowMin) && (
+      {/* The exceptions as pills on one line: closed, a location that is
+          off or unclear, a role that is none of mine, pay below my minimum */}
+      {(job.closedAt || (match && (match.location === 'unclear' || match.location === 'no' || match.filteredBy === 'role' || match.belowMin))) && (
         <div className="flex flex-wrap gap-2">
           {job.closedAt && <span className={cn(PILL, 'bg-bad-bg text-bad')}>Closed {formatDate(job.closedAt)}</span>}
-          {match?.location === 'unclear' && <LocationPill match={match} />}
+          {match && <LocationPill match={match} />}
+          {match && <RuleNote job={job} match={match} />}
           {match && <BelowMinPill match={match} />}
         </div>
       )}
       {match?.salary && <PayLine match={match} />}
-      {match && <RuleNote job={job} match={match} />}
       {fit && <AiSummary fit={fit} />}
       {fit && <MustHaves fit={fit} />}
       {fit && <RateVerdict jobId={job.id} fit={fit} />}

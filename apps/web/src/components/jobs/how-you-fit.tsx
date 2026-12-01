@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Loader2 } from 'lucide-react'
+import { FileSearch, Loader2, Sparkles, UserRound } from 'lucide-react'
+import { EmptyState } from '@/components/empty-state'
 import { Link } from 'react-router'
 import { InfoTip } from '@/components/info-tip'
 import { AiCallButton } from '@/components/jobs/ai-call-button'
@@ -62,28 +63,29 @@ function Body({ job, state, facts }: { job: JobDetail; state: AssessmentState; f
   switch (state.status) {
     case 'unavailable':
       return state.reason === 'no_facts' ? (
-        <p className="text-muted-foreground">
-          Not assessed: your profile has no facts yet, and an assessment cites them as evidence.{' '}
-          <Link to="/profile" className="text-primary">
-            Add facts or read a CV
-          </Link>
-          .
-        </p>
+        <EmptyState
+          ai
+          icon={UserRound}
+          title="No facts to judge from yet"
+          action={
+            <Link to="/profile" className="text-primary">
+              Add facts or read a CV
+            </Link>
+          }
+        >
+          An assessment cites your profile facts as evidence, and your profile has none yet.
+        </EmptyState>
       ) : (
-        <p className="text-muted-foreground">
-          Not assessed yet: the AI judges the fit from its reading of the posting, and this one isn’t read. New jobs
-          that pass your title filter are read after each sync.
-        </p>
+        <EmptyState ai icon={FileSearch} title="Not assessed yet">
+          The AI judges the fit from its reading of the posting, and this one isn’t read. New jobs that pass your title
+          filter are read after each sync.
+        </EmptyState>
       )
     case 'none':
       return (
-        <>
-          <p className="text-muted-foreground">
-            Not assessed yet. New jobs that pass your rules are assessed after they are read; this one can be assessed
-            now.
-          </p>
-          <AssessButton job={job} label="Assess fit" />
-        </>
+        <EmptyState ai icon={Sparkles} title="Not assessed yet" action={<AssessButton job={job} label="Assess fit" />}>
+          New jobs that pass your rules are assessed after they are read; this one can be assessed now.
+        </EmptyState>
       )
     case 'running':
       return (

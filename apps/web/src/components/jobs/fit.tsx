@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { formatDate, formatRange } from '@/lib/format'
-import type { FitVerdict, JobListItem, Match } from '@/lib/jobs'
+import { formatDate, formatRange, workScope } from '@/lib/format'
+import { MapPin } from 'lucide-react'
+import { IconTip } from '@/components/icon-tip'
+import type { FitVerdict, JobDetail, JobListItem, Match } from '@/lib/jobs'
 import { CHIP, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
@@ -45,20 +47,58 @@ export function LocationPill({ match }: { match: Match }) {
   return null
 }
 
-// Why a rule set the job aside
+// Why a rule set the job aside, as a pill beside the location. The
+// location rule already shows as "Outside your countries"; this names the
+// role rule, the other one, and what setting a job aside means
 export function RuleNote({ job, match }: { job: JobListItem; match: Match }) {
-  if (!match.filteredBy) return null
+  if (match.filteredBy !== 'role') return null
   return (
-    // One quiet line: the card already recedes, this only says why
-    <p className="flex items-center gap-1.5 text-[12.5px] text-faint">
-      <Funnel />
-      <span>
-        <span className="font-semibold">Filtered by a rule:</span>{' '}
-        {match.filteredBy === 'location'
-          ? `${job.locationRaw ?? 'its location'} is none of the countries in your profile.`
-          : `“${job.title}” is none of your target roles.`}
+    <IconTip
+      label={`“${job.title}” matches none of your target roles, so it stays out of Worth applying and the AI doesn’t assess it on its own. Target roles are in your profile.`}
+    >
+      <span tabIndex={0} className={cn(PILL, 'cursor-help bg-warn-bg text-warn')}>
+        Not one of your target roles
       </span>
-    </p>
+    </IconTip>
+  )
+}
+
+// The job page's location: which of my countries fits and from where the
+// job can be done ("Poland fits · remote, EU"), or why it doesn't
+export function LocationLine({
+  job,
+  match,
+  countries,
+}: {
+  job: Pick<JobListItem, 'locationRaw'> & { reading?: JobDetail['reading'] }
+  match: Match
+  countries: string[]
+}) {
+  if (!match.location) return null
+  const scope = workScope(job)
+  const r = job.reading?.data
+  const named = [...(r?.allowed_countries ?? []), ...(job.locationRaw?.split(' · ')[1]?.split(', ') ?? [])].map((c) =>
+    c.toLowerCase(),
+  )
+  const mine = countries.filter((c) => named.includes(c.toLowerCase()))
+  const label =
+    match.location === 'fits'
+      ? `${(mine.length ? mine : countries.length === 1 ? countries : []).join(', ') || 'Location'} fits`
+      : match.location === 'no'
+        ? 'Outside your countries'
+        : 'Location unclear'
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 font-medium',
+        match.location === 'fits' ? 'text-ok' : match.location === 'no' ? 'text-bad' : 'text-warn',
+      )}
+      title={job.locationRaw ?? undefined}
+    >
+      <MapPin className="size-3.5" aria-hidden />
+      {label}
+      {scope && <span className="font-normal text-muted-foreground">· {scope}</span>}
+    </span>
   )
 }
 
@@ -113,25 +153,6 @@ export function SkillsRow({ match, assessed }: { match: Match; assessed?: boolea
         </button>
       )}
     </div>
-  )
-}
-
-function Funnel() {
-  return (
-    <svg
-      className="shrink-0"
-      width="13"
-      height="13"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden
-    >
-      <path d="M3 5h18l-7 8v6l-4 2v-8z" />
-    </svg>
   )
 }
 

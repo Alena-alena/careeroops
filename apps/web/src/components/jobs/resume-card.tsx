@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, Pencil, Printer, X } from 'lucide-react'
+import { FileText, Loader2, Pencil, Printer, UserRound, X } from 'lucide-react'
+import { EmptyState } from '@/components/empty-state'
 import { Link } from 'react-router'
 import { AiCallButton } from '@/components/jobs/ai-call-button'
 import { aiCallError } from '@/lib/ai-errors'
@@ -88,19 +89,23 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
   // them, no new version (the ones written stay shown)
   const canWrite = Boolean(job.reading) && facts.length > 0
   const whyNot = !job.reading ? (
-    <p className="text-muted-foreground">
+    <EmptyState ai icon={FileText} title="No resume yet">
       A resume is written to the AI’s reading of the posting, and this one isn’t read yet.
-    </p>
+    </EmptyState>
   ) : (
-    <p className="text-muted-foreground">
-      A resume is written from your profile facts, and there are none yet.{' '}
-      <Link to="/profile" className="text-primary">
-        Add facts or read a CV
-      </Link>
-      .
-    </p>
+    <EmptyState
+      ai
+      icon={UserRound}
+      title="No facts to write from yet"
+      action={
+        <Link to="/profile" className="text-primary">
+          Add facts or read a CV
+        </Link>
+      }
+    >
+      A resume is written from your profile facts only, and there are none yet.
+    </EmptyState>
   )
-
   return (
     <section className={cn(CARD, AI_CARD)} aria-labelledby="resume-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -152,13 +157,10 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
         ) : !canWrite ? (
           whyNot
         ) : (
-          <>
-            <p className="text-muted-foreground">
-              No resume for this job yet. The AI picks and rewords your facts for what this posting asks, and invents
-              nothing.
-            </p>
-            {write('Write a resume')}
-          </>
+          <EmptyState ai icon={FileText} title="No resume for this job yet" action={write('Write a resume')}>
+            The AI picks and rewords your profile facts for what this posting asks, and invents nothing. Every line
+            shows the facts it comes from.
+          </EmptyState>
         )
       ) : (
         <>
