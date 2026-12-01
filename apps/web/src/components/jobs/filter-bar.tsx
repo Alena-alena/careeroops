@@ -23,12 +23,14 @@ type Props = {
   onChange: (next: FeedFilters) => void
   // Undefined while the counts load: the bar works, the numbers wait
   facets: Facets | undefined
+  // The filters came back from the last visit (useFeedFilters)
+  restored?: boolean
 }
 
 // The prototype's sticky filter panel (.fsticky): search and quick filters,
 // then a row of filter pills with popovers and "N of M jobs". Quick filters
 // set the same state the popovers do, so the two always agree.
-export function FilterBar({ filters, onChange, facets }: Props) {
+export function FilterBar({ filters, onChange, facets, restored }: Props) {
   const set = (patch: Partial<FeedFilters>) => onChange({ ...filters, ...patch })
   // A status with no jobs has no row in the facet: that is 0, not unknown
   const statusCount = (value: string) =>
@@ -326,6 +328,9 @@ export function FilterBar({ filters, onChange, facets }: Props) {
 
         {/* The prototype's .fcount */}
         <span className="ml-auto text-[13px] whitespace-nowrap text-muted-foreground" aria-live="polite">
+          {/* Filters that came back from the last visit: said once, until
+              the next change, so a short list isn't a surprise */}
+          {restored && <span className="text-warn">Filters from your last visit · </span>}
           {facets && (
             <span className="tabular-nums">
               {facets.matching} of {facets.all} jobs
@@ -415,7 +420,8 @@ function SearchBox({ value, onChange }: { value: string; onChange: (q: string) =
   )
 }
 
-// The prototype's .qf: dashed while off, filled with the accent while on
+// The prototype's .qf: a plain outline while off, filled with the accent
+// while on (not dashed: dashed is for a place to drop a file)
 function Quick({
   on,
   count,
@@ -439,7 +445,7 @@ function Quick({
         'rounded-[8px] border px-2.5 py-[5px] text-[13px] whitespace-nowrap',
         on
           ? 'border-primary bg-primary font-semibold text-primary-foreground'
-          : 'border-dashed border-faint bg-transparent text-muted-foreground hover:border-solid hover:text-foreground',
+          : 'border-border bg-card text-muted-foreground hover:border-faint hover:text-foreground',
       )}
     >
       {/* Turned on, the label gets a ✓ and bold type; that width is kept

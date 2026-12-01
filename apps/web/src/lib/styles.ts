@@ -6,8 +6,9 @@
 // .card: radius 12px (--radius), 18px 20px padding, 12px between its parts
 export const CARD = 'flex flex-col gap-3 rounded-lg border bg-card px-5 py-[18px]'
 // .card.fit-low: closed jobs and the ones I skipped recede. White like any
-// card (a grey one melted into the page), told apart by a dashed edge
-export const CARD_LOW = 'border-dashed border-faint/45 bg-card'
+// card (a grey one melted into the page), faded until hovered; no dashed
+// edge, which reads as a place to drop a file
+export const CARD_LOW = 'bg-card opacity-70 transition-opacity hover:opacity-100 focus-within:opacity-100'
 
 // A quiet icon button: an action on a row, shown without a frame
 export const ICON_BTN = 'grid size-8 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground'
@@ -47,7 +48,8 @@ export const INPUT =
 export const SELECT = `${INPUT} select-field pr-9`
 
 // .linkbtn
-export const LINK_BTN = 'text-[12.5px] font-medium text-primary disabled:opacity-50'
+// min-h-6: a 24px target, however small the text
+export const LINK_BTN = 'inline-flex min-h-6 items-center text-[12.5px] font-medium text-primary disabled:opacity-50'
 
 // Tabs: a row of words over a line, the picked one underlined. Used to
 // show one part of a list (facts by kind, suggestions, check results); the

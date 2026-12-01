@@ -43,7 +43,7 @@ export function JobCard({ job }: { job: JobListItem }) {
             {job.title}
           </Link>
           {/* A size under the title, so the title leads */}
-          <span className="text-[13px] text-muted-foreground">
+          <span className="text-[13px] text-muted-foreground" title={formatDate(job.postedAt ?? job.firstSeenAt)}>
             {[job.company.name, shortLocation(job.locationRaw), posted].filter(Boolean).join(' · ')}
           </span>
         </div>
@@ -88,7 +88,7 @@ export function JobCard({ job }: { job: JobListItem }) {
         <span className="text-[12.5px] whitespace-nowrap text-faint">
           {via ? (
             original && (
-              <a href={original} target="_blank" rel="noreferrer" className="text-primary">
+              <a href={original} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center text-primary">
                 via {via} ↗
               </a>
             )
@@ -97,7 +97,7 @@ export function JobCard({ job }: { job: JobListItem }) {
               {job.provider && `via ${PROVIDER_NAME[job.provider]}`}
               {job.provider && original && ' · '}
               {original && (
-                <a href={original} target="_blank" rel="noreferrer" className="text-primary">
+                <a href={original} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center text-primary">
                   Original posting ↗
                 </a>
               )}

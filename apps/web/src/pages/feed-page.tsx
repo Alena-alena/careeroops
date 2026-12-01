@@ -20,7 +20,7 @@ import { BTN, BTN_ON, CARD } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 export function FeedPage() {
-  const [filters, setFilters] = useFeedFilters()
+  const [filters, setFilters, restored] = useFeedFilters()
   const params = toApiParams(filters)
   // The key holds the query string: other filters are another list in the
   // cache, and coming back to these is instant
@@ -95,7 +95,7 @@ export function FeedPage() {
         </section>
       ) : (
         <>
-          <FilterBar filters={filters} onChange={setFilters} facets={facets.data} />
+          <FilterBar filters={filters} onChange={setFilters} facets={facets.data} restored={restored} />
           {feed.isPending ? (
             <div className="flex flex-col gap-3.5" aria-label="Loading jobs">
               {[0, 1, 2].map((i) => (
