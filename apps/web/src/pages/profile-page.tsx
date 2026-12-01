@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Loader2 } from 'lucide-react'
+import { Check, Loader2, Pencil, Trash2 } from 'lucide-react'
 import { useBlocker } from 'react-router'
 import { PageTitle } from '@/components/page-title'
 import { CompletenessCard } from '@/components/profile/completeness-card'
@@ -9,7 +9,6 @@ import { SuggestionsCard } from '@/components/profile/suggestions-card'
 import { Button } from '@/components/ui/button'
 import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ApiError } from '@/lib/api'
 import {
   completeness,
@@ -31,7 +30,7 @@ import {
   type TargetRole,
 } from '@/lib/profile'
 import { jobsKey } from '@/lib/jobs'
-import { BTN, BTN_ON, BTN_PLAIN, BTN_SM, CARD, CHIP, INPUT, SELECT } from '@/lib/styles'
+import { BTN, BTN_ON, BTN_PLAIN, BTN_SM, CARD, CHIP, ICON_BTN, INPUT, PILL, SELECT } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The same key as the API's skillKey: case, spaces, dots, hyphens don't
@@ -245,42 +244,50 @@ export function ProfilePage() {
           </button>
         </div>
         {p.roles.length ? (
-          <Table className="min-w-[620px]">
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead>Role</TableHead>
-                <TableHead>Level</TableHead>
-                <TableHead>Minimum</TableHead>
-                <TableHead>Target</TableHead>
-                <TableHead>
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {p.roles.map((role, i) => (
-                <TableRow key={i}>
-                  <TableCell className="whitespace-normal">
+          // A list, not a table: the title leads, the level is a pill and the
+          // pay reads as words; a role with no pay offers to add it
+          <ul className="flex flex-col divide-y rounded-[10px] border">
+            {p.roles.map((role, i) => (
+              <li key={i} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+                <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
+                  <div className="flex flex-wrap items-center gap-2">
                     <b className="font-semibold">{role.title}</b>
-                    {role.note && <div className="text-[12.5px] text-faint">{role.note}</div>}
-                  </TableCell>
-                  <TableCell className="whitespace-normal">{role.level}</TableCell>
-                  <TableCell className="tabular-nums">{money(role.minSalary, p.currency)}</TableCell>
-                  <TableCell className="tabular-nums">{money(role.targetSalary, p.currency)}</TableCell>
-                  <TableCell>
-                      <div className="flex justify-end gap-1.5">
-                        <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => setDialog({ type: 'role', index: i })} aria-label={`Edit role ${role.title}`}>
-                          Edit
-                        </button>
-                        <button type="button" className={cn(BTN_SM, BTN_PLAIN)} onClick={() => set({ roles: p.roles.filter((_, j) => j !== i) })} aria-label={`Remove role ${role.title}`}>
-                          Remove
-                        </button>
-                      </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+                    <span className={cn(PILL, 'bg-accent text-primary')}>{role.level}</span>
+                  </div>
+                  {role.note && <span className="text-[12.5px] text-faint">{role.note}</span>}
+                </div>
+                <div className="text-[13px] tabular-nums">
+                  {role.minSalary === null && role.targetSalary === null ? (
+                    <button type="button" className="text-primary hover:underline" onClick={() => setDialog({ type: 'role', index: i })}>
+                      + Add salary
+                    </button>
+                  ) : (
+                    <span className="text-muted-foreground">
+                      {role.minSalary !== null && (
+                        <>
+                          from <b className="font-semibold text-foreground">{money(role.minSalary, p.currency)}</b>
+                        </>
+                      )}
+                      {role.minSalary !== null && role.targetSalary !== null && ' · '}
+                      {role.targetSalary !== null && (
+                        <>
+                          target <b className="font-semibold text-foreground">{money(role.targetSalary, p.currency)}</b>
+                        </>
+                      )}
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-1">
+                  <button type="button" className={ICON_BTN} onClick={() => setDialog({ type: 'role', index: i })} aria-label={`Edit role ${role.title}`} title="Edit">
+                    <Pencil className="size-4" aria-hidden />
+                  </button>
+                  <button type="button" className={cn(ICON_BTN, 'hover:text-bad')} onClick={() => set({ roles: p.roles.filter((_, j) => j !== i) })} aria-label={`Remove role ${role.title}`} title="Remove">
+                    <Trash2 className="size-4" aria-hidden />
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
         ) : (
           <p className="text-muted-foreground">No roles yet. Add the roles you’re looking for.</p>
         )}
