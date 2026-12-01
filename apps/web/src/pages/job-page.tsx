@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { ExternalLink, MapPin, Target } from 'lucide-react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { InfoTip } from '@/components/info-tip'
 import { SentWith, StatusButtons } from '@/components/jobs/status-buttons'
 import { PageTitle } from '@/components/page-title'
 import { AsksFor } from '@/components/jobs/asks-for'
 import { HowYouFit } from '@/components/jobs/how-you-fit'
 import { MustHaves, MyVerdict, VerdictPill } from '@/components/jobs/verdict'
-import { BelowMinPill, FitScore, LocationPill, RuleNote, SkillsRow } from '@/components/jobs/fit'
+import { BelowMinPill, FitScore, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { Logo } from '@/components/jobs/job-card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useSaveApplication } from '@/hooks/use-save-application'
@@ -166,11 +168,22 @@ export function JobPage() {
         </div>
       )}
       <section className={cn(CARD, j.closedAt && CARD_LOW)}>
+        {/* The head: who and what on the left, the fit on the right, as on
+            the feed card; the link to the original as a real button */}
         <div className="flex items-start gap-3.5">
           <Logo name={j.company.name} />
-          <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            {(j.isNew || j.closedAt || j.application?.appliedAt) && (
+              <div className="flex flex-wrap gap-1.5">
+                {j.isNew && <span className={cn(PILL, 'bg-accent text-primary')}>New in the last sync</span>}
+                {j.closedAt && <span className={cn(PILL, 'bg-bad-bg text-bad')}>Closed {formatDate(j.closedAt)}</span>}
+                {j.application?.appliedAt && (
+                  <span className={cn(PILL, 'bg-ok-bg text-ok')}>Applied {formatDate(j.application.appliedAt)}</span>
+                )}
+              </div>
+            )}
             <PageTitle title={shown.title} />
-            <span className="text-muted-foreground">
+            <span className="text-sm text-muted-foreground">
               {[
                 j.company.name,
                 shortLocation(shown.locationRaw),
@@ -178,56 +191,60 @@ export function JobPage() {
               ]
                 .filter(Boolean)
                 .join(' · ')}
-              {original && (
-                <>
-                  {' · '}
-                  <a href={original} target="_blank" rel="noreferrer" className="whitespace-nowrap text-primary">
-                    {via ? `Open on ${via} ↗` : 'Open original posting ↗'}
-                  </a>
-                </>
-              )}
-              {/* One job, one card: the aggregators that list it too, next
-                  to the original's link rather than under the long text */}
-              {j.copies.map((copy) => {
-                const url = safeUrl(copy.applyUrl)
-                return url ? (
-                  <span key={url}>
-                    {' · also on '}
-                    <a href={url} target="_blank" rel="noreferrer" className="whitespace-nowrap text-primary">
-                      {PROVIDER_NAME[copy.provider]} ↗
-                    </a>
-                  </span>
-                ) : null
-              })}
             </span>
-          </div>
-        </div>
-        {(j.isNew || j.closedAt || j.application?.appliedAt) && (
-          <div className="flex flex-wrap gap-2">
-            {j.isNew && <span className={cn(PILL, 'bg-accent text-primary')}>New in the last sync</span>}
-            {j.closedAt && <span className={cn(PILL, 'bg-bad-bg text-bad')}>Closed {formatDate(j.closedAt)}</span>}
-            {j.application?.appliedAt && (
-              <span className={cn(PILL, 'bg-ok-bg text-ok')}>Applied {formatDate(j.application.appliedAt)}</span>
+            {(original || j.copies.length > 0) && (
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
+                {original && (
+                  <a href={original} target="_blank" rel="noreferrer" className={cn(BTN, BTN_SM, 'gap-1.5 border-primary bg-card font-semibold text-primary no-underline hover:bg-accent')}>
+                    <ExternalLink className="size-3.5" aria-hidden />
+                    {via ? `Open on ${via}` : 'Open the original posting'}
+                  </a>
+                )}
+                {/* One job, one card: the aggregators that list it too */}
+                {j.copies.map((copy) => {
+                  const url = safeUrl(copy.applyUrl)
+                  return url ? (
+                    <a key={url} href={url} target="_blank" rel="noreferrer" className="whitespace-nowrap text-primary">
+                      also on {PROVIDER_NAME[copy.provider]} ↗
+                    </a>
+                  ) : null
+                })}
+              </div>
             )}
           </div>
-        )}
-        {/* The prototype's score row: the score, then the location and the
-            target role. Here a fitting location is said too, not only a
-            problem. */}
-        {j.match && (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              <FitScore match={j.match} verdict={j.fit?.verdict} />
+          {(j.match || j.fit) && (
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              {j.match && <FitScore match={j.match} verdict={j.fit?.verdict} />}
               {j.fit && <VerdictPill verdict={j.fit.verdict} stale={j.fit.stale} />}
               {j.fit?.myVerdict && <MyVerdict verdict={j.fit.myVerdict} />}
-              {j.match.location === 'fits' ? (
-                <span className={cn(PILL, 'bg-ok-bg text-ok')}>
-                  {countries.length === 1 ? `${countries[0]}: fits` : 'Location fits'}
+            </div>
+          )}
+        </div>
+        {j.match && (
+          <>
+            {/* Location and role as one quiet line, coloured by whether they fit */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px]">
+              {/* No countries in the profile: no location verdict to show */}
+              {j.match.location && <span
+                className={cn(
+                  'inline-flex items-center gap-1.5',
+                  j.match.location === 'fits' ? 'text-ok' : j.match.location === 'no' ? 'text-bad' : 'text-warn',
+                )}
+              >
+                <MapPin className="size-3.5" aria-hidden />
+                {j.match.location === 'fits'
+                  ? countries.length === 1
+                    ? `${countries[0]}: fits`
+                    : 'Location fits'
+                  : j.match.location === 'no'
+                    ? 'Outside your countries'
+                    : 'Location unclear'}
+              </span>}
+              {j.match.role && (
+                <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                  <Target className="size-3.5" aria-hidden /> Target role: {j.match.role}
                 </span>
-              ) : (
-                <LocationPill match={j.match} />
               )}
-              {j.match.role && <span className={cn(PILL, 'bg-accent text-primary')}>Target role: {j.match.role}</span>}
               <BelowMinPill match={j.match} />
             </div>
             <RuleNote job={j} match={j.match} />
@@ -246,7 +263,15 @@ export function JobPage() {
         <HowYouFit job={j} facts={profile.data?.facts ?? []} />
         <AsksFor job={j} />
         <section className={CARD}>
-          <h2 className="text-[17px]">The posting</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-[17px]">The posting</h2>
+            <InfoTip label="Where this posting comes from">
+              {j.source
+                ? `via ${PROVIDER_NAME[j.source.provider]} · ${boardLabel(j.source)} · `
+                : 'Its source was deleted; kept because you marked it · '}
+              last seen on the board {formatDate(j.lastSeenAt)}
+            </InfoTip>
+          </div>
           {/* Above the text, not under it: a posting is long, and this is
               what the banner points to */}
           {diff && (diff.removed.length > 0 || diff.added.length > 0) && (
@@ -281,17 +306,10 @@ export function JobPage() {
           {shown.descriptionText ? (
             // Plain text from the board: paragraphs and lists kept by the
             // normalizer, shown as text, never as HTML
-            <div className="text-muted-foreground whitespace-pre-wrap">{shown.descriptionText}</div>
+            <div className="whitespace-pre-wrap text-foreground">{shown.descriptionText}</div>
           ) : (
             <p className="text-muted-foreground">The board sent no description for this job.</p>
           )}
-          <p className="text-[12.5px] text-faint">
-            {j.source
-              ? `via ${PROVIDER_NAME[j.source.provider]} · ${boardLabel(j.source)} · `
-              : 'Its source was deleted; kept because you marked it · '}
-
-            last seen on the board {formatDate(j.lastSeenAt)}
-          </p>
         </section>
         </div>
         <NoteCard job={j} />

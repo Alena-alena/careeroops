@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { Link } from 'react-router'
 import { StableLabel } from '@/components/stable-label'
+import { InfoTip } from '@/components/info-tip'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { activeCount, BLANK, CLOSED_FILTERS, isWorthApplying, type FeedFilters } from '@/lib/feed-filters'
 import {
@@ -102,10 +103,10 @@ export function FilterBar({ filters, onChange, facets }: Props) {
               </Option>
             ))}
           </Options>
-          <p className="text-[12.5px] text-faint">
+          <Hint>
             The AI’s latest verdict on how your profile fits the job. New jobs that pass your rules are assessed after
             they are read; “Not assessed” are the rest.
-          </p>
+          </Hint>
         </FilterPill>
 
         <FilterPill label="Role" value={picked(filters.role, ROLE_FAMILIES)} onClear={() => set({ role: [] })}>
@@ -137,8 +138,7 @@ export function FilterBar({ filters, onChange, facets }: Props) {
               </Option>
             ))}
           </Options>
-          <p className="text-[12.5px] text-faint">A “Middle/Senior” posting counts for both levels.</p>
-          <AiNote facets={facets} />
+          <AiNote facets={facets}>A “Middle/Senior” posting counts for both levels. </AiNote>
         </FilterPill>
 
         <FilterPill
@@ -159,9 +159,9 @@ export function FilterBar({ filters, onChange, facets }: Props) {
               </Option>
             ))}
           </Options>
-          <p className="text-[12.5px] text-faint">
+          <Hint>
             As the AI read it from the posting; for a job not read yet, from its title and location line.
-          </p>
+          </Hint>
         </FilterPill>
 
         <FilterPill
@@ -182,7 +182,7 @@ export function FilterBar({ filters, onChange, facets }: Props) {
               </Option>
             ))}
           </Options>
-          <p className="text-[12.5px] text-faint">
+          <Hint link>
             {facets?.locations && !Object.values(facets.locations).some(Boolean) ? (
               <>
                 Name the countries you can work from in your{' '}
@@ -194,7 +194,7 @@ export function FilterBar({ filters, onChange, facets }: Props) {
             ) : (
               'Read by code from the job’s location line against the countries in your profile.'
             )}
-          </p>
+          </Hint>
         </FilterPill>
 
         <FilterPill
@@ -217,14 +217,14 @@ export function FilterBar({ filters, onChange, facets }: Props) {
               </Option>
             ))}
           </Options>
-          <p className="text-[12.5px] text-faint">
+          <Hint link>
             “Not below my minimum” hides only jobs whose pay, in your currency at today’s exchange rate, is under the
             minimum of the matched target role in your{' '}
             <Link to="/profile" className="text-primary">
               profile
             </Link>
             . Jobs that don’t say stay.
-          </p>
+          </Hint>
         </FilterPill>
 
         <FilterPill
@@ -275,9 +275,9 @@ export function FilterBar({ filters, onChange, facets }: Props) {
             on={filters.hideSkipped}
             onChange={(hideSkipped) => set({ hideSkipped })}
           />
-          <p className="text-[12.5px] text-faint">
+          <Hint>
             On by default, so jobs you rejected don’t come back. Picking “Not interested” above shows them anyway.
-          </p>
+          </Hint>
         </FilterPill>
 
         <FilterPill
@@ -305,12 +305,10 @@ export function FilterBar({ filters, onChange, facets }: Props) {
         </FilterPill>
 
         <FilterPill
-          label="More"
-          value={filters.closed === 'hide' ? undefined : filters.closed === 'only' ? 'Only closed' : 'With closed'}
-          separator=" · "
+          label="Closed jobs"
+          value={filters.closed === 'hide' ? undefined : filters.closed === 'only' ? 'only' : 'included'}
           onClear={() => set({ closed: 'hide' })}
         >
-          <span className="text-xs text-faint">Closed jobs</span>
           {/* Three ways, not a toggle: with a couple of closed jobs among
               hundreds, "include" alone looked like nothing happened */}
           <Options label="Closed jobs" radio>
@@ -320,9 +318,9 @@ export function FilterBar({ filters, onChange, facets }: Props) {
               </Option>
             ))}
           </Options>
-          <p className="text-[12.5px] text-faint">
+          <Hint>
             Jobs that left their board. Your status and notes on them are kept.
-          </p>
+          </Hint>
         </FilterPill>
 
         {/* The prototype's .fcount */}
@@ -354,14 +352,29 @@ function picked<T extends string>(values: T[], names: [T, string][]): string | u
 const toggled = <T,>(values: T[], value: T): T[] =>
   values.includes(value) ? values.filter((v) => v !== value) : [...values, value]
 
+// What a filter means, behind a "?" at the bottom of its popover: there
+// when wanted, without a paragraph of grey text in every filter
+function Hint({ link, children }: { link?: boolean; children: ReactNode }) {
+  // A hint with a link stays as text: a link inside a tooltip can't be
+  // reached by keyboard, a screen reader or a finger
+  if (link) return <p className="text-[12.5px] text-faint">{children}</p>
+  return (
+    <div className="flex items-center gap-1.5 pt-0.5 text-[12.5px] text-faint">
+      <InfoTip label="About this filter">{children}</InfoTip>
+      About this filter
+    </div>
+  )
+}
+
 // Under the filters the model's reading feeds: where the values come from,
 // and how much of the feed it has read
-function AiNote({ facets }: { facets: Facets | undefined }) {
+function AiNote({ facets, children }: { facets: Facets | undefined; children?: ReactNode }) {
   return (
-    <p className="text-[12.5px] text-faint">
+    <Hint>
+      {children}
       Read by AI from each posting after a sync. A job not read yet matches none of these.
       {facets?.read !== undefined && ` ${facets.read} read so far.`}
-    </p>
+    </Hint>
   )
 }
 

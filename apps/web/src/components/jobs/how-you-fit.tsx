@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { Link } from 'react-router'
+import { InfoTip } from '@/components/info-tip'
 import { AiMark, VerdictPill } from '@/components/jobs/verdict'
 import { ApiError } from '@/lib/api'
 import { formatDate } from '@/lib/format'
@@ -21,7 +22,7 @@ import {
 } from '@/lib/jobs'
 import type { Fact } from '@/lib/profile'
 import { usd } from '@/lib/suggestions'
-import { BTN, BTN_ON, BTN_SM, CARD, INPUT, LINK_BTN, PILL } from '@/lib/styles'
+import { AI_BTN, AI_CARD, BTN, BTN_ON, BTN_SM, CARD, INPUT, LINK_BTN, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The prototype's "How you fit" block (M7): the AI's verdict on the job
@@ -33,7 +34,7 @@ export function HowYouFit({ job, facts }: { job: JobDetail; facts: Fact[] }) {
   const state = job.assessment
   if (!state) return null
   return (
-    <section className={CARD} aria-labelledby="fit-title">
+    <section className={cn(CARD, AI_CARD)} aria-labelledby="fit-title">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id="fit-title" className="text-[17px]">
           How you fit
@@ -41,6 +42,11 @@ export function HowYouFit({ job, facts }: { job: JobDetail; facts: Fact[] }) {
         {'assessment' in state && state.assessment && (
           <span className="flex items-center gap-2.5">
             <AiMark>AI assessment</AiMark>
+            <InfoTip label="About this assessment">
+              {state.assessment.promptVersion} · {state.assessment.model} · against profile v
+              {state.assessment.profileVersion} · {formatDate(state.assessment.createdAt)}
+              {state.status === 'stale' && ' · outdated'}
+            </InfoTip>
             <VerdictPill verdict={state.assessment.verdict} stale={state.status === 'stale'} />
           </span>
         )}
@@ -106,7 +112,7 @@ function Body({ job, state, facts }: { job: JobDetail; state: AssessmentState; f
                   ? 'Your profile changed after this assessment'
                   : 'The posting changed after this assessment'}
             </b>
-            <span>The verdict may be different now. A new assessment is one more model call.</span>
+            <span className="text-[13px] text-muted-foreground">The verdict may be different now. A new assessment is one more model call.</span>
             <AssessButton job={job} label="Assess again" />
           </div>
           <Assessment job={job} a={state.assessment} facts={facts} />
@@ -168,10 +174,6 @@ function Assessment({ job, a, facts }: { job: JobDetail; a: StoredAssessment; fa
       )}
       {/* Keyed: a re-run is a new assessment, its feedback starts blank */}
       <FeedbackBlock key={a.id} jobId={job.id} a={a} />
-      <p className="text-[12.5px] text-faint">
-        {a.promptVersion} · {a.model} · profile v{a.profileVersion} · {formatDate(a.createdAt)}
-        {job.assessment?.status === 'stale' && ' · outdated'}
-      </p>
     </div>
   )
 }
@@ -371,7 +373,7 @@ function AssessButton({ job, label, quiet }: { job: JobDetail; label: string; qu
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          className={cn(quiet ? cn(BTN, BTN_SM) : cn(BTN, 'border-primary bg-primary text-primary-foreground'), 'self-start')}
+          className={cn(quiet ? cn(BTN, BTN_SM) : cn(BTN, AI_BTN), 'self-start')}
           disabled={running}
           onClick={() => setAsking(true)}
         >
@@ -420,7 +422,7 @@ function AssessButton({ job, label, quiet }: { job: JobDetail; label: string; qu
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
-          className={cn(BTN, 'border-primary bg-primary text-primary-foreground')}
+          className={cn(BTN, AI_BTN)}
           disabled={!e || left <= 0 || running}
           onClick={() => assess.mutate()}
         >
