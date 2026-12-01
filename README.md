@@ -35,7 +35,7 @@ flowchart LR
 - **The model is the last step, not the first.** Each AI feature was built first on a free fake provider with a no-AI baseline, so the numbers below say what the model adds.
 - **Money is capped in code.** Every call is logged with its cost and checked against a monthly budget before it is made; new jobs are read and assessed only up to a limit per sync.
 
-The reasons behind each choice are in [docs/decisions](docs/decisions): [NestJS + Python](docs/decisions/001-nestjs-python.md), [Drizzle](docs/decisions/002-drizzle.md), [the daily radar](docs/decisions/003-daily-radar.md), [Himalayas](docs/decisions/004-himalayas.md), [one job, one card](docs/decisions/005-one-job-one-card.md), [skill matching](docs/decisions/006-skill-matching.md), [file storage](docs/decisions/007-file-storage.md), [the fit score](docs/decisions/008-fit-score.md), [the LLM provider](docs/decisions/009-llm-provider.md) and [EU job boards](docs/decisions/010-eu-ats-feeds.md).
+The reasons behind each choice are in [docs/decisions](docs/decisions): [NestJS + Python](docs/decisions/001-nestjs-python.md), [Drizzle](docs/decisions/002-drizzle.md), [the daily radar](docs/decisions/003-daily-radar.md), [Himalayas](docs/decisions/004-himalayas.md), [one job, one card](docs/decisions/005-one-job-one-card.md), [skill matching](docs/decisions/006-skill-matching.md), [file storage](docs/decisions/007-file-storage.md), [the fit score](docs/decisions/008-fit-score.md), [the LLM provider](docs/decisions/009-llm-provider.md), [EU job boards](docs/decisions/010-eu-ats-feeds.md) and [no hosted copy](docs/decisions/011-local-only.md).
 
 ## The three numbers
 
@@ -46,6 +46,10 @@ The reasons behind each choice are in [docs/decisions](docs/decisions): [NestJS 
 | **Cost per job** | about $0.0011: $0.00035 to read it, $0.00073 to assess it | under $0.01 | the call log, averaged over 402 readings and 125 assessments |
 
 The AI quality page in the app shows all three live, with what to do next for each.
+
+## Seeing it
+
+There is no hosted copy (decision [011](docs/decisions/011-local-only.md)): run it with one command (below), or watch the recorded walkthrough. The script and the story behind the project are in [docs/demo.md](docs/demo.md).
 
 ## Structure
 
