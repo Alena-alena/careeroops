@@ -118,15 +118,18 @@ export function searchWords(boardId: string): string {
   const words = p.get('q') ?? p.get('search') ?? p.get('tag')
   return `“${words?.replaceAll(',', ', ') ?? 'any job'}”`
 }
-export function searchWhere(boardId: string): string {
+// Every job site's search is remote by nature but Arbeitnow's, which is
+// remote only when its search says so
+export function searchWhere(boardId: string, provider?: Provider): string {
   const p = new URLSearchParams(boardId)
+  const remote = provider === 'arbeitnow' ? p.get('remote') === 'true' : p.get('remote') !== 'false'
   const country = p.get('country')
   const category = p.get('category')
   return [
     country ? (COUNTRY_NAMES[country.toUpperCase()] ?? country) : (p.get('geo') ?? p.get('location') ?? 'any country'),
     category ? categoryName(category) : null,
     p.get('seniority')?.replaceAll(',', ', ') ?? null,
-    p.get('remote') === 'false' ? null : 'remote',
+    remote ? 'remote' : null,
   ]
     .filter(Boolean)
     .join(' · ')

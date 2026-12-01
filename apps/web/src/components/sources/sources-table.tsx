@@ -142,7 +142,7 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
             </b>
             <span className="truncate text-[13px] text-muted-foreground" title={boardLabel(source)}>
               {aggregator
-                ? `Job-site search on ${PROVIDER_NAME[source.provider]} · ${searchWhere(source.boardId)}`
+                ? `Job-site search on ${PROVIDER_NAME[source.provider]} · ${searchWhere(source.boardId, source.provider)}`
                 : `Company board on ${PROVIDER_NAME[source.provider]} · ${source.boardId}`}
             </span>
           </div>
@@ -281,7 +281,7 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
     (s) =>
       (kind === 'all' || isSearch(s) === (kind === 'search')) &&
       (!needle ||
-        [s.company.name, s.boardId, PROVIDER_NAME[s.provider], isSearch(s) ? searchWhere(s.boardId) : '']
+        [s.company.name, s.boardId, PROVIDER_NAME[s.provider], isSearch(s) ? searchWhere(s.boardId, s.provider) : '']
           .join(' ')
           .toLowerCase()
           .includes(needle)),
