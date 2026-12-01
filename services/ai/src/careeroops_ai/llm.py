@@ -204,6 +204,14 @@ class LLMClient:
                         f"{MAX_ATTEMPTS} attempts:\n{describe(err)}",
                         usage(attempt),
                     ) from err
+                # Logged: what the model got wrong is what a prompt change
+                # should fix, worth seeing even when the retry succeeds
+                log.warning(
+                    "%s attempt %d refused, retrying: %s",
+                    schema.__name__,
+                    attempt,
+                    describe(err),
+                )
                 # Show the model its own answer and what was wrong with it
                 messages += [
                     {"role": "assistant", "content": answer.text},

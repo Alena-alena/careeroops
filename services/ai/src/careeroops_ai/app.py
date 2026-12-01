@@ -28,6 +28,12 @@ from careeroops_ai.fit import (
 )
 from careeroops_ai.llm import LLMClient, LLMError
 from careeroops_ai.openai_adapter import OpenAIAdapter
+from careeroops_ai.resume import (
+    TailorResumeRequest,
+    TailorResumeResponse,
+    placeholder_resume,
+    tailor_resume,
+)
 from careeroops_ai.settings import Settings, get_settings
 
 app = FastAPI(title="CareerOops AI", version="0.1.0")
@@ -45,6 +51,7 @@ def build_client(settings: Settings) -> LLMClient:
                         "JobExtraction": placeholder_extraction,
                         "CvDraft": placeholder_draft,
                         "FitAssessment": placeholder_assessment,
+                        "TailoredResume": placeholder_resume,
                     }
                 )
             )
@@ -120,6 +127,16 @@ async def parse_cv_route(
     """Read a CV into a draft for the profile, with what the call cost.
     dry_run: read the file and say what the call would cost, without it."""
     return await parse_cv(client, request)
+
+
+@v1.post("/tailor-resume")
+async def tailor_resume_route(
+    request: TailorResumeRequest, client: Annotated[LLMClient, Depends(get_llm_client)]
+) -> TailorResumeResponse:
+    """A resume for one job from my confirmed facts: each bullet with the facts
+    it rests on, every number from them, and what the call cost. My name and
+    contact are not sent. dry_run: say what the call would cost, without it."""
+    return await tailor_resume(client, request)
 
 
 @v1.post("/assess-fit")

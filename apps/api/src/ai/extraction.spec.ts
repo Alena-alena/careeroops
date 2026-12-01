@@ -3,11 +3,14 @@ import { resolve } from 'node:path';
 import { LEVELS, ROLES } from '../eval/baseline.js';
 import example from './extract-job.example.json' with { type: 'json' };
 import fitExample from './assess-fit.example.json' with { type: 'json' };
+import resumeExample from './tailor-resume.example.json' with { type: 'json' };
 import {
   assessFitResponseSchema,
   extractJobResponseSchema,
   jobExtractionSchema,
   parseCvResponseSchema,
+  tailoredResumeSchema,
+  tailorResumeResponseSchema,
 } from './extraction.js';
 import cvExample from './parse-cv.example.json' with { type: 'json' };
 
@@ -42,6 +45,7 @@ describe('the contract with the AI service', () => {
     // The other examples sit next to it, by name
     expect(python).toContain('"parse-cv.example.json"');
     expect(python).toContain('"assess-fit.example.json"');
+    expect(python).toContain('"tailor-resume.example.json"');
   });
 
   it('refuses what the AI service never sends', () => {
@@ -69,5 +73,22 @@ describe('the contract with the AI service', () => {
         true,
       );
     }
+  });
+});
+
+describe('the tailor-resume contract', () => {
+  it('reads the example the Python service is tested against', () => {
+    const parsed = tailorResumeResponseSchema.parse(resumeExample);
+    expect(parsed.resume?.experience[0].bullets[0].fact_ids).toEqual([3]);
+  });
+
+  it('refuses a bullet with no source, and a field the service never sends', () => {
+    const resume = structuredClone(resumeExample.resume);
+    resume.experience[0].bullets[0].fact_ids = [];
+    expect(tailoredResumeSchema.safeParse(resume).success).toBe(false);
+    expect(
+      tailoredResumeSchema.safeParse({ ...resumeExample.resume, name: 'x' })
+        .success,
+    ).toBe(false);
   });
 });

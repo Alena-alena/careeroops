@@ -60,3 +60,26 @@ def test_the_shared_assess_fit_example_is_a_valid_response() -> None:
     # The example's coverage is the one code counts from its list
     assert parsed.assessment is not None
     assert coverage(parsed.assessment) == raw["coverage"]
+
+
+RESUME_EXAMPLE = EXAMPLE.parent / "tailor-resume.example.json"
+
+
+def test_the_shared_tailor_resume_example_is_a_valid_response() -> None:
+    from careeroops_ai.resume import (
+        ResumeLine,
+        ResumeOther,
+        ResumeRole,
+        TailoredResume,
+        TailorResumeResponse,
+    )
+
+    raw = json.loads(RESUME_EXAMPLE.read_text())
+    parsed = TailorResumeResponse.model_validate(raw)
+    assert parsed.model_dump(mode="json") == raw
+    assert set(TailorResumeResponse.model_fields) == set(raw)
+    resume = raw["resume"]
+    assert set(TailoredResume.model_fields) == set(resume)
+    assert set(ResumeLine.model_fields) == set(resume["summary"])
+    assert set(ResumeRole.model_fields) == set(resume["experience"][0])
+    assert set(ResumeOther.model_fields) == set(resume["other"][0])
