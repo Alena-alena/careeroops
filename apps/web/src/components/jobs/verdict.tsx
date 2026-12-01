@@ -47,16 +47,13 @@ export function AiMark({ children }: { children: string }) {
 
 // The prototype's .aisum: the verdict's one-paragraph reason
 export function AiSummary({ fit }: { fit: FitSummary }) {
+  // The feed's short form: two lines with the AI's mark, the whole text on
+  // the job page. Outdated is said once, by the verdict pill
   return (
-    <div className="flex flex-col gap-1 rounded-[10px] border border-ai-line bg-linear-120 from-ai-bg to-card to-90% px-[13px] py-2.5">
-      <AiMark>AI summary</AiMark>
-      <p className="text-[14px] leading-relaxed text-foreground">{fit.summary}</p>
-      {fit.stale && (
-        <p className="text-[12.5px] text-faint">
-          Your profile or the posting changed after this assessment; open the job to assess it again.
-        </p>
-      )}
-    </div>
+    <p className="line-clamp-2 text-[14px] leading-relaxed text-foreground" title={fit.summary}>
+      <Sparkles className="mr-1.5 inline size-3.5 align-[-2px] text-ai" aria-label="AI summary" />
+      {fit.summary}
+    </p>
   )
 }
 

@@ -36,6 +36,7 @@ import {
 } from '@/lib/profile'
 import { jobsKey } from '@/lib/jobs'
 import { BTN, BTN_ON, BTN_PLAIN, BTN_SM, CARD, CHIP, ICON_BTN, INPUT, PILL, SEG, SEG_ITEM, SEG_ON, SELECT } from '@/lib/styles'
+import { syncedAt } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
 // The same key as the API's skillKey: case, spaces, dots, hyphens don't
@@ -145,7 +146,7 @@ export function ProfilePage() {
       // Seen wherever I am on the page: the header's status is out of view
       // once I scroll down
       // One toast, replaced by the next save: steady editing doesn't stack them
-      toast.success('Profile saved', { id: 'profile-saved', description: `Version ${next.version} · the fit of every job is counted again`, duration: 2500 })
+      toast.success('Profile saved', { id: 'profile-saved', description: 'The fit of every job is counted again', duration: 2500 })
       // Every job's fit was counted again for the new version
       void queryClient.invalidateQueries({ queryKey: jobsKey })
     },
@@ -217,7 +218,10 @@ export function ProfilePage() {
           <PageTitle title="Profile" />
           <p className="text-muted-foreground">
             Everything the AI says about you comes from this page.{' '}
-            {fresh ? 'Not set up yet.' : `Profile v${p.version}${complete.missing.length ? '' : ' · complete'}`}
+            {/* When, not a version number: the version is the app's business */}
+            {fresh
+              ? 'Not set up yet.'
+              : `${p.updatedAt ? `Last changed ${syncedAt(p.updatedAt)}` : 'Saved'}${complete.missing.length ? '' : ' · complete'}`}
           </p>
         </div>
         {/* Saved on its own: the status, and a button only when a save failed */}

@@ -28,7 +28,7 @@ export function RateVerdict({ jobId, fit }: { jobId: number; fit: FitSummary }) 
   }
   return (
     <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
-      Does this verdict match yours?
+      Right call?
       <button
         type="button"
         className={cn(BTN_SM, BTN_PLAIN, 'gap-1.5')}

@@ -18,6 +18,23 @@ import { fetchImport, fetchSources, importKey, sourcesKey, type Source } from '@
 import { CARD } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
+// The background list whose results were shown already, in this browser
+const SEEN_IMPORT = 'seen-import-batch'
+function seenImport(id: number): boolean {
+  try {
+    return localStorage.getItem(SEEN_IMPORT) === String(id)
+  } catch {
+    return false
+  }
+}
+function markImportSeen(id: number) {
+  try {
+    localStorage.setItem(SEEN_IMPORT, String(id))
+  } catch {
+    // Private mode: it opens again next time, as before
+  }
+}
+
 // Added in the last half hour and not read yet: its first sync is on its
 // way. An older unread one is left to the radar, not polled for forever
 const freshUnread = (s: Source) => !s.paused && !s.lastRun && Date.now() - new Date(s.createdAt).getTime() < 30 * 60_000
@@ -50,13 +67,18 @@ export function SourcesPage() {
   // once the first source is added and the list is no longer empty.
   const empty = data?.length === 0
   if (empty && !addOpen) setAddOpen(true)
-  // A long list checked in the background, running or with results waiting:
-  // the card opens to show it, once, the way the prototype brings you back
+  // A long list checked in the background: the card opens to show it while
+  // it runs, and once when its results are new. Results already seen don't
+  // reopen it on every visit; they wait inside Add sources
   const imports = useQuery({ queryKey: importKey, queryFn: fetchImport })
   const [importShown, setImportShown] = useState(false)
-  if (imports.data?.batch && !importShown) {
+  const batch = imports.data?.batch
+  if (batch && !importShown) {
     setImportShown(true)
-    setAddOpen(true)
+    if (batch.status === 'running' || !seenImport(batch.id)) {
+      setAddOpen(true)
+      markImportSeen(batch.id)
+    }
   }
 
   return (
@@ -68,8 +90,8 @@ export function SourcesPage() {
           <p className="text-sm text-muted-foreground">
             {/* No next run means the schedule is off (INGEST_CRON=off) */}
             {radar.latest && !radar.latest.nextAt
-              ? 'Company job boards the radar checks when you press Sync all now.'
-              : 'Company job boards the radar checks every day.'}
+              ? 'Company job boards and job-site searches the radar checks when you press Sync all now.'
+              : 'Company job boards and job-site searches the radar checks every day.'}
             {radar.latest && <span className={runTone(radarProblem(radar.latest.run, data))}> {runLine(radar.latest)}</span>}
           </p>
         </div>

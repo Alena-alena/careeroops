@@ -69,9 +69,14 @@ export function JobCard({ job }: { job: JobListItem }) {
       )}
       {match?.salary && <PayLine match={match} />}
       {fit && <AiSummary fit={fit} />}
-      {fit && <MustHaves fit={fit} />}
-      {fit && <RateVerdict jobId={job.id} fit={fit} />}
-      {match && <SkillsRow match={match} assessed={Boolean(fit)} />}
+      {/* The count and the one-click rating on one line */}
+      {fit && (
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <MustHaves fit={fit} />
+          <RateVerdict jobId={job.id} fit={fit} />
+        </div>
+      )}
+      {match && <SkillsRow match={match} assessed={Boolean(fit)} shown={5} />}
       {job.application?.note && (
         <p className="line-clamp-2 border-l-2 pl-3 text-[13px] text-muted-foreground">{job.application.note}</p>
       )}

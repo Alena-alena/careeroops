@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { formatDate, formatRange, workScope } from '@/lib/format'
 import { MapPin } from 'lucide-react'
 import { IconTip } from '@/components/icon-tip'
+import { InfoTip } from '@/components/info-tip'
 import type { FitVerdict, JobDetail, JobListItem, Match } from '@/lib/jobs'
 import { CHIP, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
@@ -109,7 +110,8 @@ const SHOWN = 8
 // main gap marked. Strong is a match, some half of one, learning a gap.
 // `assessed`: the AI's verdict names the main gap (MustHaves), from the
 // whole posting; this row then shows the skills without a second one
-export function SkillsRow({ match, assessed }: { match: Match; assessed?: boolean }) {
+// `shown`: chips before "+N more" (fewer on a feed card)
+export function SkillsRow({ match, assessed, shown = SHOWN }: { match: Match; assessed?: boolean; shown?: number }) {
   const { skills } = match
   // "+11 more" opens the rest in place; a long posting stays short until asked
   const [all, setAll] = useState(false)
@@ -121,13 +123,23 @@ export function SkillsRow({ match, assessed }: { match: Match; assessed?: boolea
   const gap = assessed ? undefined : (skills.find((s) => !s.level) ?? skills.find((s) => s.level === 'learning'))
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-muted-foreground">
-        <b className="font-semibold text-foreground">
-          {have} of {skills.length}
-        </b>{' '}
-        skills{gap || assessed ? '' : ' · no gaps'}
-      </span>
-      {(all ? skills : skills.slice(0, SHOWN)).map((s) =>
+      {/* Assessed, the AI's must-haves are the count: this row only lists
+          the skills the posting names, so two numbers don't compete */}
+      {assessed ? (
+        <span className="inline-flex items-center gap-1 text-[13px] text-muted-foreground">
+          Skills it names
+          <SkillLegend />
+        </span>
+      ) : (
+        <span className="inline-flex items-center gap-1 text-muted-foreground">
+          <b className="font-semibold text-foreground">
+            {have} of {skills.length}
+          </b>{' '}
+          skills{gap ? '' : ' · no gaps'}
+          <SkillLegend />
+        </span>
+      )}
+      {(all ? skills : skills.slice(0, shown)).map((s) =>
         s === gap ? (
           <span key={s.name} className={cn(CHIP, 'bg-warn-bg font-semibold text-warn')} title="Main gap">
             – {s.name} <small className="font-medium opacity-85">main gap</small>
@@ -142,17 +154,27 @@ export function SkillsRow({ match, assessed }: { match: Match; assessed?: boolea
           </span>
         ),
       )}
-      {skills.length > SHOWN && (
+      {skills.length > shown && (
         <button
           type="button"
           aria-expanded={all}
           className="text-[12.5px] text-primary hover:underline"
           onClick={() => setAll(!all)}
         >
-          {all ? 'Show less' : `+${skills.length - SHOWN} more`}
+          {all ? 'Show less' : `+${skills.length - shown} more`}
         </button>
       )}
     </div>
+  )
+}
+
+// What the marks on a skill chip mean
+function SkillLegend() {
+  return (
+    <InfoTip label="What the marks mean">
+      ✓ strong in your profile · ½ some · – not in your skills (or only learning). Counted by code from the skills
+      the posting names; the AI’s must-haves above read the whole posting.
+    </InfoTip>
   )
 }
 
