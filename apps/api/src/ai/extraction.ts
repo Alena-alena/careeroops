@@ -256,3 +256,29 @@ export const tailorResumeResponseSchema = z.strictObject({
   ...usage,
 });
 export type TailorResumeResponse = z.infer<typeof tailorResumeResponseSchema>;
+
+// A short cover letter and an experience summary for one job, as the AI
+// service sends them: plain text, each with the facts it rests on. The
+// service already checked the ids and the numbers; the API checks the ids
+// again before it stores them
+const letterTextSchema = z.strictObject({
+  text: z.string().min(1).max(1_600),
+  fact_ids: z.array(z.number().int()).min(1).max(12),
+});
+
+export const letterSchema = z.strictObject({
+  cover_letter: letterTextSchema,
+  experience_summary: letterTextSchema,
+});
+export type Letter = z.infer<typeof letterSchema>;
+
+export const writeLetterResponseSchema = z.strictObject({
+  // Null on a dry run
+  letter: letterSchema.nullable(),
+  model: z.string().min(1),
+  prompt_version: z.string().min(1),
+  estimated_cost_usd: z.number().nonnegative(),
+  latency_ms: z.number().int().nonnegative(),
+  ...usage,
+});
+export type WriteLetterResponse = z.infer<typeof writeLetterResponseSchema>;

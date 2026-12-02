@@ -219,16 +219,19 @@ function Writing() {
   )
 }
 
-function VersionPicker({
+// Shared with the cover letter card: its versions are numbered the same way
+export function VersionPicker({
   versions,
   value,
   sentId,
   onChange,
+  label = 'Resume version',
 }: {
   versions: ResumeVersion[]
   value: number
   sentId: number | null
   onChange: (id: number) => void
+  label?: string
 }) {
   // One version: nothing to pick, only to say what it is
   if (versions.length === 1) {
@@ -236,7 +239,7 @@ function VersionPicker({
   }
   return (
     <select
-      aria-label="Resume version"
+      aria-label={label}
       className={cn(SELECT, 'py-1 text-[13px]')}
       value={value}
       onChange={(e) => onChange(Number(e.target.value))}
@@ -312,7 +315,7 @@ function Sourced({
   )
 }
 
-function Sources({ ids, byId }: { ids: number[]; byId: FactsById }) {
+export function Sources({ ids, byId }: { ids: number[]; byId: FactsById }) {
   return (
     <div className="flex flex-col gap-1 text-left">
       <span className="text-[11px] font-semibold tracking-[.04em] uppercase opacity-70">
@@ -480,7 +483,7 @@ function Field({ label, sources, children }: { label: string; sources?: React.Re
 }
 
 // Under an edited line: the facts it stays tied to
-function SourceNote({ ids, byId }: { ids: number[]; byId: FactsById }) {
+export function SourceNote({ ids, byId }: { ids: number[]; byId: FactsById }) {
   if (!ids.length) return null
   return (
     <span className="line-clamp-2 text-[12px] text-faint">

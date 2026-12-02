@@ -26,6 +26,7 @@ import type {
   Requirement,
 } from '../ai/extraction.js';
 import type { StoredSalary } from '../matching/salary.js';
+import type { LetterContent } from '../letter/letter-content.js';
 import type { ResumeContent } from '../resume/resume-content.js';
 
 // Columns are camelCase here and snake_case in Postgres: `casing` in
@@ -734,6 +735,32 @@ export const resumes = pgTable(
     createdAt: createdAt(),
   },
   (t) => [unique('resumes_job_version_unique').on(t.jobId, t.version)],
+);
+
+// A cover letter and an experience summary written for a job, every
+// version kept as resumes are: each writing and each save of my edits is
+// the next version, numbered per job. Who wrote it: the model or my edit,
+// as for resumes
+export const letters = pgTable(
+  'letters',
+  {
+    id: integer().primaryKey().generatedAlwaysAsIdentity(),
+    jobId: integer()
+      .notNull()
+      .references(() => jobs.id, { onDelete: 'cascade' }),
+    version: integer().notNull(),
+    source: resumeSource().notNull(),
+    content: jsonb().$type<LetterContent>().notNull(),
+    profileVersion: integer().notNull(),
+    basedOnId: integer(),
+    model: text(),
+    promptVersion: text(),
+    llmCallId: integer().references(() => llmCalls.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: createdAt(),
+  },
+  (t) => [unique('letters_job_version_unique').on(t.jobId, t.version)],
 );
 
 // Lines a check couldn't add (no board found, not found, no answer, a

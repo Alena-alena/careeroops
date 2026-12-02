@@ -13,6 +13,8 @@ import {
   parseCvResponseSchema,
   type TailorResumeResponse,
   tailorResumeResponseSchema,
+  type WriteLetterResponse,
+  writeLetterResponseSchema,
   type Usage,
   usageSchema,
 } from './extraction.js';
@@ -215,6 +217,29 @@ export class AiClient {
       throw new AiError(
         'ai_bad_response',
         `tailor-resume answered outside the contract: ${issue ? `${issue.path.join('.')}: ${issue.message}` : ''}`,
+        spent.success ? toSpent(spent.data) : undefined,
+      );
+    }
+    return parsed.data;
+  }
+
+  // A cover letter and an experience summary for one job from my facts, or
+  // with dryRun only what that would cost. The same input as tailor-resume
+  async writeLetter(
+    input: FitInput,
+    promptVersion?: string,
+  ): Promise<WriteLetterResponse> {
+    const json = await this.post(
+      '/v1/write-letter',
+      fitBody(input, promptVersion),
+    );
+    const parsed = writeLetterResponseSchema.safeParse(json);
+    if (!parsed.success) {
+      const spent = usageSchema.safeParse(json);
+      const issue = parsed.error.issues[0];
+      throw new AiError(
+        'ai_bad_response',
+        `write-letter answered outside the contract: ${issue ? `${issue.path.join('.')}: ${issue.message}` : ''}`,
         spent.success ? toSpent(spent.data) : undefined,
       );
     }

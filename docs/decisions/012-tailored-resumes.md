@@ -44,6 +44,19 @@ Code accepts as a skill what the Skills line holds, what a fact names ("AngularJ
 
 Eval on three jobs against v2: no refusals, no weak lines, facts used 77–86% (v2: 73%).
 
+## Cover letter and experience summary (2 Dec 2026)
+
+Many application forms also ask for a cover letter and for a few sentences that "summarise your experience". Both should point at what the job asks for, so they are written per job, like a resume:
+
+- **One call writes both.** `/v1/write-letter` (`write_letter/v1`) gets the same input as `/v1/tailor-resume`: the job as read, the facts with their ids, the skills, the target roles and the years of experience. It returns:
+  - a cover letter: two short paragraphs, 120–180 words, with no greeting or sign-off;
+  - an experience summary: 3–4 sentences, 60–90 words.
+- **They are checked like a resume.** Each text cites the facts it uses, at least one, and the ids are checked on both sides. Code also refuses:
+  - a number its facts or the role dates don't state, and more years of experience than the roles add up to;
+  - a greeting, a sign-off, or markdown. The text is plain because it is pasted into a form.
+- **They are stored and edited like a resume.** Rows go in `letters`, versioned per job like `resumes`; each edit is a new version, marked outdated when the profile changes. Each text has a Copy button.
+- **They cost money only on a click** (decision 014). The price is shown first, and a job not yet read is read in the same click.
+
 ## Alternatives
 
 - **Let the model write freely and review it by hand.** Faster to build; but I would have to check every line of every resume against my memory, which is the work this is meant to save, and the eval could not measure grounding.

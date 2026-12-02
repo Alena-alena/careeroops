@@ -14,6 +14,7 @@ import { HealthModule } from './health/health.module.js';
 import { IngestionModule } from './ingestion/ingestion.module.js';
 import { JobsModule } from './jobs/jobs.module.js';
 import { ProfileModule } from './profile/profile.module.js';
+import { LetterModule } from './letter/letter.module.js';
 import { ResumeModule } from './resume/resume.module.js';
 import { RadarModule } from './radar/radar.module.js';
 import { RatesModule } from './rates/rates.module.js';
@@ -76,6 +77,7 @@ import { StatsModule } from './stats/stats.module.js';
     RadarModule,
     ProfileModule,
     ResumeModule,
+    LetterModule,
     StatsModule,
     AiModule,
     RatesModule,

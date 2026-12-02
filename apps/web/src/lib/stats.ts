@@ -90,4 +90,5 @@ export const TASK_NAMES: Record<string, string> = {
   extract_job: 'Reading postings',
   parse_cv: 'Reading CVs',
   tailor_resume: 'Writing resumes',
+  write_letter: 'Writing cover letters',
 }

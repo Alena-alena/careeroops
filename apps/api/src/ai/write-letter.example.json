@@ -1,0 +1,20 @@
+{
+  "letter": {
+    "cover_letter": {
+      "text": "I am a Frontend Team Lead with 8 years of experience building web applications in React and Angular. I lead a team and cut our Playwright pipeline from 90 to 40 minutes, so releases stay fast as the product grows.\n\nAt Getty Images I built a shared React component library used across teams. I would bring the same focus on reliable, well-tested frontend work to building Acme's web applications.",
+      "fact_ids": [1, 3, 4]
+    },
+    "experience_summary": {
+      "text": "Frontend Team Lead with 8 years of experience in React and Angular. I lead the frontend team at Revuze, where I cut the Playwright pipeline from 90 to 40 minutes, and built a shared React component library at Getty Images.",
+      "fact_ids": [1, 3, 4]
+    }
+  },
+  "model": "gpt-6-luna",
+  "prompt_version": "write_letter/v1",
+  "estimated_cost_usd": 0.0012,
+  "input_tokens": 2400,
+  "output_tokens": 420,
+  "cost_usd": 0.0009,
+  "latency_ms": 5400,
+  "attempts": 1
+}
