@@ -52,6 +52,14 @@ describe('locationFit', () => {
     ['a Gulf country', 'Doha, Qatar'],
     ['an Asian country', 'Taipei, Taiwan'],
     ['an Indian city', 'Gurugram'],
+    // Found as "unclear" in the feed (2 Dec 2026)
+    ['remote in Moldova', 'Chișinău, Moldova (Remote)'],
+    ['remote in North Macedonia', 'Skopje, North Macedonia (Remote)'],
+    ['remote in Albania', 'Tiranë, Albania (Remote)'],
+    ['a Canadian province', 'Ontario'],
+    ['an Israeli city', 'Herzliya'],
+    ['an Algerian city', 'Algiers / Bordj Bou Arréridj'],
+    ['North America as NAMER', 'Remote-NAMER'],
   ])('reads %s as a place that isn’t mine', (_, raw) => {
     expect(locationFit(raw, mine)).toBe('no');
   });

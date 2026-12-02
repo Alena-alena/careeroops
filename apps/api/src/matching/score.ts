@@ -65,7 +65,10 @@ export type MatchJob = {
 //    country the model names that the list doesn't know is not mine; more
 //    countries, US states and cities; a frontend framework in a title
 //    ("Angular Developer") is a frontend role
-export const MATCHER_VERSION = 4;
+// 5: Europe outside the EU (Moldova, North Macedonia, Albania…), Canada's
+//    provinces, more Israeli cities, North Africa and "NAMER": a job
+//    remote in one of them doesn't fit, it isn't "unclear"
+export const MATCHER_VERSION = 5;
 
 const WEIGHT = { skills: 70, location: 15, workMode: 15 };
 
