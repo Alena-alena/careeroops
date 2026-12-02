@@ -8,10 +8,11 @@ import { GreenhouseAdapter } from './adapters/greenhouse.adapter.js';
 import { ArbeitnowAdapter } from './adapters/arbeitnow.adapter.js';
 import { HimalayasAdapter } from './adapters/himalayas.adapter.js';
 import { JobicyAdapter } from './adapters/jobicy.adapter.js';
+import { WorkableSearchAdapter } from './adapters/workable-search.adapter.js';
 import { RemoteOkAdapter } from './adapters/remoteok.adapter.js';
 import { RemotiveAdapter } from './adapters/remotive.adapter.js';
 import { WeWorkRemotelyAdapter } from './adapters/weworkremotely.adapter.js';
-import { LeverAdapter } from './adapters/lever.adapter.js';
+import { LeverAdapter, LeverEuAdapter } from './adapters/lever.adapter.js';
 import { PersonioAdapter } from './adapters/personio.adapter.js';
 import { TeamtailorAdapter } from './adapters/teamtailor.adapter.js';
 import { WorkableAdapter } from './adapters/workable.adapter.js';
@@ -49,6 +50,8 @@ import { SourcesService } from './sources.service.js';
     RemoteOkAdapter,
     ArbeitnowAdapter,
     WeWorkRemotelyAdapter,
+    LeverEuAdapter,
+    WorkableSearchAdapter,
     // Every adapter the app can use: a new board system is a class here
     {
       provide: SOURCE_ADAPTERS,
@@ -65,6 +68,8 @@ import { SourcesService } from './sources.service.js';
         RemoteOkAdapter,
         ArbeitnowAdapter,
         WeWorkRemotelyAdapter,
+        LeverEuAdapter,
+        WorkableSearchAdapter,
       ],
       useFactory: (...adapters: SourceAdapter[]) => adapters,
     },

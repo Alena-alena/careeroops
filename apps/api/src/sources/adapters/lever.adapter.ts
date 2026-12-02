@@ -8,8 +8,17 @@ import type { AdapterJob, BoardInfo, SourceAdapter } from './source-adapter.js';
 
 // Lever's public postings API: every open job of a site, no key needed.
 // An unknown site answers 404 {"ok":false,"error":"Document not found"}.
-const API = 'https://api.lever.co/v0/postings';
-const PAGE = 'https://jobs.lever.co';
+// Lever's EU instance is the same API on its own hosts (LeverEuAdapter)
+const HOSTS = {
+  lever: {
+    api: 'https://api.lever.co/v0/postings',
+    page: 'https://jobs.lever.co',
+  },
+  lever_eu: {
+    api: 'https://api.eu.lever.co/v0/postings',
+    page: 'https://jobs.eu.lever.co',
+  },
+} as const;
 // The whole list comes in one answer, text included (Palantir: ~300 jobs)
 const JOBS_TIMEOUT_MS = 30_000;
 const CHECK_TIMEOUT_MS = 15_000;
@@ -39,27 +48,30 @@ const leverJob = z.object({
 
 @Injectable()
 export class LeverAdapter implements SourceAdapter {
-  readonly provider = 'lever' as const;
+  readonly provider: 'lever' | 'lever_eu' = 'lever';
   private readonly logger = new Logger(LeverAdapter.name);
 
   async getBoard(boardId: string): Promise<BoardInfo | null> {
     const id = encodeURIComponent(boardId);
     const jobs = await getJson(
-      `${API}/${id}?mode=json`,
+      `${HOSTS[this.provider].api}/${id}?mode=json`,
       listAnswer,
       CHECK_TIMEOUT_MS,
     );
     if (!jobs) return null;
     // The API has no company name; the public board page's title is it
     // ("Palantir Technologies")
-    const title = await pageTitle(`${PAGE}/${id}`, TITLE_TIMEOUT_MS);
+    const title = await pageTitle(
+      `${HOSTS[this.provider].page}/${id}`,
+      TITLE_TIMEOUT_MS,
+    );
     return { name: title ?? boardIdAsName(boardId), jobCount: jobs.length };
   }
 
   async fetchJobs(boardId: string): Promise<AdapterJob[] | null> {
     const id = encodeURIComponent(boardId);
     const answer = await getJson(
-      `${API}/${id}?mode=json`,
+      `${HOSTS[this.provider].api}/${id}?mode=json`,
       listAnswer,
       JOBS_TIMEOUT_MS,
     );
@@ -93,4 +105,11 @@ function toAdapterJob(job: z.infer<typeof leverJob>): AdapterJob {
       job.additional ?? '',
     ].join('\n'),
   };
+}
+
+// A board on Lever's EU instance (jobs.eu.lever.co): XTB, Creatio. The US
+// API answers 404 for it
+@Injectable()
+export class LeverEuAdapter extends LeverAdapter {
+  override readonly provider = 'lever_eu' as const;
 }

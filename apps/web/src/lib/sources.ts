@@ -16,6 +16,8 @@ export type Provider =
   | 'remoteok'
   | 'arbeitnow'
   | 'weworkremotely'
+  | 'lever_eu'
+  | 'workable_search'
 
 export type Run = {
   id: number
@@ -79,6 +81,8 @@ export const PROVIDER_NAME: Record<Provider, string> = {
   remoteok: 'Remote OK',
   arbeitnow: 'Arbeitnow',
   weworkremotely: 'We Work Remotely',
+  lever_eu: 'Lever (EU)',
+  workable_search: 'Workable',
 }
 
 // Aggregators: a source is a saved search, its jobs come from many companies,
@@ -90,6 +94,7 @@ export const AGGREGATORS: ReadonlySet<Provider> = new Set([
   'remoteok',
   'arbeitnow',
   'weworkremotely',
+  'workable_search',
 ])
 
 // The search an aggregator source keeps, for people: "typescript · PL · Senior"

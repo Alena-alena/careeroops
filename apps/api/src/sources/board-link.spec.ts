@@ -15,6 +15,13 @@ describe('parseBoardLink', () => {
       'stripe',
     ],
     ['jobs.lever.co/snaplogic/28907abc', 'lever', 'snaplogic'],
+    // Boards hosted in the EU
+    ['https://jobs.eu.lever.co/xtb/12ab', 'lever_eu', 'xtb'],
+    [
+      'https://job-boards.eu.greenhouse.io/polyai/jobs/5032627101',
+      'greenhouse',
+      'polyai',
+    ],
     ['https://jobs.ashbyhq.com/ElevenLabs/c7d5', 'ashby', 'elevenlabs'],
     ['  https://jobs.ashbyhq.com/mistral.ai  ', 'ashby', 'mistral.ai'],
     [
@@ -119,7 +126,23 @@ describe('parseBoardLink, job-site searches', () => {
       'weworkremotely',
       'category=remote-front-end-programming-jobs&q=react',
     ],
+    [
+      'https://jobs.workable.com/api/v1/jobs?location=Poland&query=React&pageToken=abc',
+      'workable_search',
+      'query=react&location=poland',
+    ],
+    [
+      'https://jobs.workable.com/search?query=AI%20engineer&location=Poland&workplace=remote',
+      'workable_search',
+      'query=ai+engineer&location=poland&workplace=remote',
+    ],
   ])('reads %s as one canonical search', (link, provider, boardId) => {
     expect(parseBoardLink(link)).toEqual({ provider, boardId });
   });
+});
+
+it('needs words for a Workable search: a place alone is the whole site', () => {
+  expect(
+    parseBoardLink('https://jobs.workable.com/api/v1/jobs?location=Poland'),
+  ).toBeNull();
 });

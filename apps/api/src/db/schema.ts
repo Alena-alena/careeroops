@@ -51,6 +51,11 @@ export const sourceProvider = pgEnum('source_provider', [
   'remoteok',
   'arbeitnow',
   'weworkremotely',
+  // Lever's EU instance (jobs.eu.lever.co): its own API host, same shape
+  'lever_eu',
+  // Workable's public job search across every Workable board: an
+  // aggregator, a source is a search ("query=react&location=Poland")
+  'workable_search',
 ]);
 
 export const applicationStatus = pgEnum('application_status', [
