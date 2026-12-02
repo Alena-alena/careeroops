@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils'
 // link's keys back in its own order (url before label), so comparing the
 // raw JSON would call a saved contact changed and save it again forever
 const key = (c: Contact) =>
-  JSON.stringify([c.fullName, c.email, c.phone, c.location, c.links.map((l) => [l.label, l.url])])
+  JSON.stringify([c.fullName, c.email, c.emails, c.phone, c.location, c.links.map((l) => [l.label, l.url])])
 
 // As the profile: saved on its own a moment after the last change
 const AUTOSAVE_MS = 800
@@ -56,7 +56,18 @@ export function ContactCard({ work }: { work?: React.ReactNode }) {
   }, [draft, json, dirty, problem, sending, failedOn, send])
 
   if (!draft) return null
-  const set = (patch: Partial<Contact>) => setDraft({ ...draft, ...patch })
+  // The email for resumes is always one of the list: the first when the
+  // one it was is changed away or removed
+  const set = (patch: Partial<Contact>) => {
+    const next = { ...draft, ...patch }
+    if (!next.emails.includes(next.email)) next.email = next.emails[0] ?? ''
+    setDraft(next)
+  }
+  const setEmail = (i: number, value: string) => {
+    const old = draft.emails[i]
+    const emails = draft.emails.map((e, j) => (j === i ? value : e))
+    set({ emails, email: draft.email === old ? value : draft.email })
+  }
   const setLink = (i: number, patch: Partial<Contact['links'][number]>) =>
     set({ links: draft.links.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
 
@@ -104,14 +115,62 @@ export function ContactCard({ work }: { work?: React.ReactNode }) {
           <input className={INPUT} value={draft.location} onChange={(e) => set({ location: e.target.value })} placeholder="Kraków, Poland" autoComplete="address-level2" />
         </label>
         <label className={FIELD}>
-          Email
-          <input className={INPUT} type="email" value={draft.email} onChange={(e) => set({ email: e.target.value.trim() })} placeholder="you@example.com" autoComplete="email" />
-        </label>
-        <label className={FIELD}>
           Phone
           <input className={INPUT} type="tel" value={draft.phone} onChange={(e) => set({ phone: e.target.value })} placeholder="+48 …" autoComplete="tel" />
         </label>
       </div>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 flex items-center gap-2 text-[13px] text-muted-foreground">
+          Emails
+          <InfoTip label="About emails">
+            The marked one goes on your resumes. On a job’s resume you can pick another of these for that job.
+          </InfoTip>
+        </legend>
+        {draft.emails.map((email, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <IconTip label={draft.email === email ? 'On your resumes' : 'Put this one on your resumes'}>
+              <input
+                type="radio"
+                name="resume-email"
+                className="size-4 shrink-0 accent-[var(--primary)]"
+                checked={draft.email === email}
+                onChange={() => set({ email })}
+                aria-label={`Use ${email || `email ${i + 1}`} on resumes`}
+              />
+            </IconTip>
+            <input
+              className={cn(INPUT, 'min-w-0 flex-1')}
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(i, e.target.value.trim())}
+              placeholder="you@example.com"
+              aria-label={`Email ${i + 1}`}
+              autoComplete={i === 0 ? 'email' : 'off'}
+            />
+            <IconTip label="Remove this email">
+              <button
+                type="button"
+                className={cn(ICON_BTN, 'hover:text-bad')}
+                onClick={() => set({ emails: draft.emails.filter((_, j) => j !== i) })}
+                aria-label={`Remove ${email || `email ${i + 1}`}`}
+              >
+                <Trash2 className="size-4" aria-hidden />
+              </button>
+            </IconTip>
+          </div>
+        ))}
+        {draft.emails.length < 5 && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={() => set({ emails: [...draft.emails, ''] })}
+          >
+            <Plus aria-hidden /> Add an email
+          </Button>
+        )}
+      </fieldset>
 
       <div className="flex flex-col gap-2">
         <span className="text-[13px] text-muted-foreground">Links</span>

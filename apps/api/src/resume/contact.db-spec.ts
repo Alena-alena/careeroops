@@ -19,6 +19,7 @@ describe('ContactRepository (database)', () => {
     expect(await repo.get()).toEqual({
       fullName: '',
       email: '',
+      emails: [],
       phone: '',
       location: '',
       links: [],
@@ -30,6 +31,7 @@ describe('ContactRepository (database)', () => {
     const first = await repo.save({
       fullName: 'Olena P.',
       email: 'olena@example.com',
+      emails: ['olena@example.com', 'olena.work@example.com'],
       phone: '+48 600 000 000',
       location: 'Kraków, Poland',
       links: [{ label: 'GitHub', url: 'https://github.com/example' }],
@@ -38,6 +40,7 @@ describe('ContactRepository (database)', () => {
     await repo.save({ ...first, phone: '', links: [] });
     expect(await repo.get()).toMatchObject({
       fullName: 'Olena P.',
+      emails: ['olena@example.com', 'olena.work@example.com'],
       phone: '',
       links: [],
     });

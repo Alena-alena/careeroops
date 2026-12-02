@@ -21,6 +21,7 @@ import {
   profileFacts,
   sources,
 } from '../db/schema.js';
+import { ContactRepository } from './contact.repository.js';
 import { ResumeService } from './resume.service.js';
 import { ResumesRepository } from './resumes.repository.js';
 
@@ -56,7 +57,13 @@ describe('Resumes (database)', () => {
         reads.push(id);
       },
     } as unknown as ExtractionService;
-    return new ResumeService(ai, extraction, fit, new ResumesRepository(db));
+    return new ResumeService(
+      ai,
+      extraction,
+      fit,
+      new ResumesRepository(db),
+      new ContactRepository(db),
+    );
   };
 
   beforeAll(() => {
@@ -265,6 +272,29 @@ describe('Resumes (database)', () => {
       response: { code: 'job_not_extracted' },
     });
     expect(reads).toEqual([jobId]);
+  });
+
+  it('shows the email I pick for this job, one of mine, or my default', async () => {
+    const resumes = service();
+    expect((await resumes.list(jobId)).email).toBeNull();
+    await expect(
+      resumes.setEmail(jobId, 'work@example.com'),
+    ).rejects.toMatchObject({ response: { code: 'unknown_email' } });
+    await new ContactRepository(db).save({
+      fullName: '',
+      email: 'me@example.com',
+      emails: ['me@example.com', 'work@example.com'],
+      phone: '',
+      location: '',
+      links: [],
+    });
+    await resumes.setEmail(jobId, 'work@example.com');
+    expect((await resumes.list(jobId)).email).toBe('work@example.com');
+    await resumes.setEmail(jobId, null);
+    expect((await resumes.list(jobId)).email).toBeNull();
+    await expect(resumes.setEmail(jobId + 1, null)).rejects.toMatchObject({
+      status: 404,
+    });
   });
 
   it('says why a job cannot have a resume yet', async () => {

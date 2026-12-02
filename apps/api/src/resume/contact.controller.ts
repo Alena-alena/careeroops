@@ -10,14 +10,26 @@ const link = z.object({
     .max(300),
 });
 
-// Every field may stay empty: the resume leaves out what is not set
-export const contactBody = z.object({
-  fullName: z.string().trim().max(120),
-  email: z.union([z.literal(''), z.email().max(200)]),
-  phone: z.string().trim().max(40),
-  location: z.string().trim().max(120),
-  links: z.array(link).max(6),
-});
+// Every field may stay empty: the resume leaves out what is not set.
+// emails: every email I may put on a resume; email: the one resumes show
+// by default, one of them. A client that sends only email has that one
+export const contactBody = z
+  .object({
+    fullName: z.string().trim().max(120),
+    email: z.union([z.literal(''), z.email().max(200)]),
+    emails: z.array(z.email().max(200)).max(5).optional(),
+    phone: z.string().trim().max(40),
+    location: z.string().trim().max(120),
+    links: z.array(link).max(6),
+  })
+  .transform(({ emails, ...c }) => ({
+    ...c,
+    emails: [...new Set(emails ?? (c.email ? [c.email] : []))],
+  }))
+  .refine((c) => (c.emails.length ? c.emails.includes(c.email) : !c.email), {
+    message: 'The email for resumes must be one of your emails',
+    path: ['email'],
+  });
 
 @Controller('profile/contact')
 export class ContactController {
