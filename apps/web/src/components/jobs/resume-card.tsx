@@ -21,6 +21,7 @@ import {
   resumeKey,
   resumesKey,
   saveResumeEdit,
+  setResumeEmail,
   tailorResume,
   type GroundedLine,
   type Resume,
@@ -51,10 +52,10 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
   const versions = list.data?.versions ?? []
   // The version shown: the one I picked, else the one I sent with my
   // application, else the newest
-  const [picked, setPicked] = useState<number | null>(null)
+  const [pickedVersion, setPicked] = useState<number | null>(null)
   const sentId = job.application?.resumeId ?? null
   const shownId =
-    [picked, sentId].find((id) => id !== null && versions.some((v) => v.id === id)) ?? versions[0]?.id ?? null
+    [pickedVersion, sentId].find((id) => id !== null && versions.some((v) => v.id === id)) ?? versions[0]?.id ?? null
   const shown = versions.find((v) => v.id === shownId) ?? null
   const resume = useQuery({
     queryKey: resumeKey(shownId ?? 0),
@@ -64,6 +65,18 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
     staleTime: Infinity,
   })
   const contact = useQuery({ queryKey: contactKey, queryFn: fetchContact })
+  // The email this job's resumes show: the one I picked for it while it is
+  // still one of mine, else my default
+  const emails = contact.data?.emails ?? []
+  const picked = list.data?.email ?? null
+  const shownContact: Contact | undefined = contact.data && {
+    ...contact.data,
+    email: picked && emails.includes(picked) ? picked : contact.data.email,
+  }
+  const pickEmail = useMutation({
+    mutationFn: (email: string) => setResumeEmail(job.id, email === contact.data?.email ? null : email),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: resumesKey(job.id) }),
+  })
   const [editing, setEditing] = useState(false)
   const byId: FactsById = new Map(facts.flatMap((f) => (f.id === undefined ? [] : [[f.id, f] as const])))
 
@@ -122,6 +135,22 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
         {shown && !editing && (
           <div className="flex items-center gap-2">
             <VersionPicker versions={versions} value={shown.id} sentId={sentId} onChange={setPicked} />
+            {emails.length > 1 && shownContact && (
+              <select
+                aria-label="Email on this resume"
+                className={cn(SELECT, 'max-w-[220px] py-1 text-[13px]')}
+                value={shownContact.email}
+                disabled={pickEmail.isPending}
+                onChange={(e) => pickEmail.mutate(e.target.value)}
+              >
+                {emails.map((e) => (
+                  <option key={e} value={e}>
+                    {e}
+                    {e === contact.data?.email ? ' (default)' : ''}
+                  </option>
+                ))}
+              </select>
+            )}
             <IconTip label="Edit this version">
               <button type="button" className={ICON_BTN} onClick={() => setEditing(true)} aria-label="Edit the resume">
                 <Pencil className="size-4" aria-hidden />
@@ -132,7 +161,7 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
                 type="button"
                 className={ICON_BTN}
                 disabled={!resume.data}
-                onClick={() => printResume(contact.data, job.company.name)}
+                onClick={() => printResume(shownContact, job.company.name)}
                 aria-label="Download the resume as PDF"
               >
                 <Printer className="size-4" aria-hidden />
@@ -199,8 +228,8 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
             />
           ) : (
             <>
-              <Sheet content={resume.data.content} contact={contact.data} byId={byId} />
-              <PrintCopy content={resume.data.content} contact={contact.data} />
+              <Sheet content={resume.data.content} contact={shownContact} byId={byId} />
+              <PrintCopy content={resume.data.content} contact={shownContact} />
             </>
           )}
           {!editing && (list.data.running ? <Writing /> : canWrite && write('Write a new version', true))}

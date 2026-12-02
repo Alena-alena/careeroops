@@ -47,8 +47,12 @@ export type Resume = ResumeVersion & { jobId: number; content: ResumeContent }
 export const resumesKey = (jobId: number) => ['resumes', jobId] as const
 export const resumeKey = (id: number) => ['resume', id] as const
 
+// email: the one this job's resumes show when I picked one; null for my
+// default
 export const fetchResumes = (jobId: number) =>
-  api<{ running: boolean; versions: ResumeVersion[] }>(`/jobs/${jobId}/resumes`)
+  api<{ running: boolean; versions: ResumeVersion[]; email: string | null }>(`/jobs/${jobId}/resumes`)
+export const setResumeEmail = (jobId: number, email: string | null) =>
+  api<void>(`/jobs/${jobId}/resumes/email`, { method: 'PUT', body: { email } })
 export const fetchResume = (id: number) => api<Resume>(`/resumes/${id}`)
 // What tailoring would cost (no model call), and tailoring now
 export const estimateResume = (jobId: number) =>

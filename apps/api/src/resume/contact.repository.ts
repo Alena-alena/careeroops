@@ -7,7 +7,9 @@ export type ContactLink = { label: string; url: string };
 
 export type Contact = {
   fullName: string;
+  // The one resumes show by default: one of emails, or '' with none
   email: string;
+  emails: string[];
   phone: string;
   location: string;
   links: ContactLink[];
@@ -18,6 +20,7 @@ export type Contact = {
 const EMPTY: Contact = {
   fullName: '',
   email: '',
+  emails: [],
   phone: '',
   location: '',
   links: [],

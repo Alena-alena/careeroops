@@ -13,6 +13,7 @@ import {
   type JobToAssess,
   type ProfileForFit,
 } from '../ai/fit.repository.js';
+import { ContactRepository } from './contact.repository.js';
 import { citedFactIds, type ResumeContent } from './resume-content.js';
 import {
   ResumesRepository,
@@ -178,6 +179,7 @@ export class ResumeService {
     private readonly extraction: ExtractionService,
     private readonly fit: FitRepository,
     private readonly repo: ResumesRepository,
+    private readonly contact: ContactRepository,
   ) {}
 
   // What tailoring a resume for the job would cost, and the month's budget.
@@ -258,14 +260,35 @@ export class ResumeService {
     return saved;
   }
 
-  // The job's versions, newest first, and whether one is being written now
-  async list(
-    jobId: number,
-  ): Promise<{ running: boolean; versions: ResumeVersion[] }> {
-    return {
-      running: this.running.has(jobId),
-      versions: await this.repo.list(jobId),
-    };
+  // The job's versions, newest first, whether one is being written now,
+  // and the email its resumes show when I picked one (null: my default)
+  async list(jobId: number): Promise<{
+    running: boolean;
+    versions: ResumeVersion[];
+    email: string | null;
+  }> {
+    const [versions, email] = await Promise.all([
+      this.repo.list(jobId),
+      this.repo.email(jobId),
+    ]);
+    return { running: this.running.has(jobId), versions, email };
+  }
+
+  // The email this job's resumes show: one of my emails, or null for my
+  // default. 400 unknown_email for one not in my contact; 404 for no job
+  async setEmail(jobId: number, email: string | null): Promise<void> {
+    if (email !== null) {
+      const { emails } = await this.contact.get();
+      if (!emails.includes(email)) {
+        throw new BadRequestException({
+          code: 'unknown_email',
+          message: 'Add this email to your contact in Profile first',
+        });
+      }
+    }
+    if (!(await this.repo.setEmail(jobId, email))) {
+      throw new NotFoundException(`Job ${jobId} not found`);
+    }
   }
 
   async get(id: number): Promise<Resume> {

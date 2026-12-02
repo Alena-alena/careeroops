@@ -1,4 +1,13 @@
-import { Body, Controller, Get, Param, Post, Query } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
 import { z } from 'zod';
 import { aiHttpError } from '../ai/ai-http.js';
 import { resumeContentSchema } from './resume-content.js';
@@ -11,6 +20,8 @@ export const editBody = z.object({
   basedOnId: z.number().int().positive().max(2_147_483_647),
   content: resumeContentSchema,
 });
+
+export const emailBody = z.object({ email: z.email().max(200).nullable() });
 
 @Controller()
 export class ResumeController {
@@ -49,6 +60,17 @@ export class ResumeController {
     @Body({ schema: editBody }) body: z.infer<typeof editBody>,
   ) {
     return this.resumes.edit(id, body.basedOnId, body.content);
+  }
+
+  // The email this job's resumes show: one of my contact's emails, or null
+  // for my default. 204; 400 unknown_email; 404 for no such job
+  @Put('jobs/:id/resumes/email')
+  @HttpCode(204)
+  setEmail(
+    @Param('id', { schema: idParam }) id: number,
+    @Body({ schema: emailBody }) body: z.infer<typeof emailBody>,
+  ) {
+    return this.resumes.setEmail(id, body.email);
   }
 
   // One version with its text

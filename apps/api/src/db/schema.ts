@@ -694,7 +694,13 @@ export const cvSuggestions = pgTable(
 export const resumeContact = pgTable('resume_contact', {
   id: integer().primaryKey().default(1),
   fullName: text().notNull().default(''),
+  // The email a resume shows unless a job picks another (resume_emails)
   email: text().notNull().default(''),
+  // Every email I may put on a resume, in my order; email is one of them
+  emails: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   phone: text().notNull().default(''),
   location: text().notNull().default(''),
   // LinkedIn, GitHub, a site: label and https link, in my order
@@ -702,6 +708,17 @@ export const resumeContact = pgTable('resume_contact', {
     .$type<{ label: string; url: string }[]>()
     .notNull()
     .default(sql`'[]'::jsonb`),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+});
+
+// The email a job's resumes show, when I pick another than my default (one
+// of resume_contact.emails). Not on the resume version: a version is never
+// changed, and which email goes with an application is a choice per job
+export const resumeEmails = pgTable('resume_emails', {
+  jobId: integer()
+    .primaryKey()
+    .references(() => jobs.id, { onDelete: 'cascade' }),
+  email: text().notNull(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 

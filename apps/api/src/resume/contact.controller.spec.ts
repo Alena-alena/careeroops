@@ -22,6 +22,31 @@ describe('contactBody', () => {
     ).toBe(true);
   });
 
+  it('keeps several emails, the one for resumes among them', () => {
+    const two = ['olena@example.com', 'olena.work@example.com'];
+    expect(
+      contactBody.parse({ ...valid, email: two[1], emails: two }),
+    ).toMatchObject({ email: two[1], emails: two });
+    // Sent without the list (an older page): the one email is the list
+    expect(contactBody.parse(valid).emails).toEqual(['olena@example.com']);
+    expect(
+      contactBody.safeParse({
+        ...valid,
+        email: 'other@example.com',
+        emails: two,
+      }).success,
+    ).toBe(false);
+    expect(
+      contactBody.safeParse({ ...valid, email: '', emails: two }).success,
+    ).toBe(false);
+    expect(
+      contactBody.safeParse({
+        ...valid,
+        emails: [...two, 'a@b.co', 'c@d.co', 'e@f.co', 'g@h.co'],
+      }).success,
+    ).toBe(false);
+  });
+
   it('refuses a broken email', () => {
     expect(contactBody.safeParse({ ...valid, email: 'olena@' }).success).toBe(
       false,

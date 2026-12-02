@@ -5,7 +5,10 @@ import { api } from '@/lib/api'
 export type ContactLink = { label: string; url: string }
 export type Contact = {
   fullName: string
+  // The one resumes show by default: one of emails
   email: string
+  // Every email I may put on a resume, in my order
+  emails: string[]
   phone: string
   location: string
   links: ContactLink[]
@@ -21,7 +24,8 @@ export const saveContact = ({ updatedAt: _updatedAt, ...c }: Contact) =>
 // What the API refuses, checked before sending so a half-typed field waits
 // instead of failing: an email with an @ and a dot after it, https links
 export const contactProblem = (c: Contact): string | null => {
-  if (c.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(c.email)) return 'The email looks incomplete'
+  if (c.emails.some((e) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))) return 'An email looks incomplete'
+  if (new Set(c.emails).size !== c.emails.length) return 'An email is listed twice'
   const bad = c.links.find((l) => !l.label.trim() || !/^https:\/\/\S+\.\S+/.test(l.url))
   if (bad) return 'Each link needs a name and a full https:// address'
   return null
