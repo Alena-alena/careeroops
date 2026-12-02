@@ -27,7 +27,7 @@ const PAGE_TIMEOUT_MS = 8_000;
 // http → https, www → no www, /careers → /en/careers: a few hops at most
 const MAX_REDIRECTS = 3;
 // A page linking to fewer jobs of its own isn't taken for a careers page
-const MIN_JOB_LINKS = 3;
+const MIN_JOB_LINKS = 2;
 
 // The public address of a board: what the form adds, and what a person opens
 export function boardUrl({ provider, boardId }: BoardLink): string {

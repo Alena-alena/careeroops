@@ -22,10 +22,11 @@ const MAX_JOBS = 150;
 const PAGE_PAUSE_MS = 1_000;
 
 // A path that is one job, by its folder: /job-posts/x, /jobs/x,
-// /vacancies/x, /positions/x, /openings/x, /oferty-pracy/x. Not /careers/x:
-// that is as often "referral program" as a job
+// /job-offer/x (Vazco), /career/x (Boldare, Polcode), /vacancies/x,
+// /positions/x, /openings/x, /oferty-pracy/x. Not /careers/x: that is as
+// often "referral program" as a job; the singular /career/ is the job list
 const JOB_PATH =
-  /^\/(?:[a-z]{2}\/)?(?:job-posts?|jobs?|vacanc(?:y|ies)|positions?|openings?|roles?|oferty(?:-pracy)?|oferta|praca)\/[a-z0-9][a-z0-9-_.]*\/?$/i;
+  /^\/(?:[a-z]{2}\/)?(?:job-posts?|jobs?|job-offers?|career|vacanc(?:y|ies)|positions?|openings?|roles?|oferty(?:-pracy)?|oferta|praca)\/[a-z0-9][a-z0-9-_.]*\/?$/i;
 
 @Injectable()
 export class CareersPageAdapter implements SourceAdapter {
