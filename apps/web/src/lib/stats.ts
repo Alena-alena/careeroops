@@ -41,7 +41,15 @@ export type AiStats = {
       failed: number
       costUsd: number
       monthCostUsd: number
+      // Calls this month
+      monthCalls: number
       avgCostUsd: number | null
+    }[]
+    // This month day by day, newest first (UTC days)
+    byDay: {
+      day: string
+      totalUsd: number
+      byTask: { task: string; calls: number; costUsd: number }[]
     }[]
   }
   reading: {
@@ -81,4 +89,5 @@ export const TASK_NAMES: Record<string, string> = {
   assess_fit: 'Assessing fit',
   extract_job: 'Reading postings',
   parse_cv: 'Reading CVs',
+  tailor_resume: 'Writing resumes',
 }

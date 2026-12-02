@@ -100,6 +100,7 @@ describe('AI stats (database)', () => {
       budgetUsd: 5,
       spentThisMonthUsd: 0,
       byTask: [],
+      byDay: [],
     });
     expect(stats.reading).toBeNull();
   });
@@ -171,6 +172,7 @@ describe('AI stats (database)', () => {
         failed: 1,
         costUsd: 0.006,
         monthCostUsd: 0.002,
+        monthCalls: 1,
         // Only calls that answered
         avgCostUsd: 0.004,
       },
@@ -180,8 +182,17 @@ describe('AI stats (database)', () => {
         failed: 0,
         costUsd: 0.004,
         monthCostUsd: 0.004,
+        monthCalls: 2,
         avgCostUsd: 0.002,
       },
+    ]);
+    // Today, by task, the dearest first; last year's call is not this month
+    expect(cost.byDay).toHaveLength(1);
+    expect(cost.byDay[0].day).toBe(new Date().toISOString().slice(0, 10));
+    expect(cost.byDay[0].totalUsd).toBeCloseTo(0.006);
+    expect(cost.byDay[0].byTask).toEqual([
+      { task: 'extract_job', calls: 2, costUsd: 0.004 },
+      { task: 'assess_fit', calls: 1, costUsd: 0.002 },
     ]);
   });
 });

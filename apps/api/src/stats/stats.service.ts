@@ -6,6 +6,7 @@ import { latestModelRun, type EvalRun } from './eval-runs.js';
 import {
   StatsRepository,
   type Disagreement,
+  type DayCost,
   type TaskCost,
 } from './stats.repository.js';
 import type { FitVerdict } from '../ai/extraction.js';
@@ -32,6 +33,7 @@ export type AiStats = {
     budgetUsd: number;
     spentThisMonthUsd: number;
     byTask: TaskCost[];
+    byDay: DayCost[];
   };
   // The latest eval run with the model; null when none is saved
   reading: EvalRun | null;
@@ -50,12 +52,13 @@ export class StatsService {
   }
 
   async ai(runsDir?: string): Promise<AiStats> {
-    const [agreement, disagreements, verdicts, byTask, spent, reading] =
+    const [agreement, disagreements, verdicts, byTask, byDay, spent, reading] =
       await Promise.all([
         this.stats.agreement(),
         this.stats.disagreements(DISAGREEMENTS_SHOWN),
         this.stats.verdicts(),
         this.stats.costs(),
+        this.stats.costsByDay(),
         this.calls.spentThisMonth(),
         latestModelRun(runsDir),
       ]);
@@ -68,7 +71,12 @@ export class StatsService {
         disagreements,
         verdicts,
       },
-      cost: { budgetUsd: this.budgetUsd, spentThisMonthUsd: spent, byTask },
+      cost: {
+        budgetUsd: this.budgetUsd,
+        spentThisMonthUsd: spent,
+        byTask,
+        byDay,
+      },
       reading,
     };
   }
