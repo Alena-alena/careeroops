@@ -124,7 +124,17 @@ def test_a_greeting_is_sent_back_once_and_then_refused(
         ({"experience_summary": {"text": "I lead **React** work."}}, "markdown"),
         ({"experience_summary": {"text": "- I lead a team."}}, "markdown"),
         ({"experience_summary": {"text": " "}}, "empty"),
-        ({"experience_summary": {"text": "I lead a team. " * 50}}, "characters"),
+        ({"experience_summary": {"text": "I lead a team. " * 110}}, "characters"),
+        (
+            {
+                "experience_summary": {
+                    "text": "I lead. I have some experience with React."
+                }
+            },
+            "some experience",
+        ),
+        ({"cover_letter": {"text": "I am familiar with Docker."}}, "familiar with"),
+        ({"experience_summary": {"text": "I know React (some)."}}, "(some)"),
     ],
 )
 def test_the_checks_refuse_what_a_form_or_the_facts_dont_allow(

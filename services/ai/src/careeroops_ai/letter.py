@@ -40,7 +40,7 @@ from careeroops_ai.schemas import JobExtraction, Strict
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "write_letter/v2"
+PROMPT_VERSION = "write_letter/v3"
 
 Part = Literal["cover_letter", "experience_summary"]
 PARTS: tuple[Part, ...] = ("cover_letter", "experience_summary")
@@ -117,7 +117,7 @@ class Letter(Strict):
             raise ValueError("no text written: write the ones asked for")
         for where, part, most_chars in (
             ("cover_letter", self.cover_letter, 2_000),
-            ("experience_summary", self.experience_summary, 700),
+            ("experience_summary", self.experience_summary, 1_500),
         ):
             if where not in asked:
                 if part is not None:
@@ -135,6 +135,11 @@ class Letter(Strict):
             if "**" in text or re.search(r"^\s*[-*#]\s", text, re.MULTILINE):
                 raise ValueError(
                     f"{where} uses markdown: write plain text, it is pasted into a form"
+                )
+            if hedge := _HEDGE.search(text):
+                raise ValueError(
+                    f'{where} says "{hedge.group(0)}": name a skill plainly '
+                    "where a fact shows it in use, or leave it out"
                 )
             if _GREETING.search(text) or _SIGN_OFF.search(text):
                 raise ValueError(
@@ -178,6 +183,15 @@ class Letter(Strict):
                 )
         return self
 
+
+# Doubt about a skill, or its level copied from the Skills line: a
+# recruiter reads it as "doesn't really know it"
+_HEDGE = re.compile(
+    r"\b(?:some|basic|limited|beginner|working) (?:experience|knowledge|"
+    r"exposure|familiarity)\b|\bfamiliar(?:ity)? with\b|\bexposure to\b|"
+    r"\((?:some|learning|strong)\)",
+    re.IGNORECASE,
+)
 
 # "Dear Hiring Manager," / "Hello team" at the start; "Best regards" and the
 # like at the end: the form already has both, or needs neither
@@ -232,7 +246,7 @@ _WRITE = re.compile(r"^Write: (.+)$", re.MULTILINE)
 
 
 # Two short texts: well under a resume
-EXPECTED_OUTPUT_TOKENS = 1_400
+EXPECTED_OUTPUT_TOKENS = 1_600
 
 
 async def write_letter(

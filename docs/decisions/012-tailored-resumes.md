@@ -67,6 +67,14 @@ Many application forms also ask for a cover letter and for a few sentences that 
   3. who they are and how they work, ending on what they'd do in the role.
 - **The summary stays about the person.**
 
+**Update, `write_letter/v3`.** The v2 summary was thin. It was 4 sentences, picked a routine feature as its achievement, and once wrote "some experience with React…", which leaks a skill level. It now has two paragraphs, 130–190 words:
+
+- the career arc, with employers by name and how the work grew;
+- three signature results, chosen for scale, ownership or impact on a team, and for this job;
+- how the person works, then the stack.
+
+Code refuses hedged skills ("some experience with", "familiar with", "(some)") in either text.
+
 ## Alternatives
 
 - **Let the model write freely and review it by hand.** Faster to build; but I would have to check every line of every resume against my memory, which is the work this is meant to save, and the eval could not measure grounding.
