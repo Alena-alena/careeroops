@@ -16,9 +16,8 @@ import {
   lettersKey,
   saveLetterEdit,
   writeLetter,
-  type GroundedText,
   type Letter,
-  type LetterContent,
+  type LetterPart,
 } from '@/lib/letters'
 import type { Fact } from '@/lib/profile'
 import { AI_CARD, BTN, BTN_PLAIN, CARD, ICON_BTN, INPUT } from '@/lib/styles'
@@ -29,19 +28,23 @@ type FactsById = Map<number, Fact>
 const PARTS = [
   {
     key: 'coverLetter',
+    part: 'cover_letter',
     title: 'Cover letter',
     hint: 'No greeting or sign-off: paste it where the form asks for a cover letter.',
   },
   {
     key: 'experienceSummary',
+    part: 'experience_summary',
     title: 'Experience summary',
     hint: 'For a form’s “Summarise your experience”.',
   },
 ] as const
+type PartInfo = (typeof PARTS)[number]
 
-// A short cover letter and an experience summary for this job: the model
-// writes both in one call from my profile facts only, each pointing at the
-// facts behind it. I can edit them; each save is a new version.
+// A cover letter and an experience summary for this job, either or both:
+// the model writes the ones I tick in one call, from my profile facts only,
+// each pointing at the facts behind it. Each text keeps its own versions;
+// an edit I save is a new version of that text.
 export function LetterCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
   const queryClient = useQueryClient()
   const list = useQuery({
@@ -50,59 +53,72 @@ export function LetterCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
     refetchInterval: (q) => (q.state.data?.running ? 3000 : false),
   })
   const versions = list.data?.versions ?? []
-  const [picked, setPicked] = useState<number | null>(null)
-  const shown = versions.find((v) => v.id === picked) ?? versions[0] ?? null
-  const [editing, setEditing] = useState(false)
+  const [asked, setAsked] = useState<LetterPart[]>(['cover_letter', 'experience_summary'])
+  // Bumped by each new version: every text shows its newest again
+  const [generation, setGeneration] = useState(0)
   const byId: FactsById = new Map(facts.flatMap((f) => (f.id === undefined ? [] : [[f.id, f] as const])))
 
   const showNew = (l: Letter) => {
-    setPicked(l.id)
+    setGeneration((g) => g + 1)
+    queryClient.setQueryData(lettersKey(job.id), (old: { running: boolean; versions: Letter[] } | undefined) =>
+      old ? { ...old, versions: [l, ...old.versions.filter((v) => v.id !== l.id)] } : old,
+    )
     return queryClient.invalidateQueries({ queryKey: lettersKey(job.id) })
   }
-
-  const write = (label: string, quiet?: boolean) => (
-    <AiCallButton
-      id={['letter', job.id]}
-      label={label}
-      run="Write"
-      runningLabel="Writing…"
-      quiet={quiet}
-      estimate={() => estimateLetter(job.id)}
-      call={() => writeLetter(job.id)}
-      onSuccess={showNew}
-      errorText={letterError}
-    />
-  )
   const canWrite = facts.length > 0
+  const written = PARTS.filter((p) => versions.some((v) => v.content[p.key]))
+
+  const writer = (
+    <div className="flex flex-col gap-2">
+      <fieldset className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px]">
+        <legend className="sr-only">Texts to write</legend>
+        {PARTS.map((p) => (
+          <label key={p.part} className="inline-flex items-center gap-1.5">
+            <input
+              type="checkbox"
+              className="size-4 accent-[var(--ai)]"
+              checked={asked.includes(p.part)}
+              onChange={(e) =>
+                setAsked((a) =>
+                  PARTS.map((q) => q.part).filter((q) => (q === p.part ? e.target.checked : a.includes(q))),
+                )
+              }
+            />
+            {p.title}
+          </label>
+        ))}
+      </fieldset>
+      {asked.length ? (
+        <AiCallButton
+          // Keyed by the texts: their price differs
+          id={['letter', job.id, ...asked]}
+          label={written.length ? 'Write a new version' : 'Write'}
+          run="Write"
+          runningLabel="Writing…"
+          quiet={written.length > 0}
+          estimate={() => estimateLetter(job.id, asked)}
+          call={() => writeLetter(job.id, asked)}
+          onSuccess={showNew}
+          errorText={letterError}
+        />
+      ) : (
+        <p className="text-[13px] text-muted-foreground">Tick the texts to write.</p>
+      )}
+    </div>
+  )
 
   return (
     <section className={cn(CARD, AI_CARD)} aria-labelledby="letter-title">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h2 id="letter-title" className="scroll-mt-20 text-[17px]">
-            Cover letter
-          </h2>
-          <InfoTip label="About the cover letter">
-            A short cover letter and an experience summary for this job, written in one model call from your profile
-            facts only. Code checks that no fact or number is invented. Each edit you save is a new version.
-          </InfoTip>
-        </div>
-        {shown && !editing && (
-          <div className="flex items-center gap-2">
-            <VersionPicker
-              versions={versions}
-              value={shown.id}
-              sentId={null}
-              onChange={setPicked}
-              label="Cover letter version"
-            />
-            <IconTip label="Edit this version">
-              <button type="button" className={ICON_BTN} onClick={() => setEditing(true)} aria-label="Edit the cover letter">
-                <Pencil className="size-4" aria-hidden />
-              </button>
-            </IconTip>
-          </div>
-        )}
+      <div className="flex items-center gap-2">
+        <h2 id="letter-title" className="scroll-mt-20 text-[17px]">
+          Cover letter & summary
+        </h2>
+        <InfoTip label="About the cover letter and summary">
+          Written by the AI from your profile facts and this posting. The cover letter says why this role, how you’d be
+          useful in it and who you are; the experience summary is a few sentences about your experience for application
+          forms. Tick the ones you need. Code checks that no fact or number is invented. Each edit you save is a new
+          version.
+        </InfoTip>
       </div>
 
       {list.isPending ? (
@@ -113,78 +129,115 @@ export function LetterCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
         <p role="alert" className="text-bad">
           Could not load the cover letters for this job.
         </p>
-      ) : !shown ? (
-        list.data.running ? (
-          <Writing />
-        ) : !canWrite ? (
-          <p className="text-[13px] text-muted-foreground">Add facts to your profile first: both texts are written from them.</p>
-        ) : (
-          <EmptyState ai icon={Mail} title="No cover letter for this job yet" action={write('Write a cover letter')}>
-            A short cover letter and an experience summary, both about what this posting asks, from your profile facts
-            only.
-          </EmptyState>
-        )
+      ) : !canWrite && !written.length ? (
+        <p className="text-[13px] text-muted-foreground">Add facts to your profile first: both texts are written from them.</p>
       ) : (
         <>
-          {shown.stale && !editing && (
-            <div className="flex flex-col gap-1 rounded-[10px] bg-warn-bg px-4 py-3">
-              <b className="font-semibold text-warn">Your profile changed after this version</b>
-              <span className="text-[13px] text-muted-foreground">
-                It may miss facts you added. A new version is one more model call.
-              </span>
-            </div>
+          {!written.length && !list.data.running && (
+            <EmptyState ai icon={Mail} title="No cover letter or summary for this job yet">
+              A cover letter about why this role and how you’d be useful in it, and a short summary of your experience.
+              Both from your profile facts only.
+            </EmptyState>
           )}
-          {editing ? (
-            <Editor
-              key={shown.id}
+          {written.map((p) => (
+            <PartVersions
+              key={`${p.key}-${generation}`}
+              info={p}
               jobId={job.id}
-              letter={shown}
+              versions={versions.filter((v) => v.content[p.key])}
               byId={byId}
-              onDone={(saved) => {
-                setEditing(false)
-                if (saved) void showNew(saved)
-              }}
+              onSaved={showNew}
             />
-          ) : (
-            PARTS.map((p) => <Part key={p.key} title={p.title} text={shown.content[p.key]} byId={byId} />)
-          )}
-          {!editing && (list.data.running ? <Writing /> : canWrite && write('Write a new version', true))}
+          ))}
+          {list.data.running ? <Writing /> : canWrite && writer}
         </>
       )}
     </section>
   )
 }
 
-// One text, as it will be pasted: its paragraphs, a Copy button, and its
-// sources on hover
-function Part({ title, text, byId }: { title: string; text: GroundedText; byId: FactsById }) {
+// One text with its own versions: the newest shown, a picker for the
+// others, and its editor
+function PartVersions({
+  info,
+  jobId,
+  versions,
+  byId,
+  onSaved,
+}: {
+  info: PartInfo
+  jobId: number
+  versions: Letter[]
+  byId: FactsById
+  onSaved: (l: Letter) => unknown
+}) {
+  const [picked, setPicked] = useState<number | null>(null)
+  const [editing, setEditing] = useState(false)
+  const current = versions.find((v) => v.id === picked) ?? versions[0]
+  const text = current.content[info.key]!
   return (
     <div className="flex flex-col gap-2 rounded-lg border bg-card px-5 py-4">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[14px] font-semibold">{title}</h3>
-        <div className="flex items-center gap-1">
-          {text.factIds.length > 0 && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button type="button" className="text-[12.5px] text-faint hover:text-foreground">
-                  {text.factIds.length} {text.factIds.length === 1 ? 'fact' : 'facts'}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent side="top" align="end" className="max-w-[360px]">
-                <Sources ids={text.factIds} byId={byId} />
-              </TooltipContent>
-            </Tooltip>
-          )}
-          <CopyButton text={text.text} what={title} />
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-[14px] font-semibold">{info.title}</h3>
+        {!editing && (
+          <div className="flex items-center gap-1">
+            <VersionPicker
+              versions={versions}
+              value={current.id}
+              sentId={null}
+              onChange={setPicked}
+              label={`${info.title} version`}
+            />
+            {text.factIds.length > 0 && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button type="button" className="px-1 text-[12.5px] text-faint hover:text-foreground">
+                    {text.factIds.length} {text.factIds.length === 1 ? 'fact' : 'facts'}
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent side="top" align="end" className="max-w-[360px]">
+                  <Sources ids={text.factIds} byId={byId} />
+                </TooltipContent>
+              </Tooltip>
+            )}
+            <IconTip label={`Edit this ${info.title.toLowerCase()}`}>
+              <button
+                type="button"
+                className={ICON_BTN}
+                onClick={() => setEditing(true)}
+                aria-label={`Edit the ${info.title.toLowerCase()}`}
+              >
+                <Pencil className="size-4" aria-hidden />
+              </button>
+            </IconTip>
+            <CopyButton text={text.text} what={info.title} />
+          </div>
+        )}
+      </div>
+      {current.stale && !editing && (
+        <p className="text-[12.5px] text-warn">Your profile changed after this version: it may miss facts you added.</p>
+      )}
+      {editing ? (
+        <Editor
+          key={current.id}
+          jobId={jobId}
+          letter={current}
+          info={info}
+          byId={byId}
+          onDone={(saved) => {
+            setEditing(false)
+            if (saved) void onSaved(saved)
+          }}
+        />
+      ) : (
+        <div className="flex flex-col gap-2 text-[14px] leading-relaxed">
+          {text.text.split(/\n\s*\n/).map((para, i) => (
+            <p key={i} className="whitespace-pre-line">
+              {para}
+            </p>
+          ))}
         </div>
-      </div>
-      <div className="flex flex-col gap-2 text-[14px] leading-relaxed">
-        {text.text.split(/\n\s*\n/).map((para, i) => (
-          <p key={i} className="whitespace-pre-line">
-            {para}
-          </p>
-        ))}
-      </div>
+      )}
     </div>
   )
 }
@@ -221,7 +274,7 @@ function CopyButton({ text, what }: { text: string; what: string }) {
 function Writing() {
   return (
     <p role="status" className="flex items-center gap-2 text-muted-foreground">
-      <Loader2 className="size-4 animate-spin" aria-hidden /> Writing a cover letter from your profile… usually 5–20
+      <Loader2 className="size-4 animate-spin" aria-hidden /> Writing from your profile and the posting… usually 5–20
       seconds. You can leave this page; it is saved.
     </p>
   )
@@ -230,44 +283,39 @@ function Writing() {
 function Editor({
   jobId,
   letter,
+  info,
   byId,
   onDone,
 }: {
   jobId: number
   letter: Letter
+  info: PartInfo
   byId: FactsById
   onDone: (saved: Letter | null) => void
 }) {
-  const [draft, setDraft] = useState<LetterContent>(() => structuredClone(letter.content))
+  const original = letter.content[info.key]!
+  const [text, setText] = useState(original.text)
   const save = useMutation({
-    mutationFn: (content: LetterContent) => saveLetterEdit(jobId, letter.id, content),
+    // The new version holds this text only: the other keeps its own versions
+    mutationFn: () => saveLetterEdit(jobId, letter.id, { [info.key]: { ...original, text } }),
     onSuccess: (saved) => onDone(saved),
   })
-  const problem = PARTS.find((p) => !draft[p.key].text.trim())
-  const unchanged = JSON.stringify(draft) === JSON.stringify(letter.content)
+  const empty = !text.trim()
   return (
-    <div className="flex flex-col gap-4 rounded-lg border bg-card px-5 py-4 text-[14px]">
-      {PARTS.map((p) => (
-        <label key={p.key} className="flex flex-col gap-1.5 text-[13px] text-muted-foreground">
-          {p.title}
-          <textarea
-            aria-label={p.title}
-            className={cn(INPUT, 'resize-y', p.key === 'coverLetter' ? 'min-h-[220px]' : 'min-h-[110px]')}
-            maxLength={3000}
-            value={draft[p.key].text}
-            onChange={(e) => {
-              const text = e.target.value
-              setDraft((d) => ({ ...d, [p.key]: { ...d[p.key], text } }))
-            }}
-          />
-          <span className="text-[12px] text-faint">{p.hint}</span>
-          <SourceNote ids={draft[p.key].factIds} byId={byId} />
-        </label>
-      ))}
-      {(problem || save.isError) && (
+    <div className="flex flex-col gap-2 text-[14px]">
+      <textarea
+        aria-label={info.title}
+        className={cn(INPUT, 'resize-y', info.key === 'coverLetter' ? 'min-h-[260px]' : 'min-h-[110px]')}
+        maxLength={3000}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      <span className="text-[12px] text-faint">{info.hint}</span>
+      <SourceNote ids={original.factIds} byId={byId} />
+      {(empty || save.isError) && (
         <p role="alert" className="text-sm text-bad">
-          {problem
-            ? `The ${problem.title.toLowerCase()} is empty.`
+          {empty
+            ? `The ${info.title.toLowerCase()} is empty.`
             : save.error instanceof ApiError
               ? save.error.message
               : 'Could not reach the API.'}{' '}
@@ -278,8 +326,8 @@ function Editor({
         <button
           type="button"
           className={cn(BTN, 'border-primary bg-primary text-primary-foreground')}
-          disabled={Boolean(problem) || unchanged || save.isPending}
-          onClick={() => save.mutate(draft)}
+          disabled={empty || text === original.text || save.isPending}
+          onClick={() => save.mutate()}
         >
           {save.isPending ? 'Saving…' : 'Save as a new version'}
         </button>

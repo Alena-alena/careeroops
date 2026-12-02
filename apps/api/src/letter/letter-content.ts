@@ -11,11 +11,19 @@ const groundedTextSchema = z.object({
   factIds: z.array(z.number().int().positive()).max(12),
 });
 
-export const letterContentSchema = z.object({
-  coverLetter: groundedTextSchema,
-  experienceSummary: groundedTextSchema,
-});
+// Either text or both: a version holds the ones written or edited in it
+export const letterContentSchema = z
+  .object({
+    coverLetter: groundedTextSchema.optional(),
+    experienceSummary: groundedTextSchema.optional(),
+  })
+  .refine((c) => c.coverLetter || c.experienceSummary, {
+    message: 'Write a cover letter, an experience summary or both',
+  });
 export type LetterContent = z.infer<typeof letterContentSchema>;
 
 export const citedFactIds = (c: LetterContent): Set<number> =>
-  new Set([...c.coverLetter.factIds, ...c.experienceSummary.factIds]);
+  new Set([
+    ...(c.coverLetter?.factIds ?? []),
+    ...(c.experienceSummary?.factIds ?? []),
+  ]);

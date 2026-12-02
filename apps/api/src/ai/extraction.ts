@@ -262,13 +262,17 @@ export type TailorResumeResponse = z.infer<typeof tailorResumeResponseSchema>;
 // service already checked the ids and the numbers; the API checks the ids
 // again before it stores them
 const letterTextSchema = z.strictObject({
-  text: z.string().min(1).max(1_600),
+  text: z.string().min(1).max(2_400),
   fact_ids: z.array(z.number().int()).min(1).max(12),
 });
 
+export const LETTER_PARTS = ['cover_letter', 'experience_summary'] as const;
+export type LetterPart = (typeof LETTER_PARTS)[number];
+
+// Null for a text not asked for
 export const letterSchema = z.strictObject({
-  cover_letter: letterTextSchema,
-  experience_summary: letterTextSchema,
+  cover_letter: letterTextSchema.nullable(),
+  experience_summary: letterTextSchema.nullable(),
 });
 export type Letter = z.infer<typeof letterSchema>;
 

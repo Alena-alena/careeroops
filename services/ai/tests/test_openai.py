@@ -207,9 +207,14 @@ def test_settings_need_a_key_and_a_priced_model_for_openai(
 
 
 def test_strict_schema_keeps_a_ref_alone() -> None:
-    from careeroops_ai.letter import Letter
+    from pydantic import BaseModel, Field
 
-    schema = strict_schema(Letter.model_json_schema())
-    assert schema["properties"]["cover_letter"] == {"$ref": "#/$defs/LetterText"}
-    # The model's own description stays where strict mode takes it
-    assert "description" in schema["$defs"]["LetterText"]["properties"]["text"]
+    class Inner(BaseModel):
+        text: str = Field(description="kept")
+
+    class Outer(BaseModel):
+        inner: Inner = Field(description="beside the $ref: dropped")
+
+    schema = strict_schema(Outer.model_json_schema())
+    assert schema["properties"]["inner"] == {"$ref": "#/$defs/Inner"}
+    assert schema["$defs"]["Inner"]["properties"]["text"]["description"] == "kept"

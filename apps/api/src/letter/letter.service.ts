@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 import { AiService, type FitEstimate } from '../ai/ai.service.js';
 import { ExtractionService } from '../ai/extraction.service.js';
-import type { Letter as WrittenLetter } from '../ai/extraction.js';
+import type { LetterPart, Letter as WrittenLetter } from '../ai/extraction.js';
 import { FitRepository } from '../ai/fit.repository.js';
 import { notRead } from '../ai/not-read.js';
 import { citedFactIds, type LetterContent } from './letter-content.js';
@@ -14,19 +14,19 @@ import { LettersRepository, type Letter } from './letters.repository.js';
 
 // The model's answer (snake_case) as the letter is stored and edited
 export function toContent(l: WrittenLetter): LetterContent {
+  const text = (t: NonNullable<WrittenLetter['cover_letter']>) => ({
+    text: t.text.trim(),
+    factIds: t.fact_ids,
+  });
   return {
-    coverLetter: {
-      text: l.cover_letter.text.trim(),
-      factIds: l.cover_letter.fact_ids,
-    },
-    experienceSummary: {
-      text: l.experience_summary.text.trim(),
-      factIds: l.experience_summary.fact_ids,
-    },
+    ...(l.cover_letter ? { coverLetter: text(l.cover_letter) } : {}),
+    ...(l.experience_summary
+      ? { experienceSummary: text(l.experience_summary) }
+      : {}),
   };
 }
 
-// A cover letter and an experience summary for a job: the model writes them
+// A cover letter, an experience summary or both for a job: the model writes them
 // from my facts (write, after its cost is shown by estimate), I edit them,
 // and every save is a new version, as resumes are (decision 012).
 @Injectable()
@@ -43,10 +43,13 @@ export class LetterService {
 
   // What writing would cost, and the month's budget. A job the AI hasn't
   // read is read first, so both are priced, by past calls
-  async estimate(jobId: number): Promise<FitEstimate> {
+  async estimate(jobId: number, parts: LetterPart[]): Promise<FitEstimate> {
     try {
       const { job, profile } = await this.input(jobId);
-      return await this.ai.estimateLetter(job, profile);
+      return await this.ai.estimateLetter(job, profile, {
+        parts,
+        posting: await this.fit.posting(jobId),
+      });
     } catch (err) {
       if (!notRead(err)) throw err;
       return this.ai.estimateFromHistory(['extract_job', 'write_letter']);
@@ -55,7 +58,7 @@ export class LetterService {
 
   // A new version written by the model. 409 letter_running while one is
   // being written for the job; AiError for a refused or failed call
-  async write(jobId: number): Promise<Letter> {
+  async write(jobId: number, parts: LetterPart[]): Promise<Letter> {
     if (this.running.has(jobId)) throw running(jobId);
     this.running.add(jobId);
     try {
@@ -65,7 +68,10 @@ export class LetterService {
         await this.extraction.readOne(jobId);
       });
       const { job, profile } = await this.input(jobId);
-      const { letter, call } = await this.ai.writeLetter(job, profile);
+      const { letter, call } = await this.ai.writeLetter(job, profile, {
+        parts,
+        posting: await this.fit.posting(jobId),
+      });
       const saved = await this.repo.saveWritten(
         call,
         jobId,

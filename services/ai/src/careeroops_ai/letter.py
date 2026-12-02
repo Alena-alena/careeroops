@@ -1,13 +1,14 @@
-"""The write-letter task: one job and my confirmed profile in, two short
-texts for the application out.
+"""The write-letter task: one job and my confirmed profile in, the texts I
+ask for out (either or both):
 
-- cover_letter: a few sentences about me for this job, with no greeting or
-  sign-off, to paste where a form asks for one;
+- cover_letter: why this role, how I would be useful in it and who I am,
+  with no greeting or sign-off, to paste where a form asks for one;
 - experience_summary: three or four sentences for the forms that ask to
   "summarise your experience".
 
 The model gets what tailor-resume gets (the job as read, my facts with their
-ids, my skills, target roles and years of experience). Both texts are read
+ids, my skills, target roles and years of experience) and the posting as
+published, for what the letter says about the role. The texts are read
 as my own words, so code checks what the prompt asks: every fact id cited is
 one I sent, each text cites at least one, no number appears that its facts
 don't state (the years of experience no more than my roles add up to), and
@@ -20,10 +21,11 @@ import re
 from datetime import date
 from functools import cache
 from importlib.resources import files
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
+from careeroops_ai.extract import clean
 from careeroops_ai.fit import MAX_FACTS, ProfileFact, ProfileSkill, TargetRole
 from careeroops_ai.llm import Completion, LLMClient, Message
 from careeroops_ai.resume import (
@@ -38,7 +40,10 @@ from careeroops_ai.schemas import JobExtraction, Strict
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "write_letter/v1"
+PROMPT_VERSION = "write_letter/v2"
+
+Part = Literal["cover_letter", "experience_summary"]
+PARTS: tuple[Part, ...] = ("cover_letter", "experience_summary")
 
 
 @cache
@@ -65,6 +70,11 @@ class WriteLetterRequest(Strict):
     facts: list[ProfileFact] = Field(max_length=MAX_FACTS)
     skills: list[ProfileSkill] = Field(default_factory=list, max_length=300)
     target_roles: list[TargetRole] = Field(default_factory=list, max_length=20)
+    # The posting as published, for what the letter says about the role
+    # and the company: the reading above holds only its gist
+    posting: str | None = Field(default=None, max_length=20_000)
+    # What to write: either text or both
+    parts: list[Part] = Field(default=list(PARTS), min_length=1, max_length=2)
     dry_run: bool = False
     prompt_version: str | None = Field(default=None, pattern=r"^write_letter/v\d+$")
 
@@ -79,20 +89,16 @@ class WriteLetterRequest(Strict):
 
 
 class LetterText(Strict):
-    text: str = Field(max_length=1_600, description="Plain text, no markdown")
+    text: str = Field(max_length=2_400, description="Plain text, no markdown")
     fact_ids: list[int] = Field(
         max_length=12, description="Ids of the profile facts this text rests on"
     )
 
 
 class Letter(Strict):
-    cover_letter: LetterText = Field(
-        description="Two short paragraphs, 120 to 180 words, first person; "
-        "no greeting, no sign-off"
-    )
-    experience_summary: LetterText = Field(
-        description="Three or four sentences, 60 to 90 words, first person"
-    )
+    # Null for a text not asked for
+    cover_letter: LetterText | None
+    experience_summary: LetterText | None
 
     @model_validator(mode="after")
     def check_grounding(self, info: ValidationInfo) -> Self:
@@ -102,10 +108,23 @@ class Letter(Strict):
         # Names a text may use with their digits: "OAuth 2.0", "amCharts 5"
         # from the Skills line, the job's own title and company
         names: str = context.get("names") or ""
+        # Without the request (a response read back, the placeholder): the
+        # texts present are the ones asked for
+        asked: list[str] = context.get("parts") or [
+            p for p in PARTS if getattr(self, p) is not None
+        ]
+        if not asked:
+            raise ValueError("no text written: write the ones asked for")
         for where, part, most_chars in (
-            ("cover_letter", self.cover_letter, 1_400),
+            ("cover_letter", self.cover_letter, 2_000),
             ("experience_summary", self.experience_summary, 700),
         ):
+            if where not in asked:
+                if part is not None:
+                    raise ValueError(f"{where} wasn't asked for: leave it null")
+                continue
+            if part is None:
+                raise ValueError(f"{where} is missing: write it")
             text = part.text.strip()
             if not text:
                 raise ValueError(f"{where} is empty")
@@ -183,10 +202,16 @@ class WriteLetterResponse(BaseModel):
     attempts: int
 
 
+# The posting's first characters: its role, team and company come first;
+# what follows is mostly benefits and legal text, and costs tokens
+POSTING_CHARS = 8_000
+
+
 def user_message(request: WriteLetterRequest, year: int | None = None) -> str:
     """The job and the profile exactly as tailor-resume sends them, years of
-    experience included."""
-    return resume_message(
+    experience included; then the posting as published, escaped, and which
+    texts to write."""
+    message = resume_message(
         TailorResumeRequest(
             title=request.title,
             company=request.company,
@@ -197,10 +222,17 @@ def user_message(request: WriteLetterRequest, year: int | None = None) -> str:
         ),
         year,
     )
+    if request.posting and request.posting.strip():
+        text = " ".join(request.posting[:POSTING_CHARS].split())
+        message += f"\n\n<posting>\n{clean(text)}\n</posting>"
+    return message + f"\n\nWrite: {', '.join(p for p in PARTS if p in request.parts)}"
+
+
+_WRITE = re.compile(r"^Write: (.+)$", re.MULTILINE)
 
 
 # Two short texts: well under a resume
-EXPECTED_OUTPUT_TOKENS = 1_200
+EXPECTED_OUTPUT_TOKENS = 1_400
 
 
 async def write_letter(
@@ -209,7 +241,8 @@ async def write_letter(
     message = user_message(request)
     version = request.prompt_version or PROMPT_VERSION
     input_estimate = (len(prompt(version)) + len(message)) // 4
-    estimated = client.adapter.price.cost(input_estimate, EXPECTED_OUTPUT_TOKENS)
+    expected = EXPECTED_OUTPUT_TOKENS * len(request.parts) // len(PARTS)
+    estimated = client.adapter.price.cost(input_estimate, expected)
     if request.dry_run:
         return WriteLetterResponse(
             letter=None,
@@ -217,7 +250,7 @@ async def write_letter(
             prompt_version=version,
             estimated_cost_usd=estimated,
             input_tokens=input_estimate,
-            output_tokens=EXPECTED_OUTPUT_TOKENS,
+            output_tokens=expected,
             cost_usd=0,
             latency_ms=0,
             attempts=0,
@@ -227,6 +260,7 @@ async def write_letter(
         message,
         Letter,
         context={
+            "parts": request.parts,
             "facts": {f.id: f for f in request.facts},
             "year": date.today().year,
             "names": " ".join(
@@ -258,8 +292,12 @@ def placeholder_letter(messages: list[Message]) -> str:
         for line in message.splitlines()
         if (m := _FACT_LINE.match(line))
     ][:1]
-    note = "Placeholder from the fake provider: no model wrote this text."
+    asked = m.group(1).split(", ") if (m := _WRITE.search(message)) else PARTS
+    note = LetterText(
+        text="Placeholder from the fake provider: no model wrote this text.",
+        fact_ids=ids,
+    )
     return Letter(
-        cover_letter=LetterText(text=note, fact_ids=ids),
-        experience_summary=LetterText(text=note, fact_ids=ids),
+        cover_letter=note if "cover_letter" in asked else None,
+        experience_summary=note if "experience_summary" in asked else None,
     ).model_dump_json()

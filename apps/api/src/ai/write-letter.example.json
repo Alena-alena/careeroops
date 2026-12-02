@@ -10,7 +10,7 @@
     }
   },
   "model": "gpt-6-luna",
-  "prompt_version": "write_letter/v1",
+  "prompt_version": "write_letter/v2",
   "estimated_cost_usd": 0.0012,
   "input_tokens": 2400,
   "output_tokens": 420,
