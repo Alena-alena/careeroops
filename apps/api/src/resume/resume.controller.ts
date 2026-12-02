@@ -21,6 +21,10 @@ export const editBody = z.object({
   content: resumeContentSchema,
 });
 
+export const refreshBody = z.object({
+  basedOnId: z.number().int().positive().max(2_147_483_647),
+});
+
 export const emailBody = z.object({ email: z.email().max(200).nullable() });
 
 @Controller()
@@ -60,6 +64,17 @@ export class ResumeController {
     @Body({ schema: editBody }) body: z.infer<typeof editBody>,
   ) {
     return this.resumes.edit(id, body.basedOnId, body.content);
+  }
+
+  // A version made again from my profile as it is now, with no model call:
+  // titles, companies, dates, projects and education from the facts. 404
+  // for a version of another job
+  @Post('jobs/:id/resumes/refresh')
+  refresh(
+    @Param('id', { schema: idParam }) id: number,
+    @Body({ schema: refreshBody }) body: z.infer<typeof refreshBody>,
+  ) {
+    return this.resumes.refresh(id, body.basedOnId);
   }
 
   // The email this job's resumes show: one of my contact's emails, or null

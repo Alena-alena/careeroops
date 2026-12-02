@@ -2,7 +2,13 @@ import example from '../ai/tailor-resume.example.json' with { type: 'json' };
 import type { JobExtraction, TailoredResume } from '../ai/extraction.js';
 import { editBody } from './resume.controller.js';
 import { resumeContentSchema } from './resume-content.js';
-import { askedLanguages, editProblem, toContent } from './resume.service.js';
+import {
+  askedLanguages,
+  editProblem,
+  refreshed,
+  roleParts,
+  toContent,
+} from './resume.service.js';
 
 const fact = (id: number, kind: string, text: string, about = '') => ({
   id,
@@ -96,6 +102,80 @@ describe('languages', () => {
       toContent(example.resume as TailoredResume, facts.slice(0, 6), german)
         .languages,
     ).toBeUndefined();
+  });
+});
+
+describe('roleParts', () => {
+  it.each([
+    [
+      'Frontend Team Lead, Revuze Project via AllstarsIT, March 2025–Present',
+      'Frontend Team Lead',
+      'Revuze Project via AllstarsIT',
+      'March 2025–Present',
+    ],
+    [
+      'Senior Frontend Engineer, Getty Images, 2018 - 2025',
+      'Senior Frontend Engineer',
+      'Getty Images',
+      '2018 - 2025',
+    ],
+    // A company with a comma in its name stays whole
+    [
+      'Developer, Acme, Inc., 2020 - now',
+      'Developer',
+      'Acme, Inc.',
+      '2020 - now',
+    ],
+    // No dates: nothing is taken for them
+    ['Frontend Team Lead, Revuze', 'Frontend Team Lead', 'Revuze', ''],
+    ['Freelancer', 'Freelancer', '', ''],
+  ])('reads "%s"', (text, title, company, dates) => {
+    expect(roleParts(text)).toEqual({ title, company, dates });
+  });
+});
+
+describe('refreshed', () => {
+  it('takes each role, project and my education from the profile as it is now', () => {
+    const now = facts.map((f) =>
+      f.id === 1
+        ? {
+            ...f,
+            text: 'Frontend Team Lead, Revuze, April 2025–Present',
+            about: 'New about.',
+          }
+        : f,
+    );
+    const { content: fresh, dropped } = refreshed(content, now);
+    expect(dropped).toBe(0);
+    expect(fresh.experience[0]).toMatchObject({
+      title: 'Frontend Team Lead',
+      company: 'Revuze',
+      dates: 'April 2025–Present',
+      about: 'New about.',
+      bullets: content.experience[0].bullets,
+    });
+    expect(fresh.summary).toEqual(content.summary);
+    expect(fresh.other).toEqual(content.other);
+    expect(resumeContentSchema.safeParse(fresh).success).toBe(true);
+  });
+
+  it('stops citing a fact I deleted, and drops a line left citing none', () => {
+    const without = facts.filter((f) => f.id !== 3);
+    const { content: fresh, dropped } = refreshed(content, without);
+    const cited = fresh.experience.flatMap((e) =>
+      e.bullets.flatMap((b) => b.factIds),
+    );
+    expect(cited).not.toContain(3);
+    expect(fresh.summary.factIds).not.toContain(3);
+    const before = content.experience.flatMap((e) => e.bullets).length;
+    const after = fresh.experience.flatMap((e) => e.bullets).length;
+    expect(before - after).toBe(dropped);
+    // A deleted role takes its section with it
+    const noRole = refreshed(
+      content,
+      facts.filter((f) => f.id !== 2),
+    );
+    expect(noRole.content.experience.map((e) => e.roleFactId)).toEqual([1]);
   });
 });
 

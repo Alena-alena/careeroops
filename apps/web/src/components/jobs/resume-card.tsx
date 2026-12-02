@@ -20,6 +20,7 @@ import {
   fetchResumes,
   resumeKey,
   resumesKey,
+  refreshResume,
   saveResumeEdit,
   setResumeEmail,
   tailorResume,
@@ -196,8 +197,11 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
             <div className="flex flex-col gap-1 rounded-[10px] bg-warn-bg px-4 py-3">
               <b className="font-semibold text-warn">Your profile changed after this version</b>
               <span className="text-[13px] text-muted-foreground">
-                It may miss facts you added or cite ones you changed. A new version is one more model call.
+                Update it from your profile for free: each role’s title, company and dates, the project descriptions
+                and your education are taken again from your facts, and the lines keep their words. For lines written
+                from new facts, write a new version (one model call).
               </span>
+              <RefreshButton jobId={job.id} basedOnId={shown.id} onDone={showNew} />
             </div>
           )}
           {!contact.data?.fullName && contact.isSuccess && (
@@ -236,6 +240,39 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
         </>
       )}
     </section>
+  )
+}
+
+// A new version from my profile as it is now, with no model call
+function RefreshButton({
+  jobId,
+  basedOnId,
+  onDone,
+}: {
+  jobId: number
+  basedOnId: number
+  onDone: (r: Resume) => unknown
+}) {
+  const refresh = useMutation({
+    mutationFn: () => refreshResume(jobId, basedOnId),
+    onSuccess: ({ resume }) => onDone(resume),
+  })
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        className={cn(BTN, BTN_PLAIN, 'self-start')}
+        disabled={refresh.isPending}
+        onClick={() => refresh.mutate()}
+      >
+        {refresh.isPending ? 'Updating…' : 'Update from profile'}
+      </button>
+      {refresh.isError && (
+        <span role="alert" className="text-sm text-bad">
+          {refresh.error instanceof ApiError ? refresh.error.message : 'Could not reach the API.'}
+        </span>
+      )}
+    </div>
   )
 }
 
@@ -445,11 +482,26 @@ function Editor({
       </p>
       {draft.experience.map((role, r) => (
         <fieldset key={role.roleFactId} className="flex flex-col gap-2">
-          <legend className="mb-1.5 font-semibold">
-            {role.title || 'Role'}
-            {role.company && <span className="font-normal text-muted-foreground"> · {role.company}</span>}
-            <span className="font-normal text-faint"> · {role.dates}</span>
-          </legend>
+          <legend className="mb-1.5 font-semibold">{role.title || 'Role'}</legend>
+          <div className="grid gap-2 sm:grid-cols-[1fr_1fr_180px]">
+            {(
+              [
+                ['title', 'Title', 160],
+                ['company', 'Company', 160],
+                ['dates', 'Dates', 80],
+              ] as const
+            ).map(([field, label, max]) => (
+              <input
+                key={field}
+                aria-label={`${label} of ${role.title || 'this role'}`}
+                placeholder={label}
+                className={cn(INPUT, 'py-1.5 text-[13.5px]')}
+                maxLength={max}
+                value={role[field]}
+                onChange={(e) => edit((d) => void (d.experience[r][field] = e.target.value))}
+              />
+            ))}
+          </div>
           {role.bullets.map((b, i) => (
             <div key={i} className="flex items-start gap-2">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
