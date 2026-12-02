@@ -693,7 +693,13 @@ export const cvSuggestions = pgTable(
 // Never sent to the model: code puts it into the resume when it is shown.
 export const resumeContact = pgTable('resume_contact', {
   id: integer().primaryKey().default(1),
+  // The name a resume shows unless a job picks another; one of fullNames
   fullName: text().notNull().default(''),
+  // Every name I may put on a resume ("Olena Perepechyon", "Alena …")
+  fullNames: text()
+    .array()
+    .notNull()
+    .default(sql`'{}'::text[]`),
   // The email a resume shows unless a job picks another (resume_emails)
   email: text().notNull().default(''),
   // Every email I may put on a resume, in my order; email is one of them
@@ -711,14 +717,17 @@ export const resumeContact = pgTable('resume_contact', {
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 
-// The email a job's resumes show, when I pick another than my default (one
-// of resume_contact.emails). Not on the resume version: a version is never
-// changed, and which email goes with an application is a choice per job
+// The email and the name a job's resumes show, when I pick other ones than
+// my defaults (one of resume_contact.emails / fullNames; null: the
+// default). Not on the resume version: a version is never changed, and
+// which contact goes with an application is a choice per job. The row goes
+// when both are back to the default
 export const resumeEmails = pgTable('resume_emails', {
   jobId: integer()
     .primaryKey()
     .references(() => jobs.id, { onDelete: 'cascade' }),
-  email: text().notNull(),
+  email: text(),
+  fullName: text(),
   updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 });
 

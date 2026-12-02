@@ -352,32 +352,42 @@ export class ResumeService {
   }
 
   // The job's versions, newest first, whether one is being written now,
-  // and the email its resumes show when I picked one (null: my default)
+  // and the email and name its resumes show when I picked them (null: my
+  // default)
   async list(jobId: number): Promise<{
     running: boolean;
     versions: ResumeVersion[];
     email: string | null;
+    fullName: string | null;
   }> {
-    const [versions, email] = await Promise.all([
+    const [versions, pick] = await Promise.all([
       this.repo.list(jobId),
-      this.repo.email(jobId),
+      this.repo.pick(jobId),
     ]);
-    return { running: this.running.has(jobId), versions, email };
+    return { running: this.running.has(jobId), versions, ...pick };
   }
 
-  // The email this job's resumes show: one of my emails, or null for my
-  // default. 400 unknown_email for one not in my contact; 404 for no job
-  async setEmail(jobId: number, email: string | null): Promise<void> {
-    if (email !== null) {
-      const { emails } = await this.contact.get();
-      if (!emails.includes(email)) {
-        throw new BadRequestException({
-          code: 'unknown_email',
-          message: 'Add this email to your contact in Profile first',
-        });
-      }
+  // The email and/or name this job's resumes show: one of mine, or null for
+  // my default; a field left out stays. 400 unknown_email / unknown_name for
+  // one not in my contact; 404 for no job
+  async setContact(
+    jobId: number,
+    patch: { email?: string | null; fullName?: string | null },
+  ): Promise<void> {
+    const contact = await this.contact.get();
+    if (patch.email != null && !contact.emails.includes(patch.email)) {
+      throw new BadRequestException({
+        code: 'unknown_email',
+        message: 'Add this email to your contact in Profile first',
+      });
     }
-    if (!(await this.repo.setEmail(jobId, email))) {
+    if (patch.fullName != null && !contact.fullNames.includes(patch.fullName)) {
+      throw new BadRequestException({
+        code: 'unknown_name',
+        message: 'Add this name to your contact in Profile first',
+      });
+    }
+    if (!(await this.repo.setPick(jobId, patch))) {
       throw new NotFoundException(`Job ${jobId} not found`);
     }
   }

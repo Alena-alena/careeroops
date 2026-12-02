@@ -18,6 +18,7 @@ describe('ContactRepository (database)', () => {
   it('is empty before the first save', async () => {
     expect(await repo.get()).toEqual({
       fullName: '',
+      fullNames: [],
       email: '',
       emails: [],
       phone: '',
@@ -30,6 +31,7 @@ describe('ContactRepository (database)', () => {
   it('saves the whole contact, and a second save replaces it', async () => {
     const first = await repo.save({
       fullName: 'Olena P.',
+      fullNames: ['Olena P.', 'Alena P.'],
       email: 'olena@example.com',
       emails: ['olena@example.com', 'olena.work@example.com'],
       phone: '+48 600 000 000',

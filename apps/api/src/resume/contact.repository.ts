@@ -6,7 +6,9 @@ import { resumeContact } from '../db/schema.js';
 export type ContactLink = { label: string; url: string };
 
 export type Contact = {
+  // The one resumes show by default: one of fullNames, or '' with none
   fullName: string;
+  fullNames: string[];
   // The one resumes show by default: one of emails, or '' with none
   email: string;
   emails: string[];
@@ -19,6 +21,7 @@ export type Contact = {
 
 const EMPTY: Contact = {
   fullName: '',
+  fullNames: [],
   email: '',
   emails: [],
   phone: '',

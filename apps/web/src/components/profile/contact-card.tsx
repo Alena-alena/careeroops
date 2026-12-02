@@ -13,7 +13,16 @@ import { cn } from '@/lib/utils'
 // link's keys back in its own order (url before label), so comparing the
 // raw JSON would call a saved contact changed and save it again forever
 const key = (c: Contact) =>
-  JSON.stringify([c.fullName, c.email, c.emails, c.phone, c.location, c.links.map((l) => [l.label, l.url])])
+  // Names trimmed as the API stores them: a space being typed is no change
+  JSON.stringify([
+    c.fullName.trim(),
+    c.fullNames.map((n) => n.trim()),
+    c.email,
+    c.emails,
+    c.phone,
+    c.location,
+    c.links.map((l) => [l.label, l.url]),
+  ])
 
 // As the profile: saved on its own a moment after the last change
 const AUTOSAVE_MS = 800
@@ -61,12 +70,8 @@ export function ContactCard({ work }: { work?: React.ReactNode }) {
   const set = (patch: Partial<Contact>) => {
     const next = { ...draft, ...patch }
     if (!next.emails.includes(next.email)) next.email = next.emails[0] ?? ''
+    if (!next.fullNames.includes(next.fullName)) next.fullName = next.fullNames[0] ?? ''
     setDraft(next)
-  }
-  const setEmail = (i: number, value: string) => {
-    const old = draft.emails[i]
-    const emails = draft.emails.map((e, j) => (j === i ? value : e))
-    set({ emails, email: draft.email === old ? value : draft.email })
   }
   const setLink = (i: number, patch: Partial<Contact['links'][number]>) =>
     set({ links: draft.links.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
@@ -107,10 +112,6 @@ export function ContactCard({ work }: { work?: React.ReactNode }) {
 
       <div className="grid gap-3 sm:grid-cols-2">
         <label className={FIELD}>
-          Full name
-          <input className={INPUT} value={draft.fullName} onChange={(e) => set({ fullName: e.target.value })} placeholder="Olena Perepechyon" autoComplete="name" />
-        </label>
-        <label className={FIELD}>
           Location
           <input className={INPUT} value={draft.location} onChange={(e) => set({ location: e.target.value })} placeholder="Kraków, Poland" autoComplete="address-level2" />
         </label>
@@ -120,57 +121,27 @@ export function ContactCard({ work }: { work?: React.ReactNode }) {
         </label>
       </div>
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 flex items-center gap-2 text-[13px] text-muted-foreground">
-          Emails
-          <InfoTip label="About emails">
-            The marked one goes on your resumes. On a job’s resume you can pick another of these for that job.
-          </InfoTip>
-        </legend>
-        {draft.emails.map((email, i) => (
-          <div key={i} className="flex items-center gap-2">
-            <IconTip label={draft.email === email ? 'On your resumes' : 'Put this one on your resumes'}>
-              <input
-                type="radio"
-                name="resume-email"
-                className="size-4 shrink-0 accent-[var(--primary)]"
-                checked={draft.email === email}
-                onChange={() => set({ email })}
-                aria-label={`Use ${email || `email ${i + 1}`} on resumes`}
-              />
-            </IconTip>
-            <input
-              className={cn(INPUT, 'min-w-0 flex-1')}
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(i, e.target.value.trim())}
-              placeholder="you@example.com"
-              aria-label={`Email ${i + 1}`}
-              autoComplete={i === 0 ? 'email' : 'off'}
-            />
-            <IconTip label="Remove this email">
-              <button
-                type="button"
-                className={cn(ICON_BTN, 'hover:text-bad')}
-                onClick={() => set({ emails: draft.emails.filter((_, j) => j !== i) })}
-                aria-label={`Remove ${email || `email ${i + 1}`}`}
-              >
-                <Trash2 className="size-4" aria-hidden />
-              </button>
-            </IconTip>
-          </div>
-        ))}
-        {draft.emails.length < 5 && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={() => set({ emails: [...draft.emails, ''] })}
-          >
-            <Plus aria-hidden /> Add an email
-          </Button>
-        )}
-      </fieldset>
+      <Choices
+        label="Names"
+        tip="The marked one heads your resumes. On a job’s resume you can pick another of these for that job."
+        noun="name"
+        values={draft.fullNames}
+        chosen={draft.fullName}
+        placeholder="Olena Perepechyon"
+        autoComplete="name"
+        onChange={(fullNames, fullName) => set({ fullNames, fullName })}
+      />
+      <Choices
+        label="Emails"
+        tip="The marked one goes on your resumes. On a job’s resume you can pick another of these for that job."
+        noun="email"
+        type="email"
+        values={draft.emails}
+        chosen={draft.email}
+        placeholder="you@example.com"
+        autoComplete="email"
+        onChange={(emails, email) => set({ emails: emails.map((e) => e.trim()), email: email.trim() })}
+      />
 
       <div className="flex flex-col gap-2">
         <span className="text-[13px] text-muted-foreground">Links</span>
@@ -224,5 +195,79 @@ export function ContactCard({ work }: { work?: React.ReactNode }) {
       {work}
       </div>
     </section>
+  )
+}
+
+// A short list of values, one marked as the one resumes use by default: my
+// names, my emails. Changing the marked value keeps it marked
+function Choices({
+  label,
+  tip,
+  noun,
+  type = 'text',
+  values,
+  chosen,
+  placeholder,
+  autoComplete,
+  onChange,
+}: {
+  label: string
+  tip: string
+  noun: string
+  type?: 'text' | 'email'
+  values: string[]
+  chosen: string
+  placeholder: string
+  autoComplete: string
+  onChange: (values: string[], chosen: string) => void
+}) {
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 flex items-center gap-2 text-[13px] text-muted-foreground">
+        {label}
+        <InfoTip label={`About ${label.toLowerCase()}`}>{tip}</InfoTip>
+      </legend>
+      {values.map((value, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <IconTip label={chosen === value ? 'On your resumes' : 'Put this one on your resumes'}>
+            <input
+              type="radio"
+              name={`resume-${noun}`}
+              className="size-4 shrink-0 accent-[var(--primary)]"
+              checked={chosen === value}
+              onChange={() => onChange(values, value)}
+              aria-label={`Use ${value || `${noun} ${i + 1}`} on resumes`}
+            />
+          </IconTip>
+          <input
+            className={cn(INPUT, 'min-w-0 flex-1')}
+            type={type}
+            value={value}
+            onChange={(e) => {
+              const next = values.map((v, j) => (j === i ? e.target.value : v))
+              onChange(next, chosen === value ? e.target.value : chosen)
+            }}
+            placeholder={placeholder}
+            aria-label={`${label.slice(0, -1)} ${i + 1}`}
+            autoComplete={i === 0 ? autoComplete : 'off'}
+          />
+          <IconTip label={`Remove this ${noun}`}>
+            <button
+              type="button"
+              className={cn(ICON_BTN, 'hover:text-bad')}
+              onClick={() => onChange(values.filter((_, j) => j !== i), chosen)}
+              aria-label={`Remove ${value || `${noun} ${i + 1}`}`}
+            >
+              <Trash2 className="size-4" aria-hidden />
+            </button>
+          </IconTip>
+        </div>
+      ))}
+      {values.length < 5 && (
+        <Button variant="outline" size="sm" className="self-start" onClick={() => onChange([...values, ''], chosen)}>
+          <Plus aria-hidden /> Add {noun === 'email' ? 'an email' : 'a name'}
+        </Button>
+      )}
+    </fieldset>
   )
 }

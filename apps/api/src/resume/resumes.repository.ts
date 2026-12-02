@@ -135,35 +135,55 @@ export class ResumesRepository {
     return id === null ? null : this.get(id);
   }
 
-  // The email this job's resumes show, when I picked one; null for my
-  // default
-  async email(jobId: number): Promise<string | null> {
+  // The email and the name this job's resumes show, when I picked them;
+  // null for my default
+  async pick(
+    jobId: number,
+  ): Promise<{ email: string | null; fullName: string | null }> {
     const [row] = await this.db
-      .select({ email: resumeEmails.email })
+      .select({ email: resumeEmails.email, fullName: resumeEmails.fullName })
       .from(resumeEmails)
       .where(eq(resumeEmails.jobId, jobId));
-    return row?.email ?? null;
+    return { email: row?.email ?? null, fullName: row?.fullName ?? null };
   }
 
-  // Picks the email for this job's resumes, or (null) goes back to my
-  // default. False when the job is gone
-  async setEmail(jobId: number, email: string | null): Promise<boolean> {
-    const [job] = await this.db
-      .select({ id: jobs.id })
-      .from(jobs)
-      .where(eq(jobs.id, jobId));
-    if (!job) return false;
-    if (email === null) {
-      await this.db.delete(resumeEmails).where(eq(resumeEmails.jobId, jobId));
+  // Picks the email and/or the name for this job's resumes; null goes back
+  // to my default, a field left out stays as it is. False when the job is
+  // gone
+  async setPick(
+    jobId: number,
+    patch: { email?: string | null; fullName?: string | null },
+  ): Promise<boolean> {
+    return this.db.transaction(async (tx) => {
+      const [job] = await tx
+        .select({ id: jobs.id })
+        .from(jobs)
+        .where(eq(jobs.id, jobId))
+        .for('update');
+      if (!job) return false;
+      const [row] = await tx
+        .select({ email: resumeEmails.email, fullName: resumeEmails.fullName })
+        .from(resumeEmails)
+        .where(eq(resumeEmails.jobId, jobId));
+      const next = {
+        email: patch.email === undefined ? (row?.email ?? null) : patch.email,
+        fullName:
+          patch.fullName === undefined
+            ? (row?.fullName ?? null)
+            : patch.fullName,
+      };
+      if (next.email === null && next.fullName === null) {
+        await tx.delete(resumeEmails).where(eq(resumeEmails.jobId, jobId));
+        return true;
+      }
+      await tx
+        .insert(resumeEmails)
+        .values({ jobId, ...next })
+        .onConflictDoUpdate({
+          target: resumeEmails.jobId,
+          set: { ...next, updatedAt: sql`now()` },
+        });
       return true;
-    }
-    await this.db
-      .insert(resumeEmails)
-      .values({ jobId, email })
-      .onConflictDoUpdate({
-        target: resumeEmails.jobId,
-        set: { email, updatedAt: sql`now()` },
-      });
-    return true;
+    });
   }
 }

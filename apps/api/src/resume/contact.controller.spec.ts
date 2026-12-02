@@ -47,6 +47,18 @@ describe('contactBody', () => {
     ).toBe(false);
   });
 
+  it('keeps several names, the one for resumes among them', () => {
+    const two = ['Olena P.', 'Alena P.'];
+    expect(
+      contactBody.parse({ ...valid, fullName: two[1], fullNames: two }),
+    ).toMatchObject({ fullName: two[1], fullNames: two });
+    expect(contactBody.parse(valid).fullNames).toEqual(['Olena P.']);
+    expect(
+      contactBody.safeParse({ ...valid, fullName: 'Someone', fullNames: two })
+        .success,
+    ).toBe(false);
+  });
+
   it('refuses a broken email', () => {
     expect(contactBody.safeParse({ ...valid, email: 'olena@' }).success).toBe(
       false,

@@ -22,7 +22,7 @@ import {
   resumesKey,
   refreshResume,
   saveResumeEdit,
-  setResumeEmail,
+  setResumeContact,
   tailorResume,
   type GroundedLine,
   type Resume,
@@ -66,16 +66,24 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
     staleTime: Infinity,
   })
   const contact = useQuery({ queryKey: contactKey, queryFn: fetchContact })
-  // The email this job's resumes show: the one I picked for it while it is
-  // still one of mine, else my default
+  // The email and name this job's resumes show: the ones I picked for it
+  // while they are still mine, else my defaults
   const emails = contact.data?.emails ?? []
-  const picked = list.data?.email ?? null
+  const names = contact.data?.fullNames ?? []
+  const pickedEmail = list.data?.email ?? null
+  const pickedName = list.data?.fullName ?? null
   const shownContact: Contact | undefined = contact.data && {
     ...contact.data,
-    email: picked && emails.includes(picked) ? picked : contact.data.email,
+    email: pickedEmail && emails.includes(pickedEmail) ? pickedEmail : contact.data.email,
+    fullName: pickedName && names.includes(pickedName) ? pickedName : contact.data.fullName,
   }
-  const pickEmail = useMutation({
-    mutationFn: (email: string) => setResumeEmail(job.id, email === contact.data?.email ? null : email),
+  // Picking my default clears the pick, so the job follows my default later
+  const pick = useMutation({
+    mutationFn: (p: { email?: string; fullName?: string }) =>
+      setResumeContact(job.id, {
+        ...(p.email !== undefined ? { email: p.email === contact.data?.email ? null : p.email } : {}),
+        ...(p.fullName !== undefined ? { fullName: p.fullName === contact.data?.fullName ? null : p.fullName } : {}),
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: resumesKey(job.id) }),
   })
   const [editing, setEditing] = useState(false)
@@ -134,23 +142,27 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
           </InfoTip>
         </div>
         {shown && !editing && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <VersionPicker versions={versions} value={shown.id} sentId={sentId} onChange={setPicked} />
+            {names.length > 1 && shownContact && (
+              <ContactPick
+                label="Name on this resume"
+                values={names}
+                value={shownContact.fullName}
+                fallback={contact.data?.fullName}
+                disabled={pick.isPending}
+                onChange={(fullName) => pick.mutate({ fullName })}
+              />
+            )}
             {emails.length > 1 && shownContact && (
-              <select
-                aria-label="Email on this resume"
-                className={cn(SELECT, 'max-w-[220px] py-1 text-[13px]')}
+              <ContactPick
+                label="Email on this resume"
+                values={emails}
                 value={shownContact.email}
-                disabled={pickEmail.isPending}
-                onChange={(e) => pickEmail.mutate(e.target.value)}
-              >
-                {emails.map((e) => (
-                  <option key={e} value={e}>
-                    {e}
-                    {e === contact.data?.email ? ' (default)' : ''}
-                  </option>
-                ))}
-              </select>
+                fallback={contact.data?.email}
+                disabled={pick.isPending}
+                onChange={(email) => pick.mutate({ email })}
+              />
             )}
             <IconTip label="Edit this version">
               <button type="button" className={ICON_BTN} onClick={() => setEditing(true)} aria-label="Edit the resume">
@@ -240,6 +252,40 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
         </>
       )}
     </section>
+  )
+}
+
+// One of my names or emails for this job's resume, my default marked
+function ContactPick({
+  label,
+  values,
+  value,
+  fallback,
+  disabled,
+  onChange,
+}: {
+  label: string
+  values: string[]
+  value: string
+  fallback?: string
+  disabled: boolean
+  onChange: (value: string) => void
+}) {
+  return (
+    <select
+      aria-label={label}
+      className={cn(SELECT, 'max-w-[220px] py-1 text-[13px]')}
+      value={value}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      {values.map((v) => (
+        <option key={v} value={v}>
+          {v}
+          {v === fallback ? ' (default)' : ''}
+        </option>
+      ))}
+    </select>
   )
 }
 
