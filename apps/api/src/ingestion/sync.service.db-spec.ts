@@ -159,6 +159,49 @@ describe('SyncService.syncSource (database)', () => {
     expect(extraction.refresh).toHaveBeenCalled();
   });
 
+  it('stores only my jobs, and keeps one I marked whatever the rules say', async () => {
+    const profile = (roles: string[]) => ({
+      currency: 'EUR' as const,
+      workModes: [],
+      countries: ['Poland'],
+      language: 'English',
+      facts: [],
+      skills: [],
+      roles: roles.map((title) => ({
+        title,
+        level: '',
+        minSalary: null,
+        targetSalary: null,
+        note: null,
+      })),
+    });
+    const profiles = new ProfileRepository(db);
+    await profiles.save(profile(['Frontend Engineer']), 0);
+    const board = [
+      boardJob('1', 'Senior Frontend Engineer'),
+      boardJob('2', 'Account Executive'),
+      { ...boardJob('3', 'Frontend Engineer'), locationRaw: 'Austin, TX' },
+      boardJob('4', 'Data Engineer'),
+    ];
+    fetchJobs.mockResolvedValue(board);
+
+    await service.syncSource(sourceId);
+    expect((await jobRows()).map((j) => j.externalId)).toEqual(['1']);
+
+    // A job of mine the rules would drop now: I marked it, so it stays open
+    await db.insert(applications).values({
+      jobId: (await jobRows())[0].id,
+      status: 'applied',
+    });
+    await profiles.save(profile(['Data Engineer']), 1);
+    await service.syncSource(sourceId);
+    const rows = await jobRows();
+    expect(rows.map((j) => [j.externalId, j.closedAt])).toEqual([
+      ['1', null],
+      ['4', null],
+    ]);
+  });
+
   it('saves the jobs and records a succeeded run with the counts', async () => {
     fetchJobs.mockResolvedValue([boardJob('1'), boardJob('2')]);
 
