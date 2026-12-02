@@ -397,11 +397,14 @@ export class FeedRepository {
     };
   }
 
-  // Newest first. Keyset pagination: the next page is "below the last row
-  // of this one" in (first_seen_at, id) order, which the feed index serves
-  // directly; rows added meanwhile land above and never shift a page.
-  // Each row also carries `cursorAt`: its first_seen_at as text, to the
-  // microsecond, for the next page's cursor
+  // Newest first by the day the job was posted on its site (when the board
+  // says; else the day the radar found it), not by when we found it: a
+  // board synced for the first time brought old postings in as "today",
+  // and the feed read 12 days, then 6, then 5. Keyset pagination: the next
+  // page is "below the last row of this one" in (posted, id) order; rows
+  // added meanwhile land above and never shift a page. Each row carries
+  // `cursorAt`: its posted time as text, to the microsecond, for the next
+  // page's cursor
   async feed(
     filters: FeedFilters,
     after: Cursor | undefined,
@@ -412,7 +415,7 @@ export class FeedRepository {
     const rows = await this.db
       .select({
         ...this.listColumns(),
-        cursorAt: sql<string>`to_char(${jobs.firstSeenAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
+        cursorAt: sql<string>`to_char(${postedOn} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`,
         fitKey,
       })
       .from(jobs)
@@ -424,17 +427,13 @@ export class FeedRepository {
         and(
           this.where(filters),
           after && byFit
-            ? sql`(${fitKey}, ${jobs.firstSeenAt}, ${jobs.id}) < (${after.fit ?? -1}, ${after.at}::timestamptz, ${after.id})`
+            ? sql`(${fitKey}, ${postedOn}, ${jobs.id}) < (${after.fit ?? -1}, ${after.at}::timestamptz, ${after.id})`
             : after
-              ? sql`(${jobs.firstSeenAt}, ${jobs.id}) < (${after.at}::timestamptz, ${after.id})`
+              ? sql`(${postedOn}, ${jobs.id}) < (${after.at}::timestamptz, ${after.id})`
               : undefined,
         ),
       )
-      .orderBy(
-        ...(byFit ? [desc(fitKey)] : []),
-        desc(jobs.firstSeenAt),
-        desc(jobs.id),
-      )
+      .orderBy(...(byFit ? [desc(fitKey)] : []), desc(postedOn), desc(jobs.id))
       .limit(limit);
     return rows.map(withApplication);
   }

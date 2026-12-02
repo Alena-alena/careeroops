@@ -1,13 +1,30 @@
-import { Controller, Param, Post, Query } from '@nestjs/common';
+import { Controller, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { aiHttpError } from './ai-http.js';
+import { ExtractionService } from './extraction.service.js';
 import { FitService } from './fit.service.js';
 
 const idParam = z.coerce.number().int().positive().max(2_147_483_647);
 
 @Controller('jobs')
 export class FitController {
-  constructor(private readonly fit: FitService) {}
+  constructor(
+    private readonly fit: FitService,
+    private readonly extraction: ExtractionService,
+  ) {}
+
+  // Reads the posting with the model now: a job the radar didn't read (an
+  // old posting, one set aside). 204 when read; 404 for no open job; the
+  // AI errors as ai-http.ts maps them. Then it can be assessed
+  @Post(':id/read')
+  @HttpCode(204)
+  async read(@Param('id', { schema: idParam }) id: number): Promise<void> {
+    try {
+      await this.extraction.readOne(id);
+    } catch (err) {
+      throw aiHttpError(err);
+    }
+  }
 
   // ?dryRun=true: what assessing the job would cost and the month's budget,
   // with no model call. Without it: assess it now and answer the new

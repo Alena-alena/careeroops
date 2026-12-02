@@ -136,6 +136,21 @@ describe('ExtractionService (database)', () => {
     answer = async () => example as ExtractJobResponse;
   });
 
+  it('reads one job now on request, whatever its age or the rules', async () => {
+    const now = Date.now();
+    const aside = await addJob(
+      'set aside and old',
+      { firstSeenAt: new Date(now - 60 * DAY) },
+      { filteredBy: 'location' },
+    );
+    const closed = await addJob('closed now', { closedAt: new Date() });
+
+    await service().readOne(aside.id);
+    expect(calls).toEqual(['set aside and old']);
+    expect(await db.select().from(jobExtractions)).toHaveLength(1);
+    await expect(service().readOne(closed.id)).rejects.toThrow(/No open job/);
+  });
+
   it('reads only new or changed open jobs no rule set aside, newest first', async () => {
     const now = Date.now();
     await addJob('new', { postedAt: new Date(now - DAY) });
@@ -152,7 +167,12 @@ describe('ExtractionService (database)', () => {
     await addJob('no fit yet', {}, null);
     await addJob('fit of old content', {}, { contentHash: 'older' });
     await addJob('closed', { closedAt: new Date() });
-    await addJob('old', { postedAt: new Date(now - 31 * DAY) });
+    // Posted long ago and found now: read (13122). Found long ago: not
+    await addJob('posted long ago', { postedAt: new Date(now - 100 * DAY) });
+    await addJob('old', {
+      postedAt: new Date(now - 40 * DAY),
+      firstSeenAt: new Date(now - 31 * DAY),
+    });
     const original = await addJob('original', {
       postedAt: new Date(now - 3 * DAY),
     });
@@ -160,9 +180,14 @@ describe('ExtractionService (database)', () => {
 
     const run = await service().refresh();
 
-    expect(run).toEqual({ extracted: 3, failed: 0, stoppedBy: null });
-    expect(calls.sort()).toEqual(['new', 'newest', 'original']);
-    expect(await db.select().from(jobExtractions)).toHaveLength(3);
+    expect(run).toEqual({ extracted: 4, failed: 0, stoppedBy: null });
+    expect(calls.sort()).toEqual([
+      'new',
+      'newest',
+      'original',
+      'posted long ago',
+    ]);
+    expect(await db.select().from(jobExtractions)).toHaveLength(4);
 
     // Read once: the next run has nothing to do
     calls = [];

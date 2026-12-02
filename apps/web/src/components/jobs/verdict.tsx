@@ -51,15 +51,18 @@ export function AiMark({ children }: { children: string }) {
   )
 }
 
-// The prototype's .aisum: the verdict's one-paragraph reason
+// The prototype's .aisum: the verdict's one-paragraph reason, in its own
+// violet box with the AI's mark, so it reads as the AI's words at a glance.
+// The feed's short form: two lines, the whole text on the job page and in
+// the tooltip. Outdated is said once, by the verdict pill
 export function AiSummary({ fit }: { fit: FitSummary }) {
-  // The feed's short form: two lines with the AI's mark, the whole text on
-  // the job page. Outdated is said once, by the verdict pill
   return (
-    <p className="line-clamp-2 text-[14px] leading-relaxed text-foreground" title={fit.summary}>
-      <Sparkles className="mr-1.5 inline size-3.5 align-[-2px] text-ai" aria-label="AI summary" />
-      {fit.summary}
-    </p>
+    <div className="flex flex-col gap-1 rounded-[10px] border border-ai-line bg-linear-120 from-ai-bg to-card to-90% px-[13px] py-2.5">
+      <AiMark>AI summary</AiMark>
+      <p className="line-clamp-2 text-[14px] leading-relaxed text-foreground" title={fit.summary}>
+        {fit.summary}
+      </p>
+    </div>
   )
 }
 
