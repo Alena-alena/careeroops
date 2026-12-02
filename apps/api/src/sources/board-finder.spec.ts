@@ -166,6 +166,32 @@ describe('BoardFinder', () => {
       ]);
     });
 
+    it('takes a careers page listing its own jobs over an empty board', async () => {
+      // AllStarsIT: a Workable board with no jobs, a page with three
+      boards.workable = { allstarsit: 0 };
+      const links = ['a-poland-remote-x1', 'b-x2', 'c-x3']
+        .map((s) => `<a href="/job-posts/${s}">Job</a>`)
+        .join('');
+      fetch.mockResolvedValue(new Response(`<html>${links}</html>`));
+      await expect(
+        finder.find('https://www.allstarsit.com/careers/jobs/'),
+      ).resolves.toEqual({
+        provider: 'careers_page',
+        boardId: 'www.allstarsit.com/careers/jobs',
+        foundBy: 'page',
+      });
+    });
+
+    it('keeps a board with jobs over the careers page', async () => {
+      boards.ashby = { acme: 12 };
+      await expect(finder.find('https://acme.com/careers')).resolves.toEqual({
+        provider: 'ashby',
+        boardId: 'acme',
+        foundBy: 'name',
+      });
+      expect(fetch).not.toHaveBeenCalled();
+    });
+
     it('never follows a redirect to an address of its own network', async () => {
       fetch.mockResolvedValue(
         new Response(null, {

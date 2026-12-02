@@ -4,6 +4,7 @@ import { BlockList, isIP, type LookupFunction } from 'node:net';
 import { Injectable } from '@nestjs/common';
 import { Agent } from 'undici';
 import { AdapterRegistry } from './adapters/adapter-registry.js';
+import { jobLinks } from './adapters/careers-page.adapter.js';
 import { parseBoardLink, type BoardLink, type Provider } from './board-link.js';
 
 // Company boards a name is tried on: the systems whose board ID is usually
@@ -25,6 +26,8 @@ const PAGE_BYTES = 1_000_000;
 const PAGE_TIMEOUT_MS = 8_000;
 // http → https, www → no www, /careers → /en/careers: a few hops at most
 const MAX_REDIRECTS = 3;
+// A page linking to fewer jobs of its own isn't taken for a careers page
+const MIN_JOB_LINKS = 3;
 
 // The public address of a board: what the form adds, and what a person opens
 export function boardUrl({ provider, boardId }: BoardLink): string {
@@ -52,6 +55,8 @@ export function boardUrl({ provider, boardId }: BoardLink): string {
       return `https://jobicy.com/api/jobs?${boardId}`;
     case 'remoteok':
       return `https://remoteok.com/api?${boardId}`;
+    case 'careers_page':
+      return `https://${boardId}`;
     case 'workable_search':
       return `https://jobs.workable.com/api/v1/jobs?${boardId}`;
     case 'arbeitnow':
@@ -87,13 +92,34 @@ export class BoardFinder {
     const text = input.trim();
     const site = siteUrl(text);
     const byName = await this.byName(guesses(text, site));
-    if (byName) return { ...byName, foundBy: 'name' };
+    // A pasted careers page that lists jobs of its own, while no board
+    // system has them (AllStarsIT: an empty Workable board): the page
+    // itself is the source
+    if (site && site.pathname.length > 1 && !(byName?.jobCount ?? 0)) {
+      const page = await this.careersPage(site);
+      if (page) return { ...page, foundBy: 'page' };
+    }
+    if (byName) return { ...byName.board, foundBy: 'name' };
     if (!site) return null;
     const onPage = await this.onPage(site);
     return onPage ? { ...onPage, foundBy: 'page' } : null;
   }
 
-  private async byName(ids: string[]): Promise<BoardLink | null> {
+  // A careers page with links to at least MIN_JOB_LINKS jobs on its own
+  // site, as a careers_page source: host and path, no scheme or query
+  private async careersPage(site: URL): Promise<BoardLink | null> {
+    const html = await this.readPage(site.href);
+    if (jobLinks(html, site.href).length < MIN_JOB_LINKS) return null;
+    return {
+      provider: 'careers_page',
+      boardId:
+        `${site.hostname}${site.pathname.replace(/\/$/, '')}`.toLowerCase(),
+    };
+  }
+
+  private async byName(
+    ids: string[],
+  ): Promise<{ board: BoardLink; jobCount: number } | null> {
     for (const boardId of ids) {
       const hits = await Promise.all(
         PROVIDERS.map(async (provider) => {
@@ -106,7 +132,12 @@ export class BoardFinder {
       const best = hits
         .filter((h) => h !== null)
         .sort((a, b) => b.jobCount - a.jobCount)[0];
-      if (best) return { provider: best.provider, boardId: best.boardId };
+      if (best) {
+        return {
+          board: { provider: best.provider, boardId: best.boardId },
+          jobCount: best.jobCount,
+        };
+      }
     }
     return null;
   }
@@ -126,36 +157,46 @@ export class BoardFinder {
   isPublicHost = isPublicHost;
 
   // A page's HTML, up to PAGE_BYTES; empty if it doesn't answer or isn't a
-  // public page. Redirects are followed by hand, up to MAX_REDIRECTS, and
-  // each hop is checked like the first: a public site could otherwise send
-  // the server to 169.254.169.254 or localhost.
-  private async readPage(url: string): Promise<string> {
-    let next = url;
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      const target = siteUrl(next);
-      if (!target || !(await this.isPublicHost(target.hostname))) return '';
-      let res: Response;
-      try {
-        res = await fetch(target, {
-          signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
-          redirect: 'manual',
-          // The address is checked again when the connection opens: a name
-          // that resolved to a public address a moment ago can't swap in a
-          // private one now (DNS rebinding)
-          dispatcher: publicOnly,
-        } as RequestInit);
-      } catch {
-        return '';
-      }
-      const location = res.headers.get('location');
-      if (res.status >= 300 && res.status < 400 && location) {
-        next = new URL(location, target).href;
-        continue;
-      }
-      return res.ok ? readBody(res) : '';
-    }
-    return '';
+  // public page (readPublicPage)
+  private readPage(url: string): Promise<string> {
+    return readPublicPage(url, this.isPublicHost);
   }
+}
+
+// A public page's HTML, up to PAGE_BYTES; empty if it doesn't answer or
+// isn't a public page. Redirects are followed by hand, up to MAX_REDIRECTS,
+// and each hop is checked like the first: a public site could otherwise
+// send the server to 169.254.169.254 or localhost. Shared with the careers
+// page adapter, which reads a company's own job pages
+export async function readPublicPage(
+  url: string,
+  isPublic: (host: string) => Promise<boolean> = isPublicHost,
+): Promise<string> {
+  let next = url;
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    const target = siteUrl(next);
+    if (!target || !(await isPublic(target.hostname))) return '';
+    let res: Response;
+    try {
+      res = await fetch(target, {
+        signal: AbortSignal.timeout(PAGE_TIMEOUT_MS),
+        redirect: 'manual',
+        // The address is checked again when the connection opens: a name
+        // that resolved to a public address a moment ago can't swap in a
+        // private one now (DNS rebinding)
+        dispatcher: publicOnly,
+      } as RequestInit);
+    } catch {
+      return '';
+    }
+    const location = res.headers.get('location');
+    if (res.status >= 300 && res.status < 400 && location) {
+      next = new URL(location, target).href;
+      continue;
+    }
+    return res.ok ? readBody(res) : '';
+  }
+  return '';
 }
 
 // "n8n.io", "www.notion.com/careers", "https://stripe.com": a site. A line

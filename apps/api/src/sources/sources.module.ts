@@ -9,6 +9,7 @@ import { ArbeitnowAdapter } from './adapters/arbeitnow.adapter.js';
 import { HimalayasAdapter } from './adapters/himalayas.adapter.js';
 import { JobicyAdapter } from './adapters/jobicy.adapter.js';
 import { WorkableSearchAdapter } from './adapters/workable-search.adapter.js';
+import { CareersPageAdapter } from './adapters/careers-page.adapter.js';
 import { RemoteOkAdapter } from './adapters/remoteok.adapter.js';
 import { RemotiveAdapter } from './adapters/remotive.adapter.js';
 import { WeWorkRemotelyAdapter } from './adapters/weworkremotely.adapter.js';
@@ -52,6 +53,7 @@ import { SourcesService } from './sources.service.js';
     WeWorkRemotelyAdapter,
     LeverEuAdapter,
     WorkableSearchAdapter,
+    CareersPageAdapter,
     // Every adapter the app can use: a new board system is a class here
     {
       provide: SOURCE_ADAPTERS,
@@ -70,6 +72,7 @@ import { SourcesService } from './sources.service.js';
         WeWorkRemotelyAdapter,
         LeverEuAdapter,
         WorkableSearchAdapter,
+        CareersPageAdapter,
       ],
       useFactory: (...adapters: SourceAdapter[]) => adapters,
     },

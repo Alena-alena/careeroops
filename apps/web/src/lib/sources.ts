@@ -18,6 +18,7 @@ export type Provider =
   | 'weworkremotely'
   | 'lever_eu'
   | 'workable_search'
+  | 'careers_page'
 
 export type Run = {
   id: number
@@ -83,6 +84,7 @@ export const PROVIDER_NAME: Record<Provider, string> = {
   weworkremotely: 'We Work Remotely',
   lever_eu: 'Lever (EU)',
   workable_search: 'Workable',
+  careers_page: 'Careers page',
 }
 
 // Aggregators: a source is a saved search, its jobs come from many companies,

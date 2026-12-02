@@ -56,6 +56,9 @@ export const sourceProvider = pgEnum('source_provider', [
   // Workable's public job search across every Workable board: an
   // aggregator, a source is a search ("query=react&location=Poland")
   'workable_search',
+  // A company's own careers page, read link by link: for a company whose
+  // jobs are on no board system (AllStarsIT)
+  'careers_page',
 ]);
 
 export const applicationStatus = pgEnum('application_status', [
