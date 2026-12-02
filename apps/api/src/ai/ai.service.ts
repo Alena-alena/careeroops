@@ -12,6 +12,7 @@ import type {
   CvDraft,
   FitAssessment,
   JobExtraction,
+  Letter,
   TailoredResume,
   Usage,
 } from './extraction.js';
@@ -44,13 +45,15 @@ export type CvInput = {
   existingRoles: string[];
 };
 
-export type AiTask = 'extract_job' | 'assess_fit' | 'tailor_resume';
+export type AiTask =
+  'extract_job' | 'assess_fit' | 'tailor_resume' | 'write_letter';
 
 // Before a task's first call: about what one costs (1 Dec 2026, gpt-6-luna)
 const FALLBACK_USD: Record<AiTask, number> = {
   extract_job: 0.0005,
   assess_fit: 0.0015,
   tailor_resume: 0.002,
+  write_letter: 0.001,
 };
 
 export type FitEstimate = {
@@ -332,6 +335,68 @@ export class AiService {
       promptVersion: result.prompt_version,
       costUsd: result.cost_usd,
     };
+  }
+
+  // What writing a cover letter would cost, and where the budget stands. No
+  // model call, nothing spent, nothing logged. Throws AiError.
+  async estimateLetter(
+    job: JobToAssess,
+    profile: ProfileForFit,
+  ): Promise<FitEstimate> {
+    this.requireConfigured();
+    const answer = await this.client.writeLetter(fitInput(job, profile, true));
+    return {
+      estimatedCostUsd: answer.estimated_cost_usd,
+      ...(await this.budget()),
+    };
+  }
+
+  // A cover letter and an experience summary for the job, checked as a
+  // resume is: a text citing a fact I don't have is refused and logged as a
+  // bad response, its cost counted. Answers the letter with its call row,
+  // which LetterService stores together with it. Throws AiError.
+  async writeLetter(
+    job: JobToAssess,
+    profile: ProfileForFit,
+  ): Promise<{ letter: Letter; call: LlmCallRow }> {
+    const sent = new Set(profile.facts.map((f) => f.id));
+    const { result, call } = await this.run(
+      'write_letter',
+      job.id,
+      async () => {
+        const answer = await this.client.writeLetter(
+          fitInput(job, profile, false),
+        );
+        const spent = {
+          inputTokens: answer.input_tokens,
+          outputTokens: answer.output_tokens,
+          costUsd: answer.cost_usd,
+          attempts: answer.attempts,
+        };
+        if (!answer.letter) {
+          throw new AiError(
+            'ai_bad_response',
+            'write-letter answered without a letter',
+            spent,
+          );
+        }
+        const l = answer.letter;
+        const cited = [
+          ...l.cover_letter.fact_ids,
+          ...l.experience_summary.fact_ids,
+        ];
+        const unknown = [...new Set(cited.filter((id) => !sent.has(id)))];
+        if (unknown.length) {
+          throw new AiError(
+            'ai_bad_response',
+            `write-letter cited facts the profile doesn't have: ${unknown.join(', ')}`,
+            spent,
+          );
+        }
+        return { ...answer, letter: l };
+      },
+    );
+    return { letter: result.letter, call };
   }
 
   // The month's spending and the cap, for a page to show next to a cost

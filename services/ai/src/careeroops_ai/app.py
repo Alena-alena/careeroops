@@ -26,6 +26,12 @@ from careeroops_ai.fit import (
     assess_fit,
     placeholder_assessment,
 )
+from careeroops_ai.letter import (
+    WriteLetterRequest,
+    WriteLetterResponse,
+    placeholder_letter,
+    write_letter,
+)
 from careeroops_ai.llm import LLMClient, LLMError
 from careeroops_ai.openai_adapter import OpenAIAdapter
 from careeroops_ai.resume import (
@@ -52,6 +58,7 @@ def build_client(settings: Settings) -> LLMClient:
                         "CvDraft": placeholder_draft,
                         "FitAssessment": placeholder_assessment,
                         "TailoredResume": placeholder_resume,
+                        "Letter": placeholder_letter,
                     }
                 )
             )
@@ -137,6 +144,16 @@ async def tailor_resume_route(
     it rests on, every number from them, and what the call cost. My name and
     contact are not sent. dry_run: say what the call would cost, without it."""
     return await tailor_resume(client, request)
+
+
+@v1.post("/write-letter")
+async def write_letter_route(
+    request: WriteLetterRequest, client: Annotated[LLMClient, Depends(get_llm_client)]
+) -> WriteLetterResponse:
+    """A short cover letter and an experience summary for one job, from my
+    confirmed facts, each with the facts it rests on, and what the call cost.
+    dry_run: say what the call would cost, without it."""
+    return await write_letter(client, request)
 
 
 @v1.post("/assess-fit")

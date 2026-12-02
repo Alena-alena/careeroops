@@ -7,6 +7,7 @@ import { SentWith, StatusButtons } from '@/components/jobs/status-buttons'
 import { PageTitle } from '@/components/page-title'
 import { AsksFor } from '@/components/jobs/asks-for'
 import { HowYouFit } from '@/components/jobs/how-you-fit'
+import { LetterCard } from '@/components/jobs/letter-card'
 import { ResumeCard } from '@/components/jobs/resume-card'
 import { MustHaves, MyVerdict, VerdictPill } from '@/components/jobs/verdict'
 import { BelowMinPill, FitScore, LocationLine, RuleNote, SkillsRow } from '@/components/jobs/fit'
@@ -267,6 +268,7 @@ export function JobPage() {
         <HowYouFit job={j} facts={profile.data?.facts ?? []} />
         {/* Keyed: its version and edit state belong to one job */}
         {profile.data && <ResumeCard key={j.id} job={j} facts={profile.data.facts} />}
+        {profile.data && <LetterCard key={`letter-${j.id}`} job={j} facts={profile.data.facts} />}
         <AsksFor job={j} />
         <section className={CARD}>
           <div className="flex items-center gap-2">

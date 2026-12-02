@@ -83,3 +83,17 @@ def test_the_shared_tailor_resume_example_is_a_valid_response() -> None:
     assert set(ResumeLine.model_fields) == set(resume["summary"])
     assert set(ResumeRole.model_fields) == set(resume["experience"][0])
     assert set(SkillGroup.model_fields) == set(resume["skill_groups"][0])
+
+
+LETTER_EXAMPLE = EXAMPLE.parent / "write-letter.example.json"
+
+
+def test_the_shared_write_letter_example_is_a_valid_response() -> None:
+    from careeroops_ai.letter import Letter, LetterText, WriteLetterResponse
+
+    raw = json.loads(LETTER_EXAMPLE.read_text())
+    parsed = WriteLetterResponse.model_validate(raw)
+    assert parsed.model_dump(mode="json") == raw
+    assert set(WriteLetterResponse.model_fields) == set(raw)
+    assert set(Letter.model_fields) == set(raw["letter"])
+    assert set(LetterText.model_fields) == set(raw["letter"]["cover_letter"])
