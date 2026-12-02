@@ -57,6 +57,16 @@ Many application forms also ask for a cover letter and for a few sentences that 
 - **They are stored and edited like a resume.** Rows go in `letters`, versioned per job like `resumes`; each edit is a new version, marked outdated when the profile changes. Each text has a Copy button.
 - **They cost money only on a click** (decision 014). The price is shown first, and a job not yet read is read in the same click.
 
+**Update, `write_letter/v2`.** The v1 letter retold the resume in prose: the model saw only the posting's one-line gist. Now:
+
+- **The texts are picked by checkbox.** Either text or both is written, and each keeps its own versions.
+- **The posting is sent too.** Its first 8,000 characters go to the model, escaped as data.
+- **The letter is built the way hiring managers read one.** It has three short paragraphs, 170–250 words:
+  1. why this role at this company: concrete things from the posting, each tied to the person's real work, with no stated feelings;
+  2. how they'd be useful: the job's top needs, each with one result from the facts;
+  3. who they are and how they work, ending on what they'd do in the role.
+- **The summary stays about the person.**
+
 ## Alternatives
 
 - **Let the model write freely and review it by hand.** Faster to build; but I would have to check every line of every resume against my memory, which is the work this is meant to save, and the eval could not measure grounding.

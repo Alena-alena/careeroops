@@ -13,6 +13,7 @@ import {
   parseCvResponseSchema,
   type TailorResumeResponse,
   tailorResumeResponseSchema,
+  type LetterPart,
   type WriteLetterResponse,
   writeLetterResponseSchema,
   type Usage,
@@ -223,16 +224,20 @@ export class AiClient {
     return parsed.data;
   }
 
-  // A cover letter and an experience summary for one job from my facts, or
-  // with dryRun only what that would cost. The same input as tailor-resume
+  // The texts asked for (a cover letter, an experience summary or both)
+  // for one job from my facts, or with dryRun only what that would cost.
+  // The same input as tailor-resume, and the posting as published
   async writeLetter(
     input: FitInput,
+    letter: { parts: LetterPart[]; posting: string | null },
     promptVersion?: string,
   ): Promise<WriteLetterResponse> {
-    const json = await this.post(
-      '/v1/write-letter',
-      fitBody(input, promptVersion),
-    );
+    const json = await this.post('/v1/write-letter', {
+      ...fitBody(input, promptVersion),
+      parts: letter.parts,
+      // The service reads its first 8,000 characters; it takes at most 20,000
+      posting: letter.posting ? cut(letter.posting, 20_000) : null,
+    });
     const parsed = writeLetterResponseSchema.safeParse(json);
     if (!parsed.success) {
       const spent = usageSchema.safeParse(json);

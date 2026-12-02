@@ -13,6 +13,7 @@ import type {
   FitAssessment,
   JobExtraction,
   Letter,
+  LetterPart,
   TailoredResume,
   Usage,
 } from './extraction.js';
@@ -55,6 +56,9 @@ const FALLBACK_USD: Record<AiTask, number> = {
   tailor_resume: 0.002,
   write_letter: 0.001,
 };
+
+// Which texts to write, and the posting they are about
+export type LetterAsk = { parts: LetterPart[]; posting: string | null };
 
 export type FitEstimate = {
   estimatedCostUsd: number;
@@ -342,9 +346,13 @@ export class AiService {
   async estimateLetter(
     job: JobToAssess,
     profile: ProfileForFit,
+    letter: LetterAsk,
   ): Promise<FitEstimate> {
     this.requireConfigured();
-    const answer = await this.client.writeLetter(fitInput(job, profile, true));
+    const answer = await this.client.writeLetter(
+      fitInput(job, profile, true),
+      letter,
+    );
     return {
       estimatedCostUsd: answer.estimated_cost_usd,
       ...(await this.budget()),
@@ -358,6 +366,7 @@ export class AiService {
   async writeLetter(
     job: JobToAssess,
     profile: ProfileForFit,
+    ask: LetterAsk,
   ): Promise<{ letter: Letter; call: LlmCallRow }> {
     const sent = new Set(profile.facts.map((f) => f.id));
     const { result, call } = await this.run(
@@ -366,6 +375,7 @@ export class AiService {
       async () => {
         const answer = await this.client.writeLetter(
           fitInput(job, profile, false),
+          ask,
         );
         const spent = {
           inputTokens: answer.input_tokens,
@@ -381,9 +391,17 @@ export class AiService {
           );
         }
         const l = answer.letter;
+        const missing = ask.parts.filter((p) => !l[p]);
+        if (missing.length) {
+          throw new AiError(
+            'ai_bad_response',
+            `write-letter left out ${missing.join(', ')}`,
+            spent,
+          );
+        }
         const cited = [
-          ...l.cover_letter.fact_ids,
-          ...l.experience_summary.fact_ids,
+          ...(l.cover_letter?.fact_ids ?? []),
+          ...(l.experience_summary?.fact_ids ?? []),
         ];
         const unknown = [...new Set(cited.filter((id) => !sent.has(id)))];
         if (unknown.length) {

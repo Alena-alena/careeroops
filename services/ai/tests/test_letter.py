@@ -12,6 +12,7 @@ from test_resume import CONTEXT, REQUEST
 from careeroops_ai.app import app, get_llm_client
 from careeroops_ai.fake import FakeAdapter
 from careeroops_ai.letter import (
+    PARTS,
     PROMPT_VERSION,
     Letter,
     WriteLetterRequest,
@@ -64,6 +65,7 @@ def post(token: str | None, body: object) -> Response:
 
 def test_the_example_passes_the_checks() -> None:
     parsed = check(GOOD_LETTER)
+    assert parsed.cover_letter is not None
     assert parsed.cover_letter.fact_ids == [1, 3, 4]
 
 
@@ -145,6 +147,46 @@ def test_a_skill_s_or_the_job_s_own_digits_are_not_invented() -> None:
         check(letter(experience_summary={"text": text}))
 
 
+def test_writes_only_the_parts_asked_for(script: Script, token: str) -> None:
+    only = {**GOOD_LETTER, "experience_summary": None}
+    fake = script(json.dumps(only))
+    res = post(token, {**REQUEST, "parts": ["cover_letter"]})
+    assert res.status_code == 200
+    assert res.json()["letter"]["experience_summary"] is None
+    assert fake.calls[0][1]["content"].endswith("Write: cover_letter")
+
+
+@pytest.mark.parametrize(
+    ("parts", "data", "message"),
+    [
+        (["cover_letter"], GOOD_LETTER, "wasn't asked for"),
+        (PARTS, {**GOOD_LETTER, "cover_letter": None}, "cover_letter is missing"),
+    ],
+)
+def test_the_parts_must_be_the_ones_asked_for(
+    parts: list[str], data: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        Letter.model_validate(data, context={**CONTEXT, "parts": parts})
+
+
+def test_a_dry_run_for_one_part_expects_less(script: Script, token: str) -> None:
+    script()
+    both = post(token, {**REQUEST, "dry_run": True}).json()["output_tokens"]
+    one = post(token, {**REQUEST, "dry_run": True, "parts": ["cover_letter"]})
+    assert one.json()["output_tokens"] < both
+
+
+def test_sends_the_posting_escaped_and_cut() -> None:
+    posting = "We build <b>AI</b> products. " + "x" * 20_000
+    message = user_message(
+        WriteLetterRequest.model_validate({**REQUEST, "posting": posting[:20_000]}),
+        year=2026,
+    )
+    assert "<posting>\nWe build &lt;b&gt;AI&lt;/b&gt; products." in message
+    assert len(message) < 12_000
+
+
 def test_sends_the_job_and_profile_as_the_resume_does() -> None:
     message = user_message(WriteLetterRequest.model_validate(REQUEST), year=2026)
     assert "<job>" in message
@@ -157,4 +199,18 @@ def test_the_placeholder_cites_a_fact_and_passes_the_checks() -> None:
         [{"role": "system", "content": ""}, {"role": "user", "content": sent}]
     )
     parsed = Letter.model_validate_json(raw, context=CONTEXT)
+    assert parsed.cover_letter is not None
     assert parsed.cover_letter.fact_ids == [1]
+    one = WriteLetterRequest.model_validate(
+        {**REQUEST, "parts": ["experience_summary"]}
+    )
+    raw = placeholder_letter(
+        [
+            {"role": "system", "content": ""},
+            {"role": "user", "content": user_message(one, year=2026)},
+        ]
+    )
+    parsed = Letter.model_validate_json(
+        raw, context={**CONTEXT, "parts": ["experience_summary"]}
+    )
+    assert parsed.cover_letter is None

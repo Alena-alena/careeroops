@@ -134,6 +134,15 @@ export class FitRepository {
     return rows.map(toJob);
   }
 
+  // The posting's text as published, for a cover letter; null when the
+  // job is gone or its board gave none
+  async posting(id: number): Promise<string | null> {
+    const { rows } = await this.db.execute<{ text: string | null }>(
+      sql`select description_text as text from jobs where id = ${id}`,
+    );
+    return rows[0]?.text ?? null;
+  }
+
   // One job to assess by hand: 'missing' when there is no such job,
   // 'not_extracted' when the model hasn't read its current content
   async job(id: number): Promise<JobToAssess | 'missing' | 'not_extracted'> {
