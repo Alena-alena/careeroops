@@ -61,3 +61,11 @@ export const tailorResume = (jobId: number) => api<Resume>(`/jobs/${jobId}/resum
 // My edit, saved as the next version
 export const saveResumeEdit = (jobId: number, basedOnId: number, content: ResumeContent) =>
   api<Resume>(`/jobs/${jobId}/resumes`, { method: 'POST', body: { basedOnId, content } })
+// A new version from my profile as it is now, with no model call: titles,
+// companies, dates, projects and education from my facts. dropped: lines
+// that cited only facts I deleted
+export const refreshResume = (jobId: number, basedOnId: number) =>
+  api<{ resume: Resume; dropped: number }>(`/jobs/${jobId}/resumes/refresh`, {
+    method: 'POST',
+    body: { basedOnId },
+  })

@@ -274,6 +274,34 @@ describe('Resumes (database)', () => {
     expect(reads).toEqual([jobId]);
   });
 
+  it('makes a version again from my profile as it is now, with no model call', async () => {
+    const resumes = service();
+    const ai = await resumes.tailor(jobId);
+    await db
+      .update(profileFacts)
+      .set({ text: 'Frontend Team Lead, Revuze, April 2025 - Present' })
+      .where(sql`id = 1`);
+    await db.update(profile).set({ version: 4, fitVersion: 4 });
+    const { resume, dropped } = await resumes.refresh(jobId, ai.id);
+    expect(dropped).toBe(0);
+    expect(resume).toMatchObject({
+      version: 2,
+      source: 'edit',
+      basedOnId: ai.id,
+      profileVersion: 4,
+      stale: false,
+    });
+    expect(resume.content.experience[0]).toMatchObject({
+      title: 'Frontend Team Lead',
+      company: 'Revuze',
+      dates: 'April 2025 - Present',
+    });
+    expect(calls).toHaveLength(1);
+    await expect(resumes.refresh(jobId + 1, ai.id)).rejects.toMatchObject({
+      status: 404,
+    });
+  });
+
   it('shows the email I pick for this job, one of mine, or my default', async () => {
     const resumes = service();
     expect((await resumes.list(jobId)).email).toBeNull();

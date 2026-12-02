@@ -128,6 +128,72 @@ export function education(
     .sort((a, b) => lastYear(b.text) - lastYear(a.text));
 }
 
+// A role fact's text as the resume heads its section: "Frontend Team Lead,
+// Revuze, March 2025–Present" is its title, its company and its dates. The
+// dates are the last part when it names a year or "Present"; the title the
+// first; the company what lies between. Profile facts are written so (the
+// CV reader and the profile page ask for it)
+export function roleParts(text: string): {
+  title: string;
+  company: string;
+  dates: string;
+} {
+  const parts = text
+    .split(',')
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const last = parts.at(-1) ?? '';
+  const dated =
+    parts.length > 1 &&
+    /\b(?:19|20)\d{2}\b|\b(?:present|now|current)\b/i.test(last);
+  const dates = dated ? parts.pop()! : '';
+  const [title = '', ...company] = parts;
+  return { title, company: company.join(', '), dates };
+}
+
+// A resume made again from my profile as it is now, with no model call:
+// each role's title, company and dates from its fact, each project's
+// description and my education and languages as the profile states them.
+// The lines keep their words; a fact I deleted is no longer cited, and a
+// bullet left citing none goes. Answers how many lines went
+export function refreshed(
+  content: ResumeContent,
+  facts: ProfileForFit['facts'],
+): { content: ResumeContent; dropped: number } {
+  const byId = new Map(facts.map((f) => [f.id, f]));
+  const kept = (ids: number[]) => ids.filter((id) => byId.has(id));
+  let dropped = 0;
+  const experience = content.experience
+    .filter((e) => byId.get(e.roleFactId)?.kind === 'role')
+    .map((e) => {
+      const fact = byId.get(e.roleFactId)!;
+      const bullets = e.bullets
+        .map((b) => ({ ...b, factIds: kept(b.factIds) }))
+        .filter((b) => b.factIds.length > 0);
+      dropped += e.bullets.length - bullets.length;
+      return {
+        ...e,
+        ...roleParts(fact.text),
+        about: fact.about.trim(),
+        bullets,
+      };
+    });
+  dropped += content.experience.length - experience.length;
+  const languages = (content.languages ?? [])
+    .filter((l) => byId.get(l.factId)?.kind === 'language')
+    .map((l) => ({ ...l, text: byId.get(l.factId)!.text.trim() }));
+  return {
+    content: {
+      ...content,
+      summary: { ...content.summary, factIds: kept(content.summary.factIds) },
+      experience,
+      other: education(facts),
+      ...(content.languages ? { languages } : {}),
+    },
+    dropped,
+  };
+}
+
 // What an edit may not do: cite a fact I don't have, put a section on a
 // fact that isn't a role, or show a fact as another kind than it is. The
 // words are mine to change; where they come from stays checkable.
@@ -258,6 +324,31 @@ export class ResumeService {
     );
     if (!saved) throw new NotFoundException(`Job ${jobId} not found`);
     return saved;
+  }
+
+  // A version made again from my profile as it is now, free (refreshed),
+  // saved as the next version on today's profile. 404 for a version of
+  // another job
+  async refresh(
+    jobId: number,
+    basedOnId: number,
+  ): Promise<{ resume: Resume; dropped: number }> {
+    const base = await this.repo.get(basedOnId);
+    if (base?.jobId !== jobId) {
+      throw new NotFoundException(
+        `Job ${jobId} has no resume version ${basedOnId}`,
+      );
+    }
+    const profile = await this.fit.profile();
+    const { content, dropped } = refreshed(base.content, profile.facts);
+    const saved = await this.repo.saveEdit(
+      jobId,
+      basedOnId,
+      profile.version,
+      content,
+    );
+    if (!saved) throw new NotFoundException(`Job ${jobId} not found`);
+    return { resume: saved, dropped };
   }
 
   // The job's versions, newest first, whether one is being written now,
