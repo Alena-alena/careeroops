@@ -366,4 +366,5 @@ const SITE_HOSTS: [host: string, name: string][] = [
   ['remoteok.com', 'Remote OK'],
   ['arbeitnow.', 'Arbeitnow'],
   ['weworkremotely.com', 'We Work Remotely'],
+  ['jobs.workable.com', 'Workable'],
 ]

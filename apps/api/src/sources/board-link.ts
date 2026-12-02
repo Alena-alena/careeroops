@@ -14,6 +14,7 @@ export const AGGREGATORS: readonly Provider[] = [
   'remoteok',
   'arbeitnow',
   'weworkremotely',
+  'workable_search',
 ];
 
 // Teamtailor's own subdomains, not a company's career site
@@ -54,6 +55,9 @@ export function parseBoardLink(input: string): BoardLink | null {
   switch (host) {
     case 'boards.greenhouse.io':
     case 'job-boards.greenhouse.io':
+    // Greenhouse's EU-hosted boards: the same board API reads them
+    case 'boards.eu.greenhouse.io':
+    case 'job-boards.eu.greenhouse.io':
       // The embed form keeps the board in a query parameter
       if (first === 'embed') {
         return board('greenhouse', url.searchParams.get('for'));
@@ -65,6 +69,8 @@ export function parseBoardLink(input: string): BoardLink | null {
         : null;
     case 'jobs.lever.co':
       return board('lever', first);
+    case 'jobs.eu.lever.co':
+      return board('lever_eu', first);
     case 'jobs.ashbyhq.com':
       return board('ashby', first);
     case 'apply.workable.com':
@@ -109,6 +115,18 @@ export function parseBoardLink(input: string): BoardLink | null {
             url.searchParams,
             ['q', 'location', 'remote'],
             ['q', 'location'],
+          )
+        : null;
+    case 'jobs.workable.com':
+      // The job search across every Workable board: its API link, or the
+      // site's own search page with the same query and location
+      return (first === 'api' && second === 'v1' && third === 'jobs') ||
+        first === 'search'
+        ? search(
+            'workable_search',
+            url.searchParams,
+            ['query', 'location', 'workplace'],
+            ['query'],
           )
         : null;
     case 'weworkremotely.com': {

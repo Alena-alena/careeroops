@@ -33,6 +33,8 @@ export function boardUrl({ provider, boardId }: BoardLink): string {
       return `https://job-boards.greenhouse.io/${boardId}`;
     case 'lever':
       return `https://jobs.lever.co/${boardId}`;
+    case 'lever_eu':
+      return `https://jobs.eu.lever.co/${boardId}`;
     case 'ashby':
       return `https://jobs.ashbyhq.com/${boardId}`;
     case 'himalayas':
@@ -50,6 +52,8 @@ export function boardUrl({ provider, boardId }: BoardLink): string {
       return `https://jobicy.com/api/jobs?${boardId}`;
     case 'remoteok':
       return `https://remoteok.com/api?${boardId}`;
+    case 'workable_search':
+      return `https://jobs.workable.com/api/v1/jobs?${boardId}`;
     case 'arbeitnow':
       return `https://www.arbeitnow.com/api/job-board-api?${boardId}`;
     case 'weworkremotely': {

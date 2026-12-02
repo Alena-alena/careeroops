@@ -36,6 +36,7 @@ describe('Aggregators (database)', () => {
       'Remote OK',
       'Arbeitnow',
       'We Work Remotely',
+      'Workable',
     ]);
     expect(catalog.known.find((a) => a.name === 'Working Nomads')?.wished).toBe(
       true,

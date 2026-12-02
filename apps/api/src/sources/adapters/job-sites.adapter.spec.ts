@@ -6,6 +6,8 @@ import { RemotiveAdapter } from './remotive.adapter.js';
 import { MAX_SEARCH_JOBS } from './search-feed.js';
 import { BoardUnavailableError } from './source-adapter.js';
 import { WeWorkRemotelyAdapter } from './weworkremotely.adapter.js';
+import { WorkableSearchAdapter } from './workable-search.adapter.js';
+import { LeverEuAdapter } from './lever.adapter.js';
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status });
@@ -23,6 +25,68 @@ describe('Job-site adapters', () => {
     fetch.mockReset();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
+  });
+
+  it('Workable search: every page by its token, the employer, remote kept', async () => {
+    const job = (id: string, over: object = {}) => ({
+      id,
+      title: `Frontend ${id}`,
+      url: `https://jobs.workable.com/view/${id}`,
+      description: '<p>React</p>',
+      requirementsSection: '<p>TypeScript</p>',
+      locations: ['TELECOMMUTE', 'Warsaw, Masovian Voivodeship, Poland'],
+      workplace: 'remote',
+      created: '2026-11-26T17:19:07.083Z',
+      company: { title: ' SupportYourApp ' },
+      ...over,
+    });
+    fetch
+      .mockResolvedValueOnce(
+        json({ totalSize: 2, nextPageToken: 'next 1', jobs: [job('a')] }),
+      )
+      .mockResolvedValueOnce(
+        json({
+          totalSize: 2,
+          jobs: [
+            job('b', { locations: ['Kraków, Poland'], workplace: 'hybrid' }),
+          ],
+        }),
+      );
+    const adapter = new WorkableSearchAdapter();
+    adapter.pagePauseMs = 0;
+    const jobs = await adapter.fetchJobs('query=react&location=poland');
+    expect(fetch.mock.calls.map((c) => c[0])).toEqual([
+      'https://jobs.workable.com/api/v1/jobs?query=react&location=poland',
+      'https://jobs.workable.com/api/v1/jobs?query=react&location=poland&pageToken=next%201',
+    ]);
+    expect(jobs).toEqual([
+      expect.objectContaining({
+        externalId: 'a',
+        applyUrl: 'https://jobs.workable.com/view/a',
+        companyName: 'SupportYourApp',
+        locationRaw: 'Warsaw, Masovian Voivodeship, Poland (Remote)',
+        contentHtml: '<p>React</p>\n<p>TypeScript</p>\n',
+      }),
+      expect.objectContaining({
+        externalId: 'b',
+        locationRaw: 'Kraków, Poland (Hybrid)',
+      }),
+    ]);
+  });
+
+  it('Workable search: refuses a search wider than the radar reads', async () => {
+    fetch.mockResolvedValue(json({ totalSize: MAX_SEARCH_JOBS + 1, jobs: [] }));
+    await expect(
+      new WorkableSearchAdapter().fetchJobs('query=engineer'),
+    ).rejects.toBeInstanceOf(BoardUnavailableError);
+  });
+
+  it('Lever EU: the same API on its EU host', async () => {
+    fetch.mockResolvedValue(json([]));
+    await new LeverEuAdapter().fetchJobs('xtb');
+    expect(fetch.mock.calls[0][0]).toBe(
+      'https://api.eu.lever.co/v0/postings/xtb?mode=json',
+    );
   });
 
   it('Remotive: one request, the job page as its link, where from as remote', async () => {

@@ -50,7 +50,7 @@ const presetBoardId = (q: string, seniority: string[]) =>
   new URLSearchParams({ q, country: 'PL', ...(seniority.length ? { seniority: seniority.join(',') } : {}) }).toString()
 
 // The job sites a search can run on, and the fields each one's search has
-type Site = 'himalayas' | 'remotive' | 'jobicy' | 'remoteok' | 'arbeitnow' | 'weworkremotely'
+type Site = 'himalayas' | 'remotive' | 'jobicy' | 'remoteok' | 'arbeitnow' | 'weworkremotely' | 'workable'
 type Fields = { q: string; country: string; seniority: string[]; category: string; only: boolean }
 
 const SITES: { id: Site; name: string; about: string }[] = [
@@ -60,6 +60,7 @@ const SITES: { id: Site; name: string; about: string }[] = [
   { id: 'remoteok', name: 'Remote OK', about: 'The newest remote jobs with one tag.' },
   { id: 'arbeitnow', name: 'Arbeitnow', about: 'Jobs in Germany and Europe. Its feed has no search: the radar reads the newest jobs and keeps the ones your words match.' },
   { id: 'weworkremotely', name: 'We Work Remotely', about: 'Remote jobs by category; your words, if any, filter its feed.' },
+  { id: 'workable', name: 'Workable', about: 'Every company on Workable at once, by keywords and a place: many Polish software houses and staffing firms post only there.' },
 ]
 
 const START: Fields = { q: '', country: 'PL', seniority: [], category: 'remote-front-end-programming-jobs', only: true }
@@ -95,6 +96,11 @@ function searchLink(site: Site, f: Fields): string {
     case 'weworkremotely':
       if (q) p.set('q', q)
       return `https://weworkremotely.com/categories/${f.category}.rss${q ? `?${p}` : ''}`
+    case 'workable':
+      if (q) p.set('query', q)
+      if (f.country.trim()) p.set('location', f.country.trim())
+      if (f.only) p.set('workplace', 'remote')
+      return `https://jobs.workable.com/api/v1/jobs?${p}`
   }
 }
 
@@ -114,6 +120,8 @@ function ready(site: Site, f: Fields): boolean {
       return Boolean(q || f.country.trim())
     case 'weworkremotely':
       return true
+    case 'workable':
+      return Boolean(q)
   }
 }
 
@@ -256,7 +264,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
             onClick={() => {
               setSite(x.id)
               // Each site names places its own way: PL, europe, Berlin
-              set({ country: x.id === 'himalayas' ? 'PL' : x.id === 'jobicy' ? 'europe' : '' })
+              set({ country: x.id === 'himalayas' ? 'PL' : x.id === 'jobicy' ? 'europe' : x.id === 'workable' ? 'Poland' : '' })
             }}
           >
             {x.name}
@@ -286,7 +294,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
             placeholder={site === 'remoteok' ? 'react' : site === 'jobicy' ? 'react, typescript' : site === 'weworkremotely' ? 'optional: react' : 'typescript, applied ai'}
           />
         </label>
-        {(site === 'himalayas' || site === 'jobicy' || site === 'arbeitnow') && (
+        {(site === 'himalayas' || site === 'jobicy' || site === 'arbeitnow' || site === 'workable') && (
           <div className="flex w-36 flex-col gap-1 text-sm font-semibold">
             <span className="flex items-center gap-1.5">
               <label htmlFor="agg-country">{site === 'himalayas' ? 'Country' : site === 'jobicy' ? 'Region' : 'Location'}</label>
@@ -295,7 +303,9 @@ export function Aggregators({ sources }: { sources: Source[] }) {
                   ? 'A code (PL) or a name. Jobs open worldwide are included too.'
                   : site === 'jobicy'
                     ? 'A region or country as Jobicy names it: europe, emea, poland, germany. Empty: anywhere.'
-                    : 'A city or country in the job’s location: Berlin, Germany. Empty: anywhere.'}
+                    : site === 'workable'
+                      ? 'A country or city as Workable names it: Poland, Warsaw. Empty: anywhere.'
+                      : 'A city or country in the job’s location: Berlin, Germany. Empty: anywhere.'}
               </InfoTip>
             </span>
             <input
@@ -303,7 +313,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
               className={INPUT}
               value={country}
               onChange={(e) => set({ country: e.target.value })}
-              placeholder={site === 'himalayas' ? 'PL' : site === 'jobicy' ? 'europe' : 'Berlin'}
+              placeholder={site === 'himalayas' ? 'PL' : site === 'jobicy' ? 'europe' : site === 'workable' ? 'Poland' : 'Berlin'}
             />
           </div>
         )}
@@ -331,10 +341,10 @@ export function Aggregators({ sources }: { sources: Source[] }) {
             </div>
           </div>
         )}
-        {(site === 'remotive' || site === 'jobicy' || site === 'arbeitnow') && (
+        {(site === 'remotive' || site === 'jobicy' || site === 'arbeitnow' || site === 'workable') && (
           <label className="flex h-[38px] items-center gap-2 text-sm">
             <Checkbox checked={fields.only} onCheckedChange={(on) => set({ only: on === true })} />
-            {site === 'arbeitnow' ? 'Remote only' : 'Software jobs only'}
+            {site === 'arbeitnow' || site === 'workable' ? 'Remote only' : 'Software jobs only'}
           </label>
         )}
         <Button className="h-[38px]" disabled={empty || check.isPending || add.isPending} onClick={() => check.mutate()}>
@@ -372,7 +382,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
       <details className="rounded-[10px] bg-muted px-4 py-2.5 text-sm">
         <summary className="font-medium text-foreground">Other job sites</summary>
         <p className="mt-1.5 text-[13px] text-muted-foreground">
-          The radar reads Himalayas, Remotive, Jobicy, Remote OK, Arbeitnow and We Work Remotely. Each other site needs
+          The radar reads Himalayas, Remotive, Jobicy, Remote OK, Arbeitnow, We Work Remotely and Workable. Each other site needs
           its own reader in the API: vote for the ones you want, or suggest one, and the most wanted comes next. LinkedIn
           and Indeed won’t come: they forbid reading their jobs this way. A job from a job site opens on that site, and
           Apply goes through it, as its terms ask.
