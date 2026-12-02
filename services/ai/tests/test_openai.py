@@ -204,3 +204,12 @@ def test_settings_need_a_key_and_a_priced_model_for_openai(
     assert client.adapter.model == "gpt-6-luna"
     # The key never shows when the settings are printed
     assert "sk-test" not in repr(settings)
+
+
+def test_strict_schema_keeps_a_ref_alone() -> None:
+    from careeroops_ai.letter import Letter
+
+    schema = strict_schema(Letter.model_json_schema())
+    assert schema["properties"]["cover_letter"] == {"$ref": "#/$defs/LetterText"}
+    # The model's own description stays where strict mode takes it
+    assert "description" in schema["$defs"]["LetterText"]["properties"]["text"]

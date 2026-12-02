@@ -46,6 +46,12 @@ def strict_schema(schema: dict[str, Any]) -> dict[str, Any]:
         if isinstance(node, dict):
             for key in _UNSUPPORTED & node.keys():
                 del node[key]
+            # A $ref takes no keyword beside it in strict mode: Pydantic
+            # writes a field's description next to its model's $ref
+            # (Letter.cover_letter), and OpenAI answers 400
+            if "$ref" in node:
+                for key in node.keys() - {"$ref"}:
+                    del node[key]
             if node.get("type") == "object" and "properties" in node:
                 node["additionalProperties"] = False
                 node["required"] = list(node["properties"])
