@@ -1,7 +1,9 @@
 import { Controller, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { aiHttpError } from './ai-http.js';
+import { AiService } from './ai.service.js';
 import { ExtractionService } from './extraction.service.js';
+import { notRead } from './not-read.js';
 import { FitService } from './fit.service.js';
 
 const idParam = z.coerce.number().int().positive().max(2_147_483_647);
@@ -11,6 +13,7 @@ export class FitController {
   constructor(
     private readonly fit: FitService,
     private readonly extraction: ExtractionService,
+    private readonly ai: AiService,
   ) {}
 
   // Reads the posting with the model now: a job the radar didn't read (an
@@ -38,9 +41,22 @@ export class FitController {
     dryRun?: 'true' | 'false',
   ) {
     try {
-      return dryRun === 'true'
-        ? await this.fit.estimate(id)
-        : await this.fit.assess(id);
+      // A job the AI hasn't read is read first, in the same click: priced
+      // by past calls, then read and assessed
+      if (dryRun === 'true') {
+        return await this.fit
+          .estimate(id)
+          .catch((err: unknown) =>
+            notRead(err)
+              ? this.ai.estimateFromHistory(['extract_job', 'assess_fit'])
+              : Promise.reject(err),
+          );
+      }
+      return await this.fit.assess(id).catch(async (err: unknown) => {
+        if (!notRead(err)) throw err;
+        await this.extraction.readOne(id);
+        return this.fit.assess(id);
+      });
     } catch (err) {
       throw aiHttpError(err);
     }

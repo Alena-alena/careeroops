@@ -89,13 +89,9 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
 
   // Written from the AI's reading of the posting and my facts: without
   // them, no new version (the ones written stay shown)
-  const canWrite = Boolean(job.reading) && facts.length > 0
-  const whyNot = !job.reading ? (
-    <EmptyState ai icon={FileText} title="No resume yet">
-      A resume is written to the AI’s reading of the posting, and this one isn’t read yet: Read with AI in How you
-      fit above.
-    </EmptyState>
-  ) : (
+  // A job the AI hasn't read is read in the same click, its price included
+  const canWrite = facts.length > 0
+  const whyNot = (
     <EmptyState
       ai
       icon={UserRound}

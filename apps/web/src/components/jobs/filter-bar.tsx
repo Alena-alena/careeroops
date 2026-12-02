@@ -105,8 +105,8 @@ export function FilterBar({ filters, onChange, facets, restored }: Props) {
             ))}
           </Options>
           <Hint>
-            The AI’s latest verdict on how your profile fits the job. New jobs that pass your rules are assessed after
-            they are read; “Not assessed” are the rest.
+            The AI’s latest verdict on how your profile fits the job. A job is assessed only when you press Assess fit
+            on its page; “Not assessed” are the rest.
           </Hint>
         </FilterPill>
 

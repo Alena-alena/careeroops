@@ -35,6 +35,16 @@ export class AiRepository {
     return Number(row?.total ?? 0);
   }
 
+  // The mean cost of a task's calls that answered, in US dollars; null
+  // before its first
+  async averageCost(task: string): Promise<number | null> {
+    const [row] = await this.db
+      .select({ avg: sql<string | null>`avg(${llmCalls.costUsd})` })
+      .from(llmCalls)
+      .where(sql`${llmCalls.task} = ${task} and ${llmCalls.status} = 'ok'`);
+    return row?.avg == null ? null : Number(row.avg);
+  }
+
   async logCall(call: LlmCallRow): Promise<number> {
     const [row] = await this.db
       .insert(llmCalls)

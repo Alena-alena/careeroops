@@ -1,3 +1,4 @@
+import type { ExtractionService } from '../ai/extraction.service.js';
 import type { ConfigService } from '@nestjs/config';
 import { sql } from 'drizzle-orm';
 import type { Pool } from 'pg';
@@ -35,6 +36,7 @@ describe('Resumes (database)', () => {
   let pool: Pool;
   let jobId: number;
   let calls: FitInput[];
+  let reads: number[];
   let answer: () => Promise<TailorResumeResponse>;
 
   const service = () => {
@@ -47,7 +49,14 @@ describe('Resumes (database)', () => {
     } as unknown as AiClient;
     const fit = new FitRepository(db);
     const ai = new AiService(client, new AiRepository(db), fit, config);
-    return new ResumeService(ai, fit, new ResumesRepository(db));
+    // Reading a job is ExtractionService's, tested in src/ai: here it is
+    // only asked for
+    const extraction = {
+      readOne: async (id: number) => {
+        reads.push(id);
+      },
+    } as unknown as ExtractionService;
+    return new ResumeService(ai, extraction, fit, new ResumesRepository(db));
   };
 
   beforeAll(() => {
@@ -58,6 +67,7 @@ describe('Resumes (database)', () => {
   beforeEach(async () => {
     await resetTestDb(db);
     calls = [];
+    reads = [];
     answer = async () => tailored;
     const [company] = await db
       .insert(companies)
@@ -242,6 +252,19 @@ describe('Resumes (database)', () => {
     });
     const [call] = await db.select().from(llmCalls);
     expect(call).toMatchObject({ status: 'ok', jobId: null });
+  });
+
+  it('prices and reads a job the AI has not read, in the same click', async () => {
+    await db.delete(jobExtractions);
+    // Priced by past calls (none yet: the fallbacks), half again on top
+    const estimate = await service().estimate(jobId);
+    expect(estimate.estimatedCostUsd).toBeCloseTo((0.0005 + 0.002) * 1.5);
+    expect(calls).toEqual([]);
+    // Writing reads it first; this stub reads nothing, so it stays unread
+    await expect(service().tailor(jobId)).rejects.toMatchObject({
+      response: { code: 'job_not_extracted' },
+    });
+    expect(reads).toEqual([jobId]);
   });
 
   it('says why a job cannot have a resume yet', async () => {
