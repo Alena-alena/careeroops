@@ -38,6 +38,23 @@ describe('Careers page adapter', () => {
     ]);
   });
 
+  it('knows the folders other sites keep their jobs in', () => {
+    const page = [
+      '/job-offer/ai-product-manager',
+      '/career/fullstack-typescript-developer-react-node-js-8pkDO/',
+      '/career/46-ux-ui-designer-with-full-stack-skills',
+      '/careers/referral-program',
+      '/case-studies/bnp-paribas',
+    ]
+      .map((p) => `<a href="${p}">x</a>`)
+      .join('');
+    expect(jobLinks(page, 'https://vazco.eu/careers')).toEqual([
+      'https://vazco.eu/job-offer/ai-product-manager',
+      'https://vazco.eu/career/fullstack-typescript-developer-react-node-js-8pkDO',
+      'https://vazco.eu/career/46-ux-ui-designer-with-full-stack-skills',
+    ]);
+  });
+
   it('reads a job: its title, its own text, where from by its address', () => {
     const url =
       'https://www.allstarsit.com/job-posts/mobile-developer-poland-remote-jopht3';
