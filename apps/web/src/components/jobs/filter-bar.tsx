@@ -83,7 +83,7 @@ export function FilterBar({ filters, onChange, facets, restored }: Props) {
           onChange={(e) => set({ sort: e.target.value === 'fit' ? 'fit' : 'new' })}
           className={cn(SELECT, 'ml-auto w-auto')}
         >
-          <option value="new">Newest first</option>
+          <option value="new">Newest posted first</option>
           <option value="fit" title="By the AI verdict, then by fit score within each verdict">
             Best fit first
           </option>

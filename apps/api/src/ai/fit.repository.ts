@@ -99,7 +99,8 @@ export class FitRepository {
   // New jobs worth assessing, newest first:
   // - read by the model for their current content
   // - past the rules of the fit (location and role): filtered_by is null
-  // - open, not an aggregator's copy, posted in the last `maxAgeDays`
+  // - open, not an aggregator's copy, first seen in the last `maxAgeDays`
+  //   (as the reading: an old posting found now is assessed too)
   // - never assessed on this content (a profile change makes an assessment
   //   stale, but re-running it is my choice: the button)
   // - fewer than MAX_FIT_FAILURES failed assessments on this content
@@ -115,7 +116,7 @@ export class FitRepository {
       left join companies c on c.id = j.company_id
       where j.closed_at is null
         and j.duplicate_of_id is null
-        and coalesce(j.posted_at, j.first_seen_at) >= now() - make_interval(days => ${maxAgeDays})
+        and j.first_seen_at >= now() - make_interval(days => ${maxAgeDays})
         and not exists (
           select 1 from fit_assessments f
           where f.job_id = j.id and f.content_hash = j.content_hash

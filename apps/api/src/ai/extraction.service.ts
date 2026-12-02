@@ -1,4 +1,9 @@
-import { Injectable, Logger, OnApplicationBootstrap } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnApplicationBootstrap,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Env } from '../config/env.js';
 import { AiError, type AiErrorCode } from './ai-client.js';
@@ -82,6 +87,23 @@ export class ExtractionService implements OnApplicationBootstrap {
     this.waiting = next;
     this.queue = next;
     return next;
+  }
+
+  // Reads one job now, on my request (the job page's Read with AI): open
+  // jobs only, any age, set aside or not. Throws NotFoundException for no
+  // such open job, AiError as the model call fails. Its fit is recounted
+  // with the reading; the assessment stays my next click
+  async readOne(jobId: number): Promise<void> {
+    if (!this.ai.configured) {
+      throw new AiError(
+        'ai_not_configured',
+        'The AI service is not configured',
+      );
+    }
+    const job = await this.repo.one(jobId);
+    if (!job) throw new NotFoundException(`No open job ${jobId}`);
+    await this.ai.extractJob(job);
+    await this.matching.refresh();
   }
 
   private async run(): Promise<ExtractionRun | null> {

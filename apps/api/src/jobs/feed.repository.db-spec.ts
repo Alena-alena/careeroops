@@ -99,6 +99,28 @@ describe('FeedRepository (database)', () => {
     expect(seen).toEqual(['Job 3', 'Job 2', 'Job 1', 'Job 4', 'Job 0']);
   });
 
+  it('orders by the day a job was posted on its site, not when it was found', async () => {
+    // Found today, posted 12 days ago; found yesterday, posted 2 days ago;
+    // a board that says no date: the day it was found
+    await addJob('old posting', { firstSeenAt: ago(0), postedAt: ago(12) });
+    await addJob('recent posting', { firstSeenAt: ago(1), postedAt: ago(2) });
+    await addJob('no date', { firstSeenAt: ago(5) });
+
+    const seen: string[] = [];
+    let after: Cursor | undefined;
+    for (;;) {
+      const page = await repo.feed(all, after, 1);
+      seen.push(...page.map((j) => j.title));
+      if (page.length < 1) break;
+      after = cursorOf(page.at(-1)!);
+    }
+    expect(seen).toEqual([
+      'Job recent posting',
+      'Job no date',
+      'Job old posting',
+    ]);
+  });
+
   it('keeps microseconds in the cursor, so rows sharing a time are not skipped', async () => {
     // Postgres keeps microseconds; a JS Date would cut .123456 to .123
     const at = sql`'2026-11-20 10:00:00.123456+00'::timestamptz`;

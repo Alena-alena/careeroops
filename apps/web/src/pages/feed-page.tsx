@@ -50,7 +50,7 @@ export function FeedPage() {
   const run = radar.latest?.run
   // A failed run says so in the subtitle too, not "Radar ran"
   const problem = radarProblem(run, sources.data)
-  const order = filters.sort === 'fit' ? 'best fit first' : 'newest first'
+  const order = filters.sort === 'fit' ? 'best fit first' : 'newest posted first'
 
   return (
     // The prototype's .main gap (18px) and .head: title and button aligned at the bottom
