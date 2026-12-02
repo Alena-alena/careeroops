@@ -25,11 +25,16 @@ describe('validateEnv', () => {
     ).toBe(0.5);
   });
 
-  it('reads at most 200 recent jobs a run, 4 at a time', () => {
+  it('reads and assesses nothing in the background unless asked to', () => {
+    // Every paid AI call is a button (decision 014)
     expect(validateEnv(valid)).toMatchObject({
       AI_CONCURRENCY: 4,
-      EXTRACT_MAX_PER_RUN: 200,
+      EXTRACT_MAX_PER_RUN: 0,
+      ASSESS_MAX_PER_RUN: 0,
       EXTRACT_MAX_AGE_DAYS: 30,
+    });
+    expect(validateEnv({ ...valid, EXTRACT_MAX_PER_RUN: '50' })).toMatchObject({
+      EXTRACT_MAX_PER_RUN: 50,
     });
     expect(() => validateEnv({ ...valid, AI_CONCURRENCY: '0' })).toThrow(
       /AI_CONCURRENCY/,

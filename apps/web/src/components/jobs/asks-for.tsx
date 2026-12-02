@@ -19,7 +19,8 @@ export function AsksFor({ job }: { job: JobDetail }) {
       <section className={CARD}>
         <h2 className="text-[17px]">What the job asks for</h2>
         <EmptyState ai icon={FileSearch} title="Not read yet">
-          The AI reads new jobs that pass your title filter after each sync, and lists here what the job asks for.
+          The AI reads a job only when you ask: Assess fit or a resume above reads it first, and its requirements
+          appear here.
         </EmptyState>
       </section>
     )

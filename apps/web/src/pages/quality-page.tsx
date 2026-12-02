@@ -362,7 +362,7 @@ function Cost({ s }: { s: AiStats }) {
         {used >= 0.8
           ? 'the budget is nearly used. Raise LLM_MONTHLY_BUDGET_USD in .env, or lower EXTRACT_MAX_PER_RUN and ASSESS_MAX_PER_RUN so fewer jobs are read and assessed each sync.'
           : biggest
-            ? `nothing. ${TASK_NAMES[biggest.task] ?? biggest.task} costs the most this month${biggest.task === 'parse_cv' ? '' : ', which is expected: it runs on new jobs after every sync'}.`
+            ? `nothing. ${TASK_NAMES[biggest.task] ?? biggest.task} costs the most this month${biggest.task === 'parse_cv' ? '' : ': every call is one you asked for on a job page'}.`
             : 'nothing: no calls yet this month.'}
       </Next>
     </Section>

@@ -13,7 +13,6 @@ import {
   assessFit,
   deleteFeedback,
   estimateFit,
-  readJob,
   jobsKey,
   saveFeedback,
   VERDICT_HELP,
@@ -77,15 +76,15 @@ function Body({ job, state, facts }: { job: JobDetail; state: AssessmentState; f
           An assessment cites your profile facts as evidence, and your profile has none yet.
         </EmptyState>
       ) : (
-        <EmptyState ai icon={FileSearch} title="Not read by the AI yet" action={<ReadButton job={job} />}>
-          The AI judges the fit from its reading of the posting, and this one isn’t read: the radar reads the jobs it
-          found in the last 30 days. Read it now, then assess it.
+        <EmptyState ai icon={FileSearch} title="Not assessed yet" action={<AssessButton job={job} label="Assess fit" />}>
+          The AI reads the posting and judges how your profile fits it, only when you ask: the price shows before it
+          runs.
         </EmptyState>
       )
     case 'none':
       return (
         <EmptyState ai icon={Sparkles} title="Not assessed yet" action={<AssessButton job={job} label="Assess fit" />}>
-          New jobs that pass your rules are assessed after they are read; this one can be assessed now.
+          The AI judges how your profile fits this job only when you ask: the price shows before it runs.
         </EmptyState>
       )
     case 'running':
@@ -354,31 +353,6 @@ function Row({ r, byId }: { r: Requirement; byId: Map<number, Fact> }) {
 
 // The button and its confirmation: the cost and the month's budget first,
 // the call on the second click
-// Reads the posting with the AI now (one model call, about $0.0003); then
-// it can be assessed and a resume written for it
-function ReadButton({ job }: { job: JobDetail }) {
-  const queryClient = useQueryClient()
-  const read = useMutation({
-    mutationFn: () => readJob(job.id),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: jobsKey }),
-  })
-  return (
-    <div className="flex flex-col items-center gap-1.5">
-      <button type="button" className={cn(BTN, BTN_ON)} disabled={read.isPending} onClick={() => read.mutate()}>
-        {read.isPending ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
-        {read.isPending ? 'Reading…' : 'Read with AI'}
-      </button>
-      {read.isError ? (
-        <p role="alert" className="text-sm text-bad">
-          {aiCallError(read.error, 'Reading the posting')}
-        </p>
-      ) : (
-        <span className="text-[12.5px] text-faint">One model call, about $0.0003</span>
-      )}
-    </div>
-  )
-}
-
 function AssessButton({ job, label, quiet }: { job: JobDetail; label: string; quiet?: boolean }) {
   const queryClient = useQueryClient()
   return (

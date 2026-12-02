@@ -5,6 +5,8 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { AiService, type FitEstimate } from '../ai/ai.service.js';
+import { ExtractionService } from '../ai/extraction.service.js';
+import { notRead } from '../ai/not-read.js';
 import type { TailoredResume } from '../ai/extraction.js';
 import {
   FitRepository,
@@ -173,19 +175,32 @@ export class ResumeService {
 
   constructor(
     private readonly ai: AiService,
+    private readonly extraction: ExtractionService,
     private readonly fit: FitRepository,
     private readonly repo: ResumesRepository,
   ) {}
 
-  // What tailoring a resume for the job would cost, and the month's budget
+  // What tailoring a resume for the job would cost, and the month's budget.
+  // A job the AI hasn't read is read first, so both are priced, by past
+  // calls
   async estimate(jobId: number): Promise<FitEstimate> {
-    const { job, profile } = await this.input(jobId);
-    return this.ai.estimateResume(job, profile);
+    try {
+      const { job, profile } = await this.input(jobId);
+      return await this.ai.estimateResume(job, profile);
+    } catch (err) {
+      if (!notRead(err)) throw err;
+      return this.ai.estimateFromHistory(['extract_job', 'tailor_resume']);
+    }
   }
 
   // A new version written by the model. 409 resume_running while one is
   // being written for the job; AiError for a refused or failed call
   async tailor(jobId: number): Promise<Resume> {
+    // Not read by the AI yet: read now, in the same click
+    await this.input(jobId).catch(async (err: unknown) => {
+      if (!notRead(err)) throw err;
+      await this.extraction.readOne(jobId);
+    });
     const { job, profile } = await this.input(jobId);
     if (this.running.has(jobId)) {
       throw new ConflictException({

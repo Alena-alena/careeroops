@@ -98,9 +98,8 @@ export function AiCallButton<T>({
           <span className="tabular-nums">
             {usd(e!.spentThisMonthUsd)} of {usd(e!.budgetUsd)}
           </span>{' '}
-          {/* The month's total moves with the background work too: reading
-              and assessing new jobs after each sync. The AI quality page
-              says what each day went on */}
+          {/* The month's total, call by call: the AI quality page says
+              what each day went on */}
           <Link to="/quality#cost" className="text-primary">
             what it went on
           </Link>

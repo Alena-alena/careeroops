@@ -38,11 +38,14 @@ export const envSchema = z.object({
   // Reading new and changed jobs: calls at a time, jobs per run (after each
   // sync), and how old a posting may be to be worth reading
   AI_CONCURRENCY: z.coerce.number().int().min(1).max(16).default(4),
-  EXTRACT_MAX_PER_RUN: z.coerce.number().int().nonnegative().default(200),
+  // AI on request only (2 Dec 2026): no reading or assessing in the
+  // background unless these are set above 0; the job page's buttons read,
+  // assess and write, each with its price first
+  EXTRACT_MAX_PER_RUN: z.coerce.number().int().nonnegative().default(0),
   EXTRACT_MAX_AGE_DAYS: z.coerce.number().int().positive().default(30),
   // Assessing new jobs after they are read (M7): jobs per run, 0 turns the
   // automatic run off (the button still works)
-  ASSESS_MAX_PER_RUN: z.coerce.number().int().nonnegative().default(100),
+  ASSESS_MAX_PER_RUN: z.coerce.number().int().nonnegative().default(0),
   // Exchange rates for converting a posting's pay to my currency: the ECB's
   // daily list, fetched each working day after it is published (cron in
   // INGEST_TZ); "off" for tests and a second process

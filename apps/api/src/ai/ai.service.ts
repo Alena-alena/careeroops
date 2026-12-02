@@ -44,6 +44,15 @@ export type CvInput = {
   existingRoles: string[];
 };
 
+export type AiTask = 'extract_job' | 'assess_fit' | 'tailor_resume';
+
+// Before a task's first call: about what one costs (1 Dec 2026, gpt-6-luna)
+const FALLBACK_USD: Record<AiTask, number> = {
+  extract_job: 0.0005,
+  assess_fit: 0.0015,
+  tailor_resume: 0.002,
+};
+
 export type FitEstimate = {
   estimatedCostUsd: number;
   spentThisMonthUsd: number;
@@ -154,6 +163,23 @@ export class AiService {
     });
     const callId = await this.repo.logCall(call);
     return { draft: result.draft, callId, costUsd: result.cost_usd };
+  }
+
+  // What a few calls would cost when the AI service can't price them yet:
+  // a job not read has nothing to price an assessment or a resume from, so
+  // the reading and the call after it are priced by the mean of past calls,
+  // half again for headroom (at most). Nothing spent. Throws AiError.
+  async estimateFromHistory(tasks: AiTask[]): Promise<FitEstimate> {
+    this.requireConfigured();
+    const costs = await Promise.all(
+      tasks.map(
+        async (t) => (await this.repo.averageCost(t)) ?? FALLBACK_USD[t],
+      ),
+    );
+    return {
+      estimatedCostUsd: costs.reduce((sum, c) => sum + c, 0) * 1.5,
+      ...(await this.budget()),
+    };
   }
 
   // What assessing a job would cost, and where the budget stands. No model
