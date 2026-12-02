@@ -149,7 +149,7 @@ describe('Letters (database)', () => {
       source: 'ai',
       profileVersion: 3,
       stale: false,
-      promptVersion: 'write_letter/v2',
+      promptVersion: 'write_letter/v3',
       content: {
         coverLetter: { factIds: [1, 3, 4] },
         experienceSummary: { factIds: [1, 3, 4] },
