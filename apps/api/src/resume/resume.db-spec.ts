@@ -19,6 +19,7 @@ import {
   llmCalls,
   profile,
   profileFacts,
+  resumeEmails,
   sources,
 } from '../db/schema.js';
 import { ContactRepository } from './contact.repository.js';
@@ -302,27 +303,45 @@ describe('Resumes (database)', () => {
     });
   });
 
-  it('shows the email I pick for this job, one of mine, or my default', async () => {
+  it('shows the email and name I pick for this job, ones of mine, or my defaults', async () => {
     const resumes = service();
-    expect((await resumes.list(jobId)).email).toBeNull();
+    expect(await resumes.list(jobId)).toMatchObject({
+      email: null,
+      fullName: null,
+    });
     await expect(
-      resumes.setEmail(jobId, 'work@example.com'),
+      resumes.setContact(jobId, { email: 'work@example.com' }),
     ).rejects.toMatchObject({ response: { code: 'unknown_email' } });
+    await expect(
+      resumes.setContact(jobId, { fullName: 'Alena P.' }),
+    ).rejects.toMatchObject({ response: { code: 'unknown_name' } });
     await new ContactRepository(db).save({
-      fullName: '',
+      fullName: 'Olena P.',
+      fullNames: ['Olena P.', 'Alena P.'],
       email: 'me@example.com',
       emails: ['me@example.com', 'work@example.com'],
       phone: '',
       location: '',
       links: [],
     });
-    await resumes.setEmail(jobId, 'work@example.com');
-    expect((await resumes.list(jobId)).email).toBe('work@example.com');
-    await resumes.setEmail(jobId, null);
-    expect((await resumes.list(jobId)).email).toBeNull();
-    await expect(resumes.setEmail(jobId + 1, null)).rejects.toMatchObject({
-      status: 404,
+    await resumes.setContact(jobId, { email: 'work@example.com' });
+    // The name, picked after, leaves the email as it is
+    await resumes.setContact(jobId, { fullName: 'Alena P.' });
+    expect(await resumes.list(jobId)).toMatchObject({
+      email: 'work@example.com',
+      fullName: 'Alena P.',
     });
+    await resumes.setContact(jobId, { email: null });
+    expect(await resumes.list(jobId)).toMatchObject({
+      email: null,
+      fullName: 'Alena P.',
+    });
+    // Both back to my defaults: nothing kept
+    await resumes.setContact(jobId, { fullName: null });
+    expect(await db.select().from(resumeEmails)).toEqual([]);
+    await expect(
+      resumes.setContact(jobId + 1, { email: null }),
+    ).rejects.toMatchObject({ status: 404 });
   });
 
   it('says why a job cannot have a resume yet', async () => {

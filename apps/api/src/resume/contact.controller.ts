@@ -11,25 +11,36 @@ const link = z.object({
 });
 
 // Every field may stay empty: the resume leaves out what is not set.
-// emails: every email I may put on a resume; email: the one resumes show
-// by default, one of them. A client that sends only email has that one
+// emails / fullNames: every email and name I may put on a resume; email /
+// fullName: the ones resumes show by default, one of each list. A client
+// that sends only the one has a list of it
 export const contactBody = z
   .object({
     fullName: z.string().trim().max(120),
+    fullNames: z.array(z.string().trim().min(1).max(120)).max(5).optional(),
     email: z.union([z.literal(''), z.email().max(200)]),
     emails: z.array(z.email().max(200)).max(5).optional(),
     phone: z.string().trim().max(40),
     location: z.string().trim().max(120),
     links: z.array(link).max(6),
   })
-  .transform(({ emails, ...c }) => ({
+  .transform(({ emails, fullNames, ...c }) => ({
     ...c,
     emails: [...new Set(emails ?? (c.email ? [c.email] : []))],
+    fullNames: [...new Set(fullNames ?? (c.fullName ? [c.fullName] : []))],
   }))
   .refine((c) => (c.emails.length ? c.emails.includes(c.email) : !c.email), {
     message: 'The email for resumes must be one of your emails',
     path: ['email'],
-  });
+  })
+  .refine(
+    (c) =>
+      c.fullNames.length ? c.fullNames.includes(c.fullName) : !c.fullName,
+    {
+      message: 'The name for resumes must be one of your names',
+      path: ['fullName'],
+    },
+  );
 
 @Controller('profile/contact')
 export class ContactController {

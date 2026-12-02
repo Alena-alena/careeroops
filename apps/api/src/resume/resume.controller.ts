@@ -25,7 +25,16 @@ export const refreshBody = z.object({
   basedOnId: z.number().int().positive().max(2_147_483_647),
 });
 
-export const emailBody = z.object({ email: z.email().max(200).nullable() });
+// The email and/or name for this job's resumes; null: my default, left
+// out: as it is
+export const pickBody = z
+  .object({
+    email: z.email().max(200).nullable().optional(),
+    fullName: z.string().trim().min(1).max(120).nullable().optional(),
+  })
+  .refine((b) => b.email !== undefined || b.fullName !== undefined, {
+    message: 'Send an email, a name or both',
+  });
 
 @Controller()
 export class ResumeController {
@@ -77,15 +86,16 @@ export class ResumeController {
     return this.resumes.refresh(id, body.basedOnId);
   }
 
-  // The email this job's resumes show: one of my contact's emails, or null
-  // for my default. 204; 400 unknown_email; 404 for no such job
-  @Put('jobs/:id/resumes/email')
+  // The email and/or name this job's resumes show: ones of my contact, or
+  // null for my default. 204; 400 unknown_email / unknown_name; 404 for no
+  // such job
+  @Put('jobs/:id/resumes/contact')
   @HttpCode(204)
-  setEmail(
+  setContact(
     @Param('id', { schema: idParam }) id: number,
-    @Body({ schema: emailBody }) body: z.infer<typeof emailBody>,
+    @Body({ schema: pickBody }) body: z.infer<typeof pickBody>,
   ) {
-    return this.resumes.setEmail(id, body.email);
+    return this.resumes.setContact(id, body);
   }
 
   // One version with its text
