@@ -6,6 +6,8 @@ import { matcher } from './score.js';
 // Jobs scored per database round trip
 const PAGE = 500;
 
+export type RelevanceJob = { title: string; locationRaw: string | null };
+
 // Keeps job_matches up to date: after a profile save, after a sync, after
 // the model read new jobs, and at startup. Counting is code only, so it is free to redo; it redoes only the
 // rows whose profile version or job content changed.
@@ -36,6 +38,25 @@ export class MatchingService implements OnApplicationBootstrap {
       ),
     );
     return this.queue;
+  }
+
+  // Whether a job from a board is worth keeping: no rule of the fit sets it
+  // aside by its title and location line (no AI). A sync stores only these,
+  // so the feed and the database hold my jobs, not a big company's every
+  // opening. The board lists all its jobs on every sync, so a job dropped
+  // today is stored the day a profile change makes it mine. Before the
+  // profile is first saved, every job is kept
+  async relevance(): Promise<(job: RelevanceJob) => boolean> {
+    const profile = await this.profiles.get();
+    if (profile.version === 0) return () => true;
+    const score = matcher({
+      skills: [],
+      countries: profile.countries,
+      workModes: profile.workModes,
+      roles: profile.roles.map((r) => r.title),
+    });
+    return (job) =>
+      score({ ...job, descriptionText: null, facts: null }).filteredBy === null;
   }
 
   private async run(): Promise<void> {

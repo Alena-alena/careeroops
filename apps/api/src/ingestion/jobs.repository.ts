@@ -52,6 +52,17 @@ export class JobsRepository {
   // changes nothing but last_seen_at: that is what makes a sync safe to repeat.
   // Call it only with a list the board really returned: an empty list closes
   // every job of the source.
+  // The external ids of this source's jobs I marked (applied, interested,
+  // not interested…): a sync keeps them whatever the fit's rules say
+  async markedExternalIds(sourceId: number): Promise<Set<string>> {
+    const rows = await this.db
+      .select({ externalId: jobs.externalId })
+      .from(jobs)
+      .innerJoin(applications, eq(applications.jobId, jobs.id))
+      .where(eq(jobs.sourceId, sourceId));
+    return new Set(rows.map((r) => r.externalId));
+  }
+
   async syncJobs(input: SyncJobsInput): Promise<RunCounts> {
     // One row per external id: a second row for the same key in one upsert
     // would fail the whole batch ("cannot affect row a second time")

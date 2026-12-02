@@ -98,12 +98,29 @@ export class SyncService implements OnApplicationBootstrap {
         });
       }
 
+      // Only my jobs are stored: none of my roles or outside my countries
+      // by the title and location line is dropped here (decision 013). A
+      // job I marked is kept whatever the rules say: dropping it would
+      // close it while it is still open
+      const [relevant, marked] = await Promise.all([
+        this.matching.relevance(),
+        this.jobs.markedExternalIds(sourceId),
+      ]);
+      const all = list.map(normalizeJob);
+      const kept = all.filter(
+        (job) => marked.has(job.externalId) || relevant(job),
+      );
+      if (kept.length < all.length) {
+        this.logger.log(
+          `Source ${sourceId}: ${all.length - kept.length} of ${all.length} jobs are none of mine, not stored`,
+        );
+      }
       const counts = await this.jobs.syncJobs({
         sourceId,
         companyId: source.company.id,
         runId: run.id,
         seenAt: run.startedAt,
-        jobs: list.map(normalizeJob),
+        jobs: kept,
         // An aggregator's search shifts from day to day: a job it skipped
         // once is not gone yet
         closeAfterMisses: AGGREGATORS.includes(source.provider) ? 3 : 1,
