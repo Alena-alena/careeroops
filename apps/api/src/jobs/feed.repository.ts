@@ -312,6 +312,10 @@ export class FeedRepository {
       f.companyId?.length && skip !== 'company'
         ? inArray(jobs.companyId, f.companyId)
         : undefined,
+      // The card or a copy it hides came from this source
+      f.sourceId
+        ? sql`exists (select 1 from jobs src where src.source_id = ${f.sourceId} and (src.id = ${jobs.id} or src.duplicate_of_id = ${jobs.id}))`
+        : undefined,
       // Part of the status filter, so the status facet still counts them
       // and picking that status on purpose shows them anyway
       f.notInterested === 'hide' &&

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { useSearchParams } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { Loader2, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { IconTip } from '@/components/icon-tip'
 import { InfoTip } from '@/components/info-tip'
@@ -138,9 +138,14 @@ function SourceRow({ source, confirming, setConfirming, syncingAll }: RowProps) 
             {aggregator ? <Search className="size-[18px]" /> : name[0]}
           </div>
           <div className="flex min-w-0 flex-col">
-            <b className="truncate font-semibold" title={aggregator ? searchWords(source.boardId) : name}>
+            {/* Its jobs in the feed */}
+            <Link
+              to={`/feed?source=${source.id}`}
+              className="truncate font-semibold text-foreground no-underline hover:text-primary hover:underline"
+              title={`Show the jobs from ${aggregator ? searchWords(source.boardId) : name} in the feed`}
+            >
               {aggregator ? searchWords(source.boardId) : name}
-            </b>
+            </Link>
             <span className="truncate text-[13px] text-muted-foreground" title={boardLabel(source)}>
               {aggregator
                 ? `Job-site search on ${PROVIDER_NAME[source.provider]} · ${searchWhere(source.boardId, source.provider)}`
@@ -378,34 +383,32 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
             className={cn(INPUT, 'w-full pl-8')}
           />
         </label>
-        <div className="flex flex-wrap items-center gap-2">
-        {(failingCount > 0 || onlyFailing) && (
-          <button
-            type="button"
-            aria-pressed={onlyFailing}
-            className={cn(
-              SEG_ITEM,
-              'rounded-md border',
-              onlyFailing ? 'border-bad bg-bad-bg font-semibold text-bad' : 'border-border text-bad hover:border-bad',
-            )}
-            onClick={() => setOnlyFailing(!onlyFailing)}
-          >
-            Failing <span className="tabular-nums">{failingCount}</span>
-          </button>
-        )}
         <div className={SEG} role="group" aria-label="Show sources">
+          {/* The failing ones, as a tab of their own: red while any fail */}
+          {(failingCount > 0 || onlyFailing) && (
+            <button
+              type="button"
+              aria-pressed={onlyFailing}
+              className={cn(SEG_ITEM, 'text-bad hover:text-bad', onlyFailing && 'border-bad font-semibold')}
+              onClick={() => setOnlyFailing(!onlyFailing)}
+            >
+              Failing <span className="tabular-nums">{failingCount}</span>
+            </button>
+          )}
           {KINDS.map(([k, label]) => (
             <button
               key={k}
               type="button"
-              aria-pressed={kind === k}
-              className={cn(SEG_ITEM, kind === k && SEG_ON)}
-              onClick={() => setKind(k)}
+              aria-pressed={kind === k && !onlyFailing}
+              className={cn(SEG_ITEM, kind === k && !onlyFailing && SEG_ON)}
+              onClick={() => {
+                setKind(k)
+                setOnlyFailing(false)
+              }}
             >
               {label} <span className="text-faint tabular-nums">{count(k)}</span>
             </button>
           ))}
-        </div>
         </div>
       </div>
       {onlyFailing && (
@@ -413,7 +416,7 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
           <span className="text-muted-foreground">
             {retry.progress
               ? retry.running
-                ? `Retrying ${retry.progress.done + 1} of ${retry.progress.total}…`
+                ? 'Syncing them one by one. Stay on this page until it’s done.'
                 : `Retried ${retry.progress.total}: ${retry.progress.total - retry.progress.failed} synced, ${retry.progress.failed} still failing.`
               : failingCount
                 ? 'Their last sync failed. Retry syncs them again one by one; hover a row’s error for the reason.'
@@ -422,8 +425,7 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
           {failingCount > 0 && (
             <Button
               size="sm"
-              variant="outline"
-              className="ml-auto"
+              className="ml-auto border-bad bg-bad text-background hover:bg-bad/90 disabled:opacity-80"
               disabled={retry.running || syncingAll}
               onClick={() => {
                 retry.clear()
@@ -431,7 +433,11 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
               }}
             >
               {retry.running ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}
-              {syncingAll ? 'Sync all is running' : `Retry ${failingCount} failed`}
+              {syncingAll
+                ? 'Sync all is running'
+                : retry.running && retry.progress
+                  ? `Retrying ${retry.progress.done + 1} of ${retry.progress.total}…`
+                  : `Retry ${failingCount} failed`}
             </Button>
           )}
         </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { ChevronDown, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { StableLabel } from '@/components/stable-label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -16,6 +17,7 @@ import {
   type Facets,
 } from '@/lib/jobs'
 import { BTN_ON, BTN_SM, INPUT, LINK_BTN, MAIN_BLEED_X, MAIN_PAD_X, SELECT } from '@/lib/styles'
+import { AGGREGATORS, fetchSources, PROVIDER_NAME, searchWords, sourcesKey } from '@/lib/sources'
 import { cn } from '@/lib/utils'
 
 type Props = {
@@ -50,6 +52,7 @@ export function FilterBar({ filters, onChange, facets, restored }: Props) {
     >
       <div className="flex flex-wrap items-center gap-x-2.5 gap-y-2">
         <SearchBox value={filters.q} onChange={(q) => set({ q })} />
+        {filters.source && <SourceChip id={filters.source} onClear={() => set({ source: null })} />}
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick filters">
           <Quick
             on={filters.fresh}
@@ -673,5 +676,32 @@ function CompanyOptions({
         )}
       </Options>
     </>
+  )
+}
+
+// The one source the feed shows jobs from (opened from Sources), by the name
+// Sources gives it; × shows every source again
+function SourceChip({ id, onClear }: { id: number; onClear: () => void }) {
+  const sources = useQuery({ queryKey: sourcesKey, queryFn: fetchSources })
+  const source = sources.data?.find((s) => s.id === id)
+  const name = !source
+    ? sources.isPending
+      ? 'one source'
+      : 'a deleted source'
+    : AGGREGATORS.has(source.provider)
+      ? `${searchWords(source.boardId)} on ${PROVIDER_NAME[source.provider]}`
+      : source.company.name
+  return (
+    <span className={cn(BTN_SM, BTN_ON, 'inline-flex items-center gap-1.5 pr-1.5')}>
+      From {name}
+      <button
+        type="button"
+        className="grid size-5 place-items-center rounded-full hover:bg-black/10"
+        onClick={onClear}
+        aria-label="Show jobs from every source"
+      >
+        <X className="size-3.5" aria-hidden />
+      </button>
+    </span>
   )
 }

@@ -137,6 +137,27 @@ describe('FeedRepository (database)', () => {
     ]);
   });
 
+  it('filters by the source a job came from, its hidden copies included', async () => {
+    const [{ id: search }] = await db
+      .insert(sources)
+      .values({ companyId: beta, provider: 'himalayas', boardId: 'q=ai' })
+      .returning({ id: sources.id });
+    const fromBoard = await addJob('board');
+    const fromSearch = await addJob('search', {
+      sourceId: search,
+      companyId: beta,
+    });
+    // The search also found the board's job: its copy is hidden, the card
+    // still counts as the search's
+    await addJob('copy', { sourceId: search, duplicateOfId: fromBoard });
+    const ids = async (sourceId: number) =>
+      (await repo.feed({ ...all, sourceId }, undefined, 50))
+        .map((j) => j.id)
+        .sort((a, b) => a - b);
+    expect(await ids(sourceId)).toEqual([fromBoard]);
+    expect(await ids(search)).toEqual([fromBoard, fromSearch]);
+  });
+
   it('filters by text, company, status, posted, new and closed', async () => {
     const newOne = await addJob('new', {
       title: 'Frontend Engineer',

@@ -13,6 +13,8 @@ export const CLOSED_FILTERS: [ClosedFilter, string][] = [
 export type FeedFilters = {
   q: string
   company: number[]
+  // The jobs one source brought in (Sources → a source)
+  source: number | null
   status: ApplicationStatus | 'none' | null
   posted: Posted | null
   // Only jobs the last sync of their source brought in
@@ -39,6 +41,7 @@ export type FeedFilters = {
 export const BLANK: FeedFilters = {
   q: '',
   company: [],
+  source: null,
   status: null,
   posted: null,
   fresh: false,
@@ -82,6 +85,7 @@ export function toSearch(f: FeedFilters): URLSearchParams {
   const p = new URLSearchParams()
   if (f.q.trim()) p.set('q', f.q.trim())
   for (const id of f.company) p.append('company', String(id))
+  if (f.source) p.set('source', String(f.source))
   if (f.status) p.set('status', f.status)
   if (f.posted) p.set('posted', f.posted)
   if (f.fresh) p.set('new', '1')
@@ -107,6 +111,7 @@ export function fromSearch(p: URLSearchParams): FeedFilters {
       .getAll('company')
       .map(Number)
       .filter((n) => Number.isInteger(n) && n > 0),
+    source: Number.isInteger(Number(p.get('source'))) && Number(p.get('source')) > 0 ? Number(p.get('source')) : null,
     status: pick(STATUS_VALUES, p.get('status')),
     posted: pick(POSTED_VALUES, p.get('posted')),
     fresh: p.get('new') === '1',
@@ -131,6 +136,7 @@ export function toApiParams(f: FeedFilters): URLSearchParams {
   const p = new URLSearchParams()
   if (f.q.trim()) p.set('q', f.q.trim())
   for (const id of f.company) p.append('companyId', String(id))
+  if (f.source) p.set('sourceId', String(f.source))
   if (f.status) p.set('status', f.status)
   if (f.posted) p.set('posted', f.posted)
   if (f.fresh) p.set('new', 'true')
@@ -153,6 +159,7 @@ export function activeCount(f: FeedFilters): number {
   return (
     (f.q.trim() ? 1 : 0) +
     f.company.length +
+    (f.source ? 1 : 0) +
     (f.status ? 1 : 0) +
     (f.posted ? 1 : 0) +
     (f.fresh ? 1 : 0) +
