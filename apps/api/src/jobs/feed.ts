@@ -37,6 +37,9 @@ export const feedFilters = z.object({
       z.array(z.coerce.number().int().positive().max(INT_MAX)).max(100),
     )
     .optional(),
+  // The jobs one source brought in, its copies of jobs another source also
+  // lists included (Sources → a source → its jobs in the feed)
+  sourceId: z.coerce.number().int().positive().max(INT_MAX).optional(),
   status: z.enum(STATUS_FILTERS).optional(),
   // Jobs I marked Not interested stay out of the way unless asked for. The
   // web app sends hide by default; the API's own default changes nothing.
