@@ -24,8 +24,16 @@ export const HIMALAYAS = 'Himalayas';
 const PAGE_SIZE = 20;
 // The width limit every aggregator search shares: 15 pages, read ~1 s apart
 export { MAX_SEARCH_JOBS };
-const PAGE_PAUSE_MS = 1_000;
+// Every request to himalayas.app, from any search, at least this far apart:
+// a radar run reads 30 searches one after another, and at 1 s Himalayas
+// answered 429 to several of them every day (3 Dec 2026)
+const PAGE_PAUSE_MS = 3_000;
 const TIMEOUT_MS = 15_000;
+// On 429: wait as long as it asks (or WAIT_429_MS when it doesn't say, at
+// most MAX_WAIT_MS), then ask again, up to TRIES_429 times in all
+const WAIT_429_MS = 20_000;
+const MAX_WAIT_MS = 60_000;
+const TRIES_429 = 3;
 
 const searchAnswer = z.object({
   totalCount: z.number(),
@@ -51,8 +59,14 @@ const himalayasJob = z.object({
 export class HimalayasAdapter implements SourceAdapter {
   readonly provider = 'himalayas' as const;
   private readonly logger = new Logger(HimalayasAdapter.name);
-  // Tests set 0: no real waiting between pages
+  // Tests set 0: no real waiting between requests
   pagePauseMs = PAGE_PAUSE_MS;
+  wait429Ms = WAIT_429_MS;
+  // When the last request may go out at the earliest, and the queue of
+  // requests waiting for their turn: one adapter serves every Himalayas
+  // source, so the spacing holds across searches
+  private nextAt = 0;
+  private queue: Promise<unknown> = Promise.resolve();
 
   // A search always "exists"; jobCount tells how wide it is
   async getBoard(search: string): Promise<BoardInfo | null> {
@@ -75,7 +89,6 @@ export class HimalayasAdapter implements SourceAdapter {
     // a couple of pages past the count bound it.
     const lastPage = Math.ceil(first.totalCount / PAGE_SIZE) + 2;
     for (let n = 2; n <= lastPage && first.jobs.length > 0; n++) {
-      await pause(this.pagePauseMs);
       const next = await this.page(search, n);
       if (next.jobs.length === 0) break;
       raw.push(...next.jobs);
@@ -89,13 +102,44 @@ export class HimalayasAdapter implements SourceAdapter {
     );
   }
 
+  // One request in its turn: after the one before it, pagePauseMs later
+  private paced<T>(request: () => Promise<T>): Promise<T> {
+    const turn = this.queue.then(async () => {
+      await pause(Math.max(0, this.nextAt - Date.now()));
+      try {
+        return await request();
+      } finally {
+        this.nextAt = Date.now() + this.pagePauseMs;
+      }
+    });
+    // The next waits for this one, whether it worked or not
+    this.queue = turn.catch(() => undefined);
+    return turn;
+  }
+
   private async page(search: string, n: number) {
     // Newest first, so the pages stay in the same order between requests
-    const answer = await getJson(
-      `${API}?${search}&sort=recent&page=${n}`,
-      searchAnswer,
-      TIMEOUT_MS,
-    );
+    const url = `${API}?${search}&sort=recent&page=${n}`;
+    let answer: z.infer<typeof searchAnswer> | null = null;
+    for (let tryNo = 1; ; tryNo++) {
+      try {
+        answer = await this.paced(() => getJson(url, searchAnswer, TIMEOUT_MS));
+        break;
+      } catch (err) {
+        const limited =
+          err instanceof BoardUnavailableError && err.http?.status === 429;
+        if (!limited || tryNo >= TRIES_429) throw err;
+        const wait = Math.min(
+          err.http?.retryAfterMs ?? this.wait429Ms,
+          MAX_WAIT_MS,
+        );
+        this.logger.warn(
+          `Himalayas asked to slow down (${search}, page ${n}): waiting ${Math.round(wait / 1000)} s`,
+        );
+        // Everyone waits: the next request in the queue goes after this
+        this.nextAt = Math.max(this.nextAt, Date.now() + wait);
+      }
+    }
     // The search endpoint never answers 404 for a real query
     if (!answer) {
       throw new BoardUnavailableError(`Himalayas answered 404 for ${search}`);

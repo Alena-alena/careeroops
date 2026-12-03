@@ -33,6 +33,7 @@ describe('HimalayasAdapter', () => {
   const fetch = vi.fn<typeof globalThis.fetch>();
   const adapter = new HimalayasAdapter();
   adapter.pagePauseMs = 0;
+  adapter.wait429Ms = 0;
 
   beforeEach(() => {
     vi.stubGlobal('fetch', fetch);
@@ -143,6 +144,41 @@ describe('HimalayasAdapter', () => {
     expect(err).toBeInstanceOf(BoardUnavailableError);
     expect((err as BoardUnavailableError).retryable).toBe(false);
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits and asks again when Himalayas says too many requests', async () => {
+    fetch
+      .mockResolvedValueOnce(
+        new Response('slow down', {
+          status: 429,
+          headers: { 'retry-after': '0' },
+        }),
+      )
+      .mockResolvedValueOnce(page(1, [job('a')]))
+      .mockResolvedValueOnce(page(1, []));
+    await expect(adapter.fetchJobs('q=ai')).resolves.toHaveLength(1);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('gives up after three 429s, retryable for the radar', async () => {
+    fetch.mockImplementation(async () => new Response('no', { status: 429 }));
+    const err = await adapter.fetchJobs('q=ai').catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BoardUnavailableError);
+    expect((err as BoardUnavailableError).retryable).toBe(true);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('spaces every request to Himalayas, across searches', async () => {
+    const paced = new HimalayasAdapter();
+    paced.pagePauseMs = 40;
+    const at: number[] = [];
+    fetch.mockImplementation(async () => {
+      at.push(Date.now());
+      return page(1, []);
+    });
+    await Promise.all([paced.getBoard('q=a'), paced.getBoard('q=b')]);
+    expect(at).toHaveLength(2);
+    expect(at[1] - at[0]).toBeGreaterThanOrEqual(35);
   });
 
   it('fails when the answer is not a search result', async () => {
