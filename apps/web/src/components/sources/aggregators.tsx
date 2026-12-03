@@ -10,7 +10,6 @@ import {
   addSource,
   AGGREGATORS,
   PROVIDER_NAME,
-  WWR_CATEGORIES,
   catalogKey,
   checkLinks,
   fetchCatalog,
@@ -21,7 +20,7 @@ import {
   type BatchItem,
   type Source,
 } from '@/lib/sources'
-import { BTN, BTN_ON, BTN_PLAIN, BTN_SM, CARD, INPUT, PILL, SEG, SEG_ITEM, SEG_ON, SELECT } from '@/lib/styles'
+import { BTN, BTN_ON, BTN_PLAIN, BTN_SM, CARD, INPUT, PILL, SEG, SEG_ITEM, SEG_ON } from '@/lib/styles'
 import { cn } from '@/lib/utils'
 
 // The API refuses wider searches (MAX_SEARCH_JOBS in himalayas.adapter.ts):
@@ -50,8 +49,8 @@ const presetBoardId = (q: string, seniority: string[]) =>
   new URLSearchParams({ q, country: 'PL', ...(seniority.length ? { seniority: seniority.join(',') } : {}) }).toString()
 
 // The job sites a search can run on, and the fields each one's search has
-type Site = 'himalayas' | 'remotive' | 'jobicy' | 'remoteok' | 'arbeitnow' | 'weworkremotely' | 'workable'
-type Fields = { q: string; country: string; seniority: string[]; category: string; only: boolean }
+type Site = 'himalayas' | 'remotive' | 'jobicy' | 'remoteok' | 'arbeitnow' | 'workable'
+type Fields = { q: string; country: string; seniority: string[]; only: boolean }
 
 const SITES: { id: Site; name: string; about: string }[] = [
   { id: 'himalayas', name: 'Himalayas', about: 'Remote jobs worldwide, by keywords, country and seniority.' },
@@ -59,11 +58,10 @@ const SITES: { id: Site; name: string; about: string }[] = [
   { id: 'jobicy', name: 'Jobicy', about: 'Remote jobs of the last 7 days, by tags and region.' },
   { id: 'remoteok', name: 'Remote OK', about: 'The newest remote jobs with one tag.' },
   { id: 'arbeitnow', name: 'Arbeitnow', about: 'Jobs in Germany and Europe. Its feed has no search: the radar reads the newest jobs and keeps the ones your words match.' },
-  { id: 'weworkremotely', name: 'We Work Remotely', about: 'Remote jobs by category; your words, if any, filter its feed.' },
   { id: 'workable', name: 'Workable', about: 'Every company on Workable at once, by keywords and a place: many Polish software houses and staffing firms post only there.' },
 ]
 
-const START: Fields = { q: '', country: 'PL', seniority: [], category: 'remote-front-end-programming-jobs', only: true }
+const START: Fields = { q: '', country: 'PL', seniority: [], only: true }
 
 // The search as the site's own API link: the add flow reads it like any
 // board link, and the API keeps it as the source's canonical search
@@ -93,9 +91,6 @@ function searchLink(site: Site, f: Fields): string {
       if (f.country.trim()) p.set('location', f.country.trim())
       if (f.only) p.set('remote', 'true')
       return `https://www.arbeitnow.com/api/job-board-api?${p}`
-    case 'weworkremotely':
-      if (q) p.set('q', q)
-      return `https://weworkremotely.com/categories/${f.category}.rss${q ? `?${p}` : ''}`
     case 'workable':
       if (q) p.set('query', q)
       if (f.country.trim()) p.set('location', f.country.trim())
@@ -118,8 +113,6 @@ function ready(site: Site, f: Fields): boolean {
       return Boolean(q)
     case 'arbeitnow':
       return Boolean(q || f.country.trim())
-    case 'weworkremotely':
-      return true
     case 'workable':
       return Boolean(q)
   }
@@ -273,25 +266,13 @@ export function Aggregators({ sources }: { sources: Source[] }) {
       </div>
       <p className="-mt-1 text-[13px] text-muted-foreground">{SITES.find((x) => x.id === site)!.about}</p>
       <div className="flex flex-wrap items-end gap-3">
-        {site === 'weworkremotely' && (
-          <label className="flex w-44 flex-col gap-1 text-sm font-semibold">
-            Category
-            <select className={SELECT} value={fields.category} onChange={(e) => set({ category: e.target.value })}>
-              {WWR_CATEGORIES.map(([slug, name]) => (
-                <option key={slug} value={slug}>
-                  {name}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
         <label className="flex min-w-48 flex-[2_1_220px] flex-col gap-1 text-sm font-semibold">
           {site === 'remoteok' ? 'Tag' : site === 'jobicy' ? 'Tags' : 'Keywords'}
           <input
             className={INPUT}
             value={q}
             onChange={(e) => set({ q: e.target.value })}
-            placeholder={site === 'remoteok' ? 'react' : site === 'jobicy' ? 'react, typescript' : site === 'weworkremotely' ? 'optional: react' : 'typescript, applied ai'}
+            placeholder={site === 'remoteok' ? 'react' : site === 'jobicy' ? 'react, typescript' : 'typescript, applied ai'}
           />
         </label>
         {(site === 'himalayas' || site === 'jobicy' || site === 'arbeitnow' || site === 'workable') && (
@@ -382,7 +363,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
       <details className="rounded-[10px] bg-muted px-4 py-2.5 text-sm">
         <summary className="font-medium text-foreground">Other job sites</summary>
         <p className="mt-1.5 text-[13px] text-muted-foreground">
-          The radar reads Himalayas, Remotive, Jobicy, Remote OK, Arbeitnow, We Work Remotely and Workable. Each other site needs
+          The radar reads Himalayas, Remotive, Jobicy, Remote OK, Arbeitnow and Workable. Each other site needs
           its own reader in the API: vote for the ones you want, or suggest one, and the most wanted comes next. LinkedIn
           and Indeed won’t come: they forbid reading their jobs this way. A job from a job site opens on that site, and
           Apply goes through it, as its terms ask.

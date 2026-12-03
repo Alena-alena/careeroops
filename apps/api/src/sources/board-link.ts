@@ -129,15 +129,6 @@ export function parseBoardLink(input: string): BoardLink | null {
             ['query'],
           )
         : null;
-    case 'weworkremotely.com': {
-      // A category's RSS feed: /categories/<slug>.rss, keywords our filter
-      const slug =
-        first === 'categories' ? second?.replace(/\.rss$/, '') : null;
-      if (!slug || !BOARD_ID.test(slug)) return null;
-      const params = new URLSearchParams(url.searchParams);
-      params.set('category', slug);
-      return search('weworkremotely', params, ['category', 'q'], ['category']);
-    }
     default:
       return null;
   }

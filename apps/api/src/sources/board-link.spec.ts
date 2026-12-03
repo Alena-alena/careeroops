@@ -96,6 +96,11 @@ describe('parseBoardLink', () => {
       'https://www.arbeitnow.com/api/job-board-api?remote=true',
     ],
     ['a We Work Remotely page', 'https://weworkremotely.com/remote-jobs/x'],
+    // Dropped on 3 Dec 2026: its feed is no source any more
+    [
+      'a We Work Remotely feed',
+      'https://weworkremotely.com/categories/remote-front-end-programming-jobs.rss',
+    ],
     ['a Jobicy job page', 'https://jobicy.com/jobs/165217-engineer'],
   ])('returns null for %s', (_, link) => {
     expect(parseBoardLink(link)).toBeNull();
@@ -120,11 +125,6 @@ describe('parseBoardLink, job-site searches', () => {
       'https://www.arbeitnow.com/api/job-board-api?page=3&remote=true&q=Frontend',
       'arbeitnow',
       'q=frontend&remote=true',
-    ],
-    [
-      'https://weworkremotely.com/categories/remote-front-end-programming-jobs.rss?q=React',
-      'weworkremotely',
-      'category=remote-front-end-programming-jobs&q=react',
     ],
     [
       'https://jobs.workable.com/api/v1/jobs?location=Poland&query=React&pageToken=abc',

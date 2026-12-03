@@ -42,7 +42,13 @@ export type CheckResult =
   // A link to a known aggregator with no adapter yet: it went on my
   // wishlist (aggregator-catalog.ts), as the prototype says
   // A job site: on the wishlist, or (supported) read through a search
-  | { status: 'aggregator'; name: string; supported?: boolean }
+  | {
+      status: 'aggregator';
+      name: string;
+      supported?: boolean;
+      // Read once and dropped: why it isn't added
+      retired?: string;
+    }
   | {
       status: 'unsupported';
       provider: Provider | null;
@@ -143,6 +149,14 @@ export class SourcesService {
     // A job site's page, not a search: one the radar reads is added as a
     // search instead; one it can't read yet goes onto the wishlist
     const aggregator = parsed ? null : knownAggregatorOf(link);
+    // Dropped: not added, with the reason
+    if (aggregator?.retired) {
+      return {
+        status: 'aggregator',
+        name: aggregator.name,
+        retired: aggregator.retired,
+      };
+    }
     if (aggregator?.supported) {
       return { status: 'aggregator', name: aggregator.name, supported: true };
     }
@@ -205,7 +219,9 @@ export class SourcesService {
         throw new UnprocessableEntityException('No job board at this link');
       case 'aggregator':
         throw new UnprocessableEntityException(
-          `${result.name} is an aggregator CareerOops can't read yet; it is on your wishlist`,
+          result.retired
+            ? `${result.name} is not read any more: ${result.retired}`
+            : `${result.name} is an aggregator CareerOops can't read yet; it is on your wishlist`,
         );
       case 'unsupported':
         throw new UnprocessableEntityException(
