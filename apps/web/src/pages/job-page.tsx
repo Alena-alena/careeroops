@@ -10,6 +10,7 @@ import { HowYouFit } from '@/components/jobs/how-you-fit'
 import { LetterCard } from '@/components/jobs/letter-card'
 import { ResumeCard } from '@/components/jobs/resume-card'
 import { MustHaves, MyVerdict, VerdictPill } from '@/components/jobs/verdict'
+import { Applicants } from '@/components/jobs/applicants'
 import { BelowMinPill, FitScore, LocationLine, RuleNote, SkillsRow } from '@/components/jobs/fit'
 import { Logo } from '@/components/jobs/job-card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -218,6 +219,11 @@ export function JobPage() {
                 .map((part) => (
                   <span key={part}>· {part}</span>
                 ))}
+              {j.applicants != null && (
+                <span>
+                  · <Applicants count={j.applicants} />
+                </span>
+              )}
             </span>
             {/* One job, one card: the aggregators that list it too */}
             {j.copies.some((copy) => safeUrl(copy.applyUrl)) && (

@@ -49,8 +49,9 @@ const presetBoardId = (q: string, seniority: string[]) =>
   new URLSearchParams({ q, country: 'PL', ...(seniority.length ? { seniority: seniority.join(',') } : {}) }).toString()
 
 // The job sites a search can run on, and the fields each one's search has
-type Site = 'himalayas' | 'remotive' | 'jobicy' | 'remoteok' | 'arbeitnow' | 'workable'
-type Fields = { q: string; country: string; seniority: string[]; only: boolean }
+type Site = 'himalayas' | 'remotive' | 'jobicy' | 'remoteok' | 'arbeitnow' | 'workable' | 'djinni'
+// senior: Djinni's 3+ and 5+ years of experience
+type Fields = { q: string; country: string; seniority: string[]; only: boolean; senior: boolean }
 
 const SITES: { id: Site; name: string; about: string }[] = [
   { id: 'himalayas', name: 'Himalayas', about: 'Remote jobs worldwide, by keywords, country and seniority.' },
@@ -59,9 +60,15 @@ const SITES: { id: Site; name: string; about: string }[] = [
   { id: 'remoteok', name: 'Remote OK', about: 'The newest remote jobs with one tag.' },
   { id: 'arbeitnow', name: 'Arbeitnow', about: 'Jobs in Germany and Europe. Its feed has no search: the radar reads the newest jobs and keeps the ones your words match.' },
   { id: 'workable', name: 'Workable', about: 'Every company on Workable at once, by keywords and a place: many Polish software houses and staffing firms post only there.' },
+  {
+    id: 'djinni',
+    name: 'Djinni',
+    about:
+      'The Ukrainian tech job site, by keywords. It says how many people applied to each job: the feed shows it, and Few applicants picks the jobs with the best chance. Apply on Djinni, with a free candidate account.',
+  },
 ]
 
-const START: Fields = { q: '', country: 'PL', seniority: [], only: true }
+const START: Fields = { q: '', country: 'PL', seniority: [], only: true, senior: true }
 
 // The search as the site's own API link: the add flow reads it like any
 // board link, and the API keeps it as the source's canonical search
@@ -96,6 +103,11 @@ function searchLink(site: Site, f: Fields): string {
       if (f.country.trim()) p.set('location', f.country.trim())
       if (f.only) p.set('workplace', 'remote')
       return `https://jobs.workable.com/api/v1/jobs?${p}`
+    case 'djinni':
+      if (q) p.set('all_keywords', q)
+      if (f.senior) p.set('exp_level', '3y,5y')
+      if (f.only) p.set('region', 'eu')
+      return `https://djinni.co/jobs/?${p}`
   }
 }
 
@@ -114,6 +126,7 @@ function ready(site: Site, f: Fields): boolean {
     case 'arbeitnow':
       return Boolean(q || f.country.trim())
     case 'workable':
+    case 'djinni':
       return Boolean(q)
   }
 }
@@ -328,6 +341,23 @@ export function Aggregators({ sources }: { sources: Source[] }) {
             {site === 'arbeitnow' || site === 'workable' ? 'Remote only' : 'Software jobs only'}
           </label>
         )}
+        {site === 'djinni' && (
+          <>
+            <label className="flex h-[38px] items-center gap-2 text-sm">
+              <Checkbox checked={fields.senior} onCheckedChange={(on) => set({ senior: on === true })} />
+              3+ years
+            </label>
+            <span className="flex h-[38px] items-center gap-1.5 text-sm">
+              <label className="flex items-center gap-2">
+                <Checkbox checked={fields.only} onCheckedChange={(on) => set({ only: on === true })} />
+                Open to the EU
+              </label>
+              <InfoTip label="About Open to the EU">
+                Jobs open to people living in the EU, remote or in an office there. Off: Ukraine-only jobs too.
+              </InfoTip>
+            </span>
+          </>
+        )}
         <Button className="h-[38px]" disabled={empty || check.isPending || add.isPending} onClick={() => check.mutate()}>
           {/* The spinner's room is kept: Keywords takes the rest of the row and
               would shrink each time it shows */}
@@ -363,7 +393,7 @@ export function Aggregators({ sources }: { sources: Source[] }) {
       <details className="rounded-[10px] bg-muted px-4 py-2.5 text-sm">
         <summary className="font-medium text-foreground">Other job sites</summary>
         <p className="mt-1.5 text-[13px] text-muted-foreground">
-          The radar reads Himalayas, Remotive, Jobicy, Remote OK, Arbeitnow and Workable. Each other site needs
+          The radar reads Himalayas, Remotive, Jobicy, Remote OK, Arbeitnow, Workable and Djinni. Each other site needs
           its own reader in the API: vote for the ones you want, or suggest one, and the most wanted comes next. LinkedIn
           and Indeed won’t come: they forbid reading their jobs this way. A job from a job site opens on that site, and
           Apply goes through it, as its terms ask.

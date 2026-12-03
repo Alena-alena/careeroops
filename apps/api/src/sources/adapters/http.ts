@@ -16,6 +16,17 @@ export async function getJson<T>(
   return checked(url, schema, body);
 }
 
+// A board's HTML page as text (Djinni's search pages): the same 404 and
+// error handling, the reading is the adapter's
+export async function getText(
+  url: string,
+  timeoutMs: number,
+): Promise<string | null> {
+  const res = await getBoardUrl(url, timeoutMs);
+  if (!res) return null;
+  return readAnswer(url, () => res.text(), 'could not be read');
+}
+
 // The same for a board's XML feed (Personio, Teamtailor). `lists` names the
 // elements that are always arrays, so a feed with one job reads like a
 // feed with many.

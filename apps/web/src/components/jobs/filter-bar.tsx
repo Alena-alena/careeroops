@@ -4,7 +4,7 @@ import { ChevronDown, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { StableLabel } from '@/components/stable-label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { activeCount, BLANK, CLOSED_FILTERS, isWorthApplying, type FeedFilters } from '@/lib/feed-filters'
+import { activeCount, BLANK, CLOSED_FILTERS, FEW_APPLICANTS, isWorthApplying, type FeedFilters } from '@/lib/feed-filters'
 import {
   LEVEL_NAMES,
   LOCATIONS,
@@ -61,6 +61,14 @@ export function FilterBar({ filters, onChange, facets, restored }: Props) {
             onClick={() => set({ fresh: !filters.fresh })}
           >
             New in the last sync
+          </Quick>
+          <Quick
+            on={filters.few}
+            count={facets?.few}
+            tip={`Jobs at most ${FEW_APPLICANTS} people applied to, where the site says how many (Djinni)`}
+            onClick={() => set({ few: !filters.few })}
+          >
+            Few applicants
           </Quick>
           <Quick
             on={isWorthApplying(filters)}

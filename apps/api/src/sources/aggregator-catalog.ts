@@ -1,4 +1,4 @@
-// Job aggregators the radar knows of. Six are read, each by an adapter of
+// Job aggregators the radar knows of. Seven are read, each by an adapter of
 // its own; any other needs one first, so it goes on the wishlist, which
 // decides which comes next (docs/decisions/004-himalayas.md).
 export type KnownAggregator = {
@@ -24,6 +24,7 @@ const SUPPORTED_SITES: KnownAggregator[] = [
   ['Remote OK', 'remoteok.io'],
   ['Arbeitnow', 'arbeitnow.com'],
   ['Workable', 'jobs.workable.com'],
+  ['Djinni', 'djinni.co'],
 ].map(([name, host]) => ({
   name,
   host,
@@ -38,6 +39,7 @@ export const SUPPORTED_AGGREGATORS = [
   'Remote OK',
   'Arbeitnow',
   'Workable',
+  'Djinni',
 ] as const;
 
 // Known ones without an adapter yet: the wishlist. The five that were here

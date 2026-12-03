@@ -41,6 +41,9 @@ export const feedFilters = z.object({
   // lists included (Sources → a source → its jobs in the feed)
   sourceId: z.coerce.number().int().positive().max(INT_MAX).optional(),
   status: z.enum(STATUS_FILTERS).optional(),
+  // Only jobs the site says few people applied to (Djinni counts them):
+  // at most FEW_APPLICANTS
+  fewApplicants: z.stringbool().optional(),
   // Jobs I marked Not interested stay out of the way unless asked for. The
   // web app sends hide by default; the API's own default changes nothing.
   notInterested: z.enum(['hide', 'show']).default('show'),
@@ -86,6 +89,10 @@ export const feedFilters = z.object({
     .optional(),
 });
 export type FeedFilters = z.infer<typeof feedFilters>;
+
+// "Few applicants": on Djinni a job usually gathers 50 to 300, a crowded
+// one over 500
+export const FEW_APPLICANTS = 30;
 
 export const feedQuery = feedFilters.extend({
   // Newest first, or best fit first: by the AI verdict, then by score (jobs

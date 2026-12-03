@@ -60,6 +60,9 @@ export const sourceProvider = pgEnum('source_provider', [
   // A company's own careers page, read link by link: for a company whose
   // jobs are on no board system (AllStarsIT)
   'careers_page',
+  // Djinni, the Ukrainian tech job site: a saved search, read from its
+  // search pages, the one site that says how many people applied
+  'djinni',
 ]);
 
 export const applicationStatus = pgEnum('application_status', [
@@ -184,6 +187,9 @@ export const jobs = pgTable(
     duplicateOfId: integer().references((): AnyPgColumn => jobs.id, {
       onDelete: 'set null',
     }),
+    // How many people have applied, as the board said at the last sync;
+    // null where it doesn't say (only Djinni does)
+    applicants: integer(),
   },
   (t) => [
     // The upsert key of ingestion

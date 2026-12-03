@@ -15,6 +15,7 @@ export const AGGREGATORS: readonly Provider[] = [
   'arbeitnow',
   'weworkremotely',
   'workable_search',
+  'djinni',
 ];
 
 // Teamtailor's own subdomains, not a company's career site
@@ -129,10 +130,28 @@ export function parseBoardLink(input: string): BoardLink | null {
             ['query'],
           )
         : null;
+    case 'djinni.co':
+      // Its search page: keywords (all of them, or a main skill) and the
+      // filters the form offers; paging is the adapter's
+      return first === 'jobs' && !second
+        ? search('djinni', url.searchParams, DJINNI_KEYS, [
+            'all_keywords',
+            'primary_keyword',
+          ])
+        : null;
     default:
       return null;
   }
 }
+
+const DJINNI_KEYS = [
+  'all_keywords',
+  'primary_keyword',
+  'exp_level',
+  'employment',
+  'region',
+  'english_level',
+] as const;
 
 // A saved search on an aggregator as one canonical string, its boardId:
 // only `keys`, in that order, values trimmed and lower-case, a list sorted,
@@ -154,7 +173,7 @@ function search(
     if (values.length === 0) continue;
     kept.set(
       key,
-      key === 'search' || key === 'q'
+      key === 'search' || key === 'q' || key === 'all_keywords'
         ? values.join(' ')
         : [...new Set(values)].sort().join(','),
     );

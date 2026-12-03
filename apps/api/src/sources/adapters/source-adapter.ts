@@ -20,6 +20,9 @@ export type AdapterJob = {
   // When the board says the job expires. Past that, the sync closes it at
   // once, whatever rule it follows for jobs that go missing.
   expiresAt?: Date;
+  // How many people have applied, where the board says (Djinni): how
+  // crowded the job is. Not part of the posting: a change is no edit.
+  applicants?: number;
 };
 
 // The board did not give a usable answer: timeout, network error, 5xx or an

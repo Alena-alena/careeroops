@@ -102,6 +102,8 @@ describe('parseBoardLink', () => {
       'https://weworkremotely.com/categories/remote-front-end-programming-jobs.rss',
     ],
     ['a Jobicy job page', 'https://jobicy.com/jobs/165217-engineer'],
+    ['a Djinni job page', 'https://djinni.co/jobs/859174-senior-frontend/'],
+    ['a Djinni search with no keywords', 'https://djinni.co/jobs/?region=eu'],
   ])('returns null for %s', (_, link) => {
     expect(parseBoardLink(link)).toBeNull();
   });
@@ -120,6 +122,16 @@ describe('parseBoardLink, job-site searches', () => {
       'tag=react%2Ctypescript&geo=europe&industry=engineering',
     ],
     ['https://jobicy.com/api/v2/remote-jobs?tag=react', 'jobicy', 'tag=react'],
+    [
+      'https://djinni.co/jobs/?all_keywords=Angular%20TypeScript&exp_level=5y&exp_level=3y&page=2',
+      'djinni',
+      'all_keywords=angular+typescript&exp_level=3y%2C5y',
+    ],
+    [
+      'djinni.co/jobs/?primary_keyword=Angular&employment=remote',
+      'djinni',
+      'primary_keyword=angular&employment=remote',
+    ],
     ['https://remoteOK.com/api?tag=React', 'remoteok', 'tag=react'],
     [
       'https://www.arbeitnow.com/api/job-board-api?page=3&remote=true&q=Frontend',

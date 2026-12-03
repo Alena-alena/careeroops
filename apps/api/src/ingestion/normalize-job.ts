@@ -18,6 +18,8 @@ export type NormalizedJob = {
   companyName: string | null;
   // Not in the hash either: a passed date closes the job, it is not an edit
   expiresAt: Date | null;
+  // Not in the hash: the count moves every day, the posting doesn't
+  applicants: number | null;
 };
 
 // Plain text that reads like the posting: paragraphs and lists kept,
@@ -56,6 +58,7 @@ export function normalizeJob(job: AdapterJob): NormalizedJob {
     contentHash: contentHash(normalized),
     companyName: oneLine(job.companyName ?? '') || null,
     expiresAt: job.expiresAt ?? null,
+    applicants: job.applicants ?? null,
   };
 }
 
@@ -99,7 +102,10 @@ function oneLine(text: string): string {
 // postedAt is left out (it is set once), and the field order is fixed by the
 // array, so the same content always gives the same hash.
 function contentHash(
-  job: Omit<NormalizedJob, 'contentHash' | 'companyName' | 'expiresAt'>,
+  job: Omit<
+    NormalizedJob,
+    'contentHash' | 'companyName' | 'expiresAt' | 'applicants'
+  >,
 ): string {
   const content = [
     job.title,

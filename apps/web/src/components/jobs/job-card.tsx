@@ -6,6 +6,7 @@ import { AiSummary, MustHaves, VerdictPill } from '@/components/jobs/verdict'
 import { verdictTone } from '@/lib/verdict-tone'
 import { daysAgo, formatDate, safeUrl, shortLocation } from '@/lib/format'
 import { aggregatorOf, type JobListItem } from '@/lib/jobs'
+import { Applicants } from '@/components/jobs/applicants'
 import { PROVIDER_NAME } from '@/lib/sources'
 import { CARD, CARD_LOW, PILL } from '@/lib/styles'
 import { cn } from '@/lib/utils'
@@ -47,6 +48,12 @@ export function JobCard({ job }: { job: JobListItem }) {
           {/* A size under the title, so the title leads */}
           <span className="text-[13px] text-muted-foreground" title={formatDate(job.postedAt ?? job.firstSeenAt)}>
             {[job.company.name, shortLocation(job.locationRaw), posted].filter(Boolean).join(' · ')}
+            {job.applicants != null && (
+              <>
+                {' · '}
+                <Applicants count={job.applicants} />
+              </>
+            )}
           </span>
         </div>
         {/* The prototype's .scorebox */}

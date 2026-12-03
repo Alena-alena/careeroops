@@ -32,6 +32,7 @@ describe('The version I applied to (database)', () => {
     contentHash: 'v1',
     companyName: null,
     expiresAt: null,
+    applicants: null,
     ...overrides,
   });
   const sync = async (job: NormalizedJob, seenAt: Date) => {
