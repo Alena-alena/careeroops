@@ -61,7 +61,7 @@ export type BatchItem = { link: string } & (
   | { status: 'unavailable'; provider: Provider; boardId: string }
   // A known aggregator with no adapter yet: the check put it on my wishlist
   // A job site: on the wishlist, or (supported) to add as a search
-  | { status: 'aggregator'; name: string; supported?: boolean }
+  | { status: 'aggregator'; name: string; supported?: boolean; retired?: string }
   | { status: 'unsupported'; provider: Provider | null; boardId: string | null }
   | { status: 'repeat'; sameAs: number }
 )

@@ -73,6 +73,9 @@ function describe(
       ]
     }
     case 'aggregator':
+      if (item.retired) {
+        return ['Not read any more', 'bad', `${item.name}: ${item.retired}`]
+      }
       if (item.supported) {
         return [
           'Add it as a search',

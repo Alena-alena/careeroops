@@ -35,7 +35,6 @@ describe('Aggregators (database)', () => {
       'Jobicy',
       'Remote OK',
       'Arbeitnow',
-      'We Work Remotely',
       'Workable',
     ]);
     expect(catalog.known.find((a) => a.name === 'Working Nomads')?.wished).toBe(
@@ -68,6 +67,15 @@ describe('Aggregators (database)', () => {
       true,
     );
     expect(catalog.requests).toEqual([]);
+  });
+
+  it('knows a dropped job site, with the reason it is not added', () => {
+    const wwr = knownAggregatorOf(
+      'https://weworkremotely.com/categories/remote-front-end-programming-jobs.rss',
+    );
+    expect(wwr).toMatchObject({ name: 'We Work Remotely' });
+    expect(wwr?.retired).toContain('account');
+    expect(wwr?.supported).toBeUndefined();
   });
 
   it('refuses to wish for an aggregator the catalog does not know', async () => {
