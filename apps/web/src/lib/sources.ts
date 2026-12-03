@@ -19,6 +19,7 @@ export type Provider =
   | 'lever_eu'
   | 'workable_search'
   | 'careers_page'
+  | 'djinni'
 
 export type Run = {
   id: number
@@ -85,6 +86,7 @@ export const PROVIDER_NAME: Record<Provider, string> = {
   lever_eu: 'Lever (EU)',
   workable_search: 'Workable',
   careers_page: 'Careers page',
+  djinni: 'Djinni',
 }
 
 // Aggregators: a source is a saved search, its jobs come from many companies,
@@ -97,6 +99,7 @@ export const AGGREGATORS: ReadonlySet<Provider> = new Set([
   'arbeitnow',
   'weworkremotely',
   'workable_search',
+  'djinni',
 ])
 
 // The search an aggregator source keeps, for people: "typescript · PL · Senior"
@@ -122,13 +125,24 @@ const categoryName = (slug: string) =>
 const COUNTRY_NAMES: Record<string, string> = { PL: 'Poland', DE: 'Germany', NL: 'Netherlands', ES: 'Spain', PT: 'Portugal', UA: 'Ukraine' }
 export function searchWords(boardId: string): string {
   const p = new URLSearchParams(boardId)
-  const words = p.get('q') ?? p.get('search') ?? p.get('tag')
+  const words =
+    p.get('q') ?? p.get('search') ?? p.get('tag') ?? p.get('query') ?? p.get('all_keywords') ?? p.get('primary_keyword')
   return `“${words?.replaceAll(',', ', ') ?? 'any job'}”`
 }
 // Every job site's search is remote by nature but Arbeitnow's, which is
 // remote only when its search says so
 export function searchWhere(boardId: string, provider?: Provider): string {
   const p = new URLSearchParams(boardId)
+  // Djinni's: who may apply, the years asked for, remote only if it says so
+  if (provider === 'djinni') {
+    return [
+      p.get('region') === 'eu' ? 'open to the EU' : 'any country',
+      p.get('exp_level') ? `${p.get('exp_level')!.replaceAll(',', ', ')} experience` : null,
+      p.get('employment')?.split(',').includes('remote') ? 'remote' : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
+  }
   const remote = provider === 'arbeitnow' ? p.get('remote') === 'true' : p.get('remote') !== 'false'
   const country = p.get('country')
   const category = p.get('category')

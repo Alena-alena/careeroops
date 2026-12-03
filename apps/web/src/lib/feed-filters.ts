@@ -10,6 +10,10 @@ export const CLOSED_FILTERS: [ClosedFilter, string][] = [
   ['only', 'Only closed'],
 ]
 
+// "Few applicants", as the API counts it (FEW_APPLICANTS in
+// apps/api/src/jobs/feed.ts)
+export const FEW_APPLICANTS = 30
+
 export type FeedFilters = {
   q: string
   company: number[]
@@ -19,6 +23,8 @@ export type FeedFilters = {
   posted: Posted | null
   // Only jobs the last sync of their source brought in
   fresh: boolean
+  // Only jobs few people applied to (Djinni says how many)
+  few: boolean
   // Closed jobs: hidden (the default), shown with the open ones, or alone
   closed: ClosedFilter
   // Jobs I marked Not interested stay hidden unless I turn this off
@@ -45,6 +51,7 @@ export const BLANK: FeedFilters = {
   status: null,
   posted: null,
   fresh: false,
+  few: false,
   closed: 'hide',
   hideSkipped: true,
   hideSetAside: true,
@@ -89,6 +96,7 @@ export function toSearch(f: FeedFilters): URLSearchParams {
   if (f.status) p.set('status', f.status)
   if (f.posted) p.set('posted', f.posted)
   if (f.fresh) p.set('new', '1')
+  if (f.few) p.set('few', '1')
   if (f.closed !== 'hide') p.set('closed', f.closed)
   if (!f.hideSkipped) p.set('skipped', 'show')
   if (!f.hideSetAside) p.set('aside', 'show')
@@ -115,6 +123,7 @@ export function fromSearch(p: URLSearchParams): FeedFilters {
     status: pick(STATUS_VALUES, p.get('status')),
     posted: pick(POSTED_VALUES, p.get('posted')),
     fresh: p.get('new') === '1',
+    few: p.get('few') === '1',
     // '1' is the older link for include
     closed: p.get('closed') === 'only' ? 'only' : p.get('closed') === 'include' || p.get('closed') === '1' ? 'include' : 'hide',
     hideSkipped: p.get('skipped') !== 'show',
@@ -140,6 +149,7 @@ export function toApiParams(f: FeedFilters): URLSearchParams {
   if (f.status) p.set('status', f.status)
   if (f.posted) p.set('posted', f.posted)
   if (f.fresh) p.set('new', 'true')
+  if (f.few) p.set('fewApplicants', 'true')
   if (f.closed !== 'hide') p.set('closed', f.closed)
   if (f.hideSkipped) p.set('notInterested', 'hide')
   if (f.hideSetAside) p.set('setAside', 'hide')
@@ -163,6 +173,7 @@ export function activeCount(f: FeedFilters): number {
     (f.status ? 1 : 0) +
     (f.posted ? 1 : 0) +
     (f.fresh ? 1 : 0) +
+    (f.few ? 1 : 0) +
     (f.closed !== 'hide' ? 1 : 0) +
     (f.hideSkipped ? 0 : 1) +
     (f.hideSetAside ? 0 : 1) +

@@ -37,6 +37,7 @@ import type { Level, Role } from '../eval/baseline.js';
 import { LEVELS, ROLES } from '../eval/baseline.js';
 import type { FitVerdict, JobExtraction } from '../ai/extraction.js';
 import {
+  FEW_APPLICANTS,
   likePattern,
   POSTED_DAYS,
   type Cursor,
@@ -121,6 +122,9 @@ export type JobListItem = {
   application: ApplicationView | null;
   // Where it came from ("via Greenhouse"); null once the source is deleted
   provider: Provider | null;
+  // How many people applied, where a site says (Djinni): its own count, or
+  // that of a copy it hides; null where no site says
+  applicants: number | null;
   // Null until my profile is first saved and the job is counted
   match: MatchView | null;
   // Null until the model assesses the job
@@ -179,6 +183,8 @@ export type Facets = {
   statuses: { value: StatusFilter; count: number }[];
   posted: Record<Posted, number>;
   new: number;
+  // Jobs few people applied to (Djinni's count), under the other filters
+  few: number;
   // Jobs under every filter, and under none but `closed`
   matching: number;
   all: number;
@@ -192,6 +198,7 @@ type FacetName =
   | 'status'
   | 'posted'
   | 'new'
+  | 'few'
   | 'location'
   | 'role'
   | 'level'
@@ -208,6 +215,12 @@ const hasLevel = (levels: readonly Level[]) =>
 
 // The date the feed filters "posted within" on: the board's own date when it
 // gives one, else the day the radar first saw the job
+// A card's applicant count: its own, or the highest of the copies it hides
+// (Djinni's copy of a job the radar also has from the company's board)
+const applicantCount = sql<
+  number | null
+>`coalesce(${jobs.applicants}, (select max(d.applicants) from jobs d where d.duplicate_of_id = ${jobs.id}))`;
+
 const postedOn = sql`coalesce(${jobs.postedAt}, ${jobs.firstSeenAt})`;
 
 // Computed by Postgres, not by the API: first_seen_at is written with the
@@ -316,6 +329,9 @@ export class FeedRepository {
       f.sourceId
         ? sql`exists (select 1 from jobs src where src.source_id = ${f.sourceId} and (src.id = ${jobs.id} or src.duplicate_of_id = ${jobs.id}))`
         : undefined,
+      f.fewApplicants && skip !== 'few'
+        ? sql`${applicantCount} <= ${FEW_APPLICANTS}`
+        : undefined,
       // Part of the status filter, so the status facet still counts them
       // and picking that status on purpose shows them anyway
       f.notInterested === 'hide' &&
@@ -371,6 +387,7 @@ export class FeedRepository {
       closedAt: jobs.closedAt,
       isNew: this.isNew(),
       provider: sources.provider,
+      applicants: applicantCount,
       // Flat, not a nested object: Drizzle turns a left-joined object into
       // null when some of its fields are null (a note without a status), so
       // withApplication() builds it from updatedAt, which is NOT NULL in a row
@@ -468,6 +485,7 @@ export class FeedRepository {
       [workModes],
       [pay],
       [fits],
+      [few],
     ] = await Promise.all([
       this.db
         .select({ id: companies.id, name: companies.name, count: count() })
@@ -573,6 +591,9 @@ export class FeedRepository {
         not_yet: counted(sql`${fitVerdict} = 'not_yet'`),
         none: counted(sql`${fitVerdict} is null`),
       }),
+      this.facetCounts(filters, 'few', {
+        count: counted(sql`${applicantCount} <= ${FEW_APPLICANTS}`),
+      }),
     ]);
     const { read, ...payCounts } = pay;
     return {
@@ -587,6 +608,7 @@ export class FeedRepository {
       statuses: byStatus,
       posted,
       new: fresh.count,
+      few: few.count,
       ...totals,
     };
   }

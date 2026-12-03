@@ -59,6 +59,8 @@ export function boardUrl({ provider, boardId }: BoardLink): string {
       return `https://${boardId}`;
     case 'workable_search':
       return `https://jobs.workable.com/api/v1/jobs?${boardId}`;
+    case 'djinni':
+      return `https://djinni.co/jobs/?${boardId}`;
     case 'arbeitnow':
       return `https://www.arbeitnow.com/api/job-board-api?${boardId}`;
     case 'weworkremotely': {

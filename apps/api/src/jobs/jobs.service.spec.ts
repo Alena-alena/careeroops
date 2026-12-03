@@ -15,6 +15,7 @@ const job = (
   locationRaw: null,
   applyUrl: 'https://example.com',
   provider: 'greenhouse',
+  applicants: null,
   postedAt: null,
   firstSeenAt: new Date(`2026-11-${10 + id}T00:00:00Z`),
   closedAt: null,

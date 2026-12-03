@@ -7,6 +7,7 @@ import { AshbyAdapter } from './adapters/ashby.adapter.js';
 import { GreenhouseAdapter } from './adapters/greenhouse.adapter.js';
 import { ArbeitnowAdapter } from './adapters/arbeitnow.adapter.js';
 import { HimalayasAdapter } from './adapters/himalayas.adapter.js';
+import { DjinniAdapter } from './adapters/djinni.adapter.js';
 import { JobicyAdapter } from './adapters/jobicy.adapter.js';
 import { WorkableSearchAdapter } from './adapters/workable-search.adapter.js';
 import { CareersPageAdapter } from './adapters/careers-page.adapter.js';
@@ -54,6 +55,7 @@ import { SourcesService } from './sources.service.js';
     LeverEuAdapter,
     WorkableSearchAdapter,
     CareersPageAdapter,
+    DjinniAdapter,
     // Every adapter the app can use: a new board system is a class here
     {
       provide: SOURCE_ADAPTERS,
@@ -73,6 +75,7 @@ import { SourcesService } from './sources.service.js';
         LeverEuAdapter,
         WorkableSearchAdapter,
         CareersPageAdapter,
+        DjinniAdapter,
       ],
       useFactory: (...adapters: SourceAdapter[]) => adapters,
     },

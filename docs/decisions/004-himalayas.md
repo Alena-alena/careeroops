@@ -58,3 +58,13 @@ What each feed really is, checked that day:
 - Harder: Jobicy and Arbeitnow only hold recent jobs, so a job older than their window drops out and closes after three syncs, though the employer may still be hiring.
 - Harder: where the filter is ours, a site changing its feed (more pages, other fields) changes what a search finds without an error. The live tests are the place to notice.
 - A page link of one of these sites pasted into Add sources is answered "add it as a search", not put on the wishlist.
+
+## Update, 3 December 2026: Djinni, and how crowded a job is
+
+Djinni, the Ukrainian tech job site, is read too. It has no API: a source is a search on its own pages (`djinni.co/jobs/?all_keywords=angular&exp_level=3y,5y&region=eu`), read 15 jobs a page, one page a second, once a day; robots.txt allows `/jobs/`. Each page carries its jobs as schema.org JobPosting data, so the reading rests on that, not on the page's look. A page that shows jobs without that data fails the sync rather than closing them.
+
+What no other site gives: under each job, how many people applied (from 0 to over a thousand). Jobs keep it as `applicants`, updated each sync and kept out of the content hash. The feed shows it on the card ("9 applied", green up to 30, amber past 150), and the Few applicants quick filter picks jobs at most 30 people applied to. A card that hides Djinni's copy of a company's own posting takes the copy's count.
+
+- Easier: the jobs with the best chance are one click away.
+- Harder: reading HTML. A redesign that drops the JobPosting data stops the source with a reason; one that drops the counts only hides them.
+- Apply is on Djinni, with a free candidate account (unlike We Work Remotely, dropped for asking candidates to pay).

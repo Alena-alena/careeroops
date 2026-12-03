@@ -180,6 +180,9 @@ export type JobListItem = {
   application: Application | null
   // Where it came from ("via Greenhouse"); null once the source is deleted
   provider: Provider | null
+  // How many people applied, where the site says (Djinni); missing from an
+  // older API
+  applicants?: number | null
   // Null until the profile is first saved; missing from an API older than
   // the fit score
   match?: Match | null
@@ -234,6 +237,8 @@ export type Facets = {
   // Jobs by the latest AI verdict; none: not assessed (M7)
   fit?: Record<FitVerdict | 'none', number>
   new: number
+  // Jobs few people applied to; missing from an older API
+  few?: number
   matching: number
   all: number
 }
@@ -367,4 +372,5 @@ const SITE_HOSTS: [host: string, name: string][] = [
   ['arbeitnow.', 'Arbeitnow'],
   ['weworkremotely.com', 'We Work Remotely'],
   ['jobs.workable.com', 'Workable'],
+  ['djinni.co', 'Djinni'],
 ]

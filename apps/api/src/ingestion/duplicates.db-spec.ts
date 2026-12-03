@@ -274,4 +274,49 @@ describe('Duplicates across sources (database)', () => {
 
     await expect(repo.linkDuplicates()).resolves.toBe(0);
   });
+
+  it('shows a copy’s applicant count on the card that hides it, and Few applicants filters by it', async () => {
+    const original = await addJob(
+      board,
+      netlify,
+      'Senior Engineer',
+      'https://job-boards.greenhouse.io/netlify/jobs/1',
+    );
+    const copy = await addJob(
+      searchA,
+      netlifyInc,
+      'Senior engineer',
+      'https://djinni.co/jobs/1/',
+    );
+    const crowded = await addJob(
+      searchA,
+      netlifyInc,
+      'Frontend',
+      'https://djinni.co/jobs/2/',
+    );
+    const unknown = await addJob(
+      searchA,
+      netlifyInc,
+      'Backend',
+      'https://djinni.co/jobs/3/',
+    );
+    await db.update(jobs).set({ applicants: 12 }).where(eq(jobs.id, copy));
+    await db.update(jobs).set({ applicants: 591 }).where(eq(jobs.id, crowded));
+    await repo.linkDuplicates();
+
+    const cards = await feed.feed(all, undefined, 20);
+    expect(Object.fromEntries(cards.map((c) => [c.id, c.applicants]))).toEqual({
+      [original]: 12,
+      [crowded]: 591,
+      [unknown]: null,
+    });
+    expect((await feed.findById(original))?.applicants).toBe(12);
+
+    const few = { ...all, fewApplicants: true };
+    const shown = await feed.feed(few, undefined, 20);
+    expect(shown.map((c) => c.id)).toEqual([original]);
+    // The quick filter's count ignores the filter itself
+    expect((await feed.facets(few)).few).toBe(1);
+    expect((await feed.facets(all)).few).toBe(1);
+  });
 });

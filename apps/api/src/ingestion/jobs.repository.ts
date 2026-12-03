@@ -149,6 +149,7 @@ export class JobsRepository {
               // means the board changed the posting now
               contentChangedAt: sql`case when ${jobs.contentHash} <> excluded.content_hash then ${input.seenAt}::timestamptz else ${jobs.contentChangedAt} end`,
               lastSeenAt: excluded('last_seen_at'),
+              applicants: excluded('applicants'),
               // Seen again, so open again, with no misses counted
               closedAt: null,
               missedSyncs: 0,

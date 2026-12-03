@@ -19,6 +19,7 @@ const job = (
   contentHash: `hash-${id}`,
   companyName: null,
   expiresAt: null,
+  applicants: null,
   ...overrides,
 });
 
