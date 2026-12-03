@@ -268,9 +268,14 @@ export class AiService {
   async estimateResume(
     job: JobToAssess,
     profile: ProfileForFit,
+    posting: string | null = null,
   ): Promise<FitEstimate> {
     this.requireConfigured();
-    const answer = await this.client.tailorResume(fitInput(job, profile, true));
+    const answer = await this.client.tailorResume(
+      fitInput(job, profile, true),
+      undefined,
+      posting,
+    );
     return {
       estimatedCostUsd: answer.estimated_cost_usd,
       ...(await this.budget()),
@@ -285,6 +290,7 @@ export class AiService {
   async tailorResume(
     job: JobToAssess,
     profile: ProfileForFit,
+    posting: string | null = null,
   ): Promise<{
     resume: TailoredResume;
     call: LlmCallRow;
@@ -299,6 +305,8 @@ export class AiService {
       async () => {
         const answer = await this.client.tailorResume(
           fitInput(job, profile, false),
+          undefined,
+          posting,
         );
         const spent = {
           inputTokens: answer.input_tokens,
@@ -315,6 +323,7 @@ export class AiService {
         }
         const r = answer.resume;
         const cited = [
+          ...(r.coverage ?? []).flatMap((c) => c.fact_ids),
           ...r.summary.fact_ids,
           ...r.experience.flatMap((e) => [
             e.role_fact_id,

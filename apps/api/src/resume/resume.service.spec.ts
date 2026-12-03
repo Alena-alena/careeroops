@@ -53,6 +53,19 @@ describe('toContent', () => {
     });
   });
 
+  it('keeps what the job asks and the facts that show it', () => {
+    expect(content.coverage).toEqual([
+      { requirement: 'React', factIds: [4] },
+      { requirement: 'Playwright', factIds: [3] },
+      { requirement: 'Kubernetes', factIds: [] },
+    ]);
+    // An answer of an older prompt has none, and the resume none either
+    const { coverage: _, ...older } = example.resume;
+    expect(
+      toContent(older as TailoredResume, facts, job).coverage,
+    ).toBeUndefined();
+  });
+
   it('keeps the skill groups, and every skill in their order', () => {
     expect(content.skillGroups).toEqual([
       { name: 'Frontend', skills: ['React', 'Angular'] },
@@ -170,6 +183,10 @@ describe('refreshed', () => {
     const before = content.experience.flatMap((e) => e.bullets).length;
     const after = fresh.experience.flatMap((e) => e.bullets).length;
     expect(before - after).toBe(dropped);
+    // A requirement only that fact showed is shown by none now
+    expect(fresh.coverage?.find((c) => c.requirement === 'Playwright')).toEqual(
+      { requirement: 'Playwright', factIds: [] },
+    );
     // A deleted role takes its section with it
     const noRole = refreshed(
       content,

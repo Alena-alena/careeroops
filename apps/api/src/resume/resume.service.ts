@@ -58,6 +58,14 @@ export function toContent(
     })),
     other: education(facts),
     ...(languages.length ? { languages } : {}),
+    ...(r.coverage
+      ? {
+          coverage: r.coverage.map((c) => ({
+            requirement: c.requirement.trim(),
+            factIds: c.fact_ids,
+          })),
+        }
+      : {}),
   };
 }
 
@@ -189,6 +197,15 @@ export function refreshed(
       experience,
       other: education(facts),
       ...(content.languages ? { languages } : {}),
+      // A requirement whose facts are gone is no longer shown by them
+      ...(content.coverage
+        ? {
+            coverage: content.coverage.map((c) => ({
+              ...c,
+              factIds: kept(c.factIds),
+            })),
+          }
+        : {}),
     },
     dropped,
   };
@@ -254,7 +271,11 @@ export class ResumeService {
   async estimate(jobId: number): Promise<FitEstimate> {
     try {
       const { job, profile } = await this.input(jobId);
-      return await this.ai.estimateResume(job, profile);
+      return await this.ai.estimateResume(
+        job,
+        profile,
+        await this.fit.posting(jobId),
+      );
     } catch (err) {
       if (!notRead(err)) throw err;
       return this.ai.estimateFromHistory(['extract_job', 'tailor_resume']);
@@ -278,7 +299,11 @@ export class ResumeService {
     }
     this.running.add(jobId);
     try {
-      const { resume, call } = await this.ai.tailorResume(job, profile);
+      const { resume, call } = await this.ai.tailorResume(
+        job,
+        profile,
+        await this.fit.posting(jobId),
+      );
       const saved = await this.repo.saveTailored(
         call,
         jobId,

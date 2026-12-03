@@ -28,6 +28,9 @@ export type ResumeContent = {
   other: ResumeOther[]
   // My languages, only when the job asks for one other than English
   languages?: { text: string; factId: number }[]
+  // What the job asks, and the facts the resume shows each with; none: no
+  // fact shows it (absent in resumes made before prompt v4)
+  coverage?: { requirement: string; factIds: number[] }[]
 }
 
 export type ResumeVersion = {

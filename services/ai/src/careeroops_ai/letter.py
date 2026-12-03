@@ -25,7 +25,6 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
-from careeroops_ai.extract import clean
 from careeroops_ai.fit import MAX_FACTS, ProfileFact, ProfileSkill, TargetRole
 from careeroops_ai.llm import Completion, LLMClient, Message
 from careeroops_ai.resume import (
@@ -33,6 +32,7 @@ from careeroops_ai.resume import (
     TailorResumeRequest,
     experience_years,
     numbers,
+    posting_block,
     years_claimed,
 )
 from careeroops_ai.resume import user_message as resume_message
@@ -216,11 +216,6 @@ class WriteLetterResponse(BaseModel):
     attempts: int
 
 
-# The posting's first characters: its role, team and company come first;
-# what follows is mostly benefits and legal text, and costs tokens
-POSTING_CHARS = 8_000
-
-
 def user_message(request: WriteLetterRequest, year: int | None = None) -> str:
     """The job and the profile exactly as tailor-resume sends them, years of
     experience included; then the posting as published, escaped, and which
@@ -236,9 +231,7 @@ def user_message(request: WriteLetterRequest, year: int | None = None) -> str:
         ),
         year,
     )
-    if request.posting and request.posting.strip():
-        text = " ".join(request.posting[:POSTING_CHARS].split())
-        message += f"\n\n<posting>\n{clean(text)}\n</posting>"
+    message += posting_block(request.posting)
     return message + f"\n\nWrite: {', '.join(p for p in PARTS if p in request.parts)}"
 
 

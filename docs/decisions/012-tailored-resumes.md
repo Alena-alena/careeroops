@@ -86,3 +86,15 @@ Code refuses hedged skills ("some experience with", "familiar with", "(some)") i
 - A resume can only be as good as the facts behind it: a missing achievement can't appear. The Profile's completeness card already points at what's missing.
 - The number-and-date check needs care with formats ("2025" vs "’25", "40 %" vs "40%"); it normalises digits and is unit-tested on such cases.
 - Steps: the contact details and these tables (this record); then `/v1/tailor-resume` with its checks; the API with cost and versions; the page with sources on hover, editing and print; which version went with an application; an eval of grounding.
+
+## Resume prompt v4 (3 Dec 2026)
+
+A Frontend Engineer posting on Dover asked for "security best practices" and code reviews. The v3 resume met neither, though the profile had the facts: the model saw only the job as read (its skills and a two-sentence summary), never the responsibilities. It also listed REST next to REST APIs and OAuth next to OAuth 2.0, wrote HTML where the job said HTML5, and padded a frontend resume with database tools.
+
+v4:
+- **The posting as published reaches the model**, as it already did for the cover letter: the first 8,000 characters, escaped.
+- **It lists what the job asks first** (`coverage`, the schema's first field): each requirement with the facts that show it, or none. Code refuses a requirement whose facts no line cites. The resume card says "Shows N of M things this job asks for" and names the rest: add a fact for them if it is true, or answer them in the cover letter.
+- **The job's spelling is used** whenever it is the same skill ("HTML5", "CSS3", "RESTful APIs"), and code accepts those spellings as mine.
+- **One spelling per skill.** Code folds REST / REST APIs, OAuth / OAuth 2.0, HTML / HTML5 and Accessibility / Web accessibility into one entry. The job's spelling wins, otherwise the longer one; React and React Native stay apart.
+- **15 to 25 skills**, only ones the job names or a bullet shows, and at most 3 backend skills for a frontend job.
+- **The bullets that prove must-haves and named responsibilities come first**, and a duty ("Developed and maintained…") gives way to a concrete outcome.

@@ -1,5 +1,19 @@
 {
   "resume": {
+    "coverage": [
+      {
+        "requirement": "React",
+        "fact_ids": [4]
+      },
+      {
+        "requirement": "Playwright",
+        "fact_ids": [3]
+      },
+      {
+        "requirement": "Kubernetes",
+        "fact_ids": []
+      }
+    ],
     "headline": "Senior Frontend Engineer",
     "summary": {
       "text": "Frontend lead who builds **React** component libraries and fast, reliable test pipelines.",

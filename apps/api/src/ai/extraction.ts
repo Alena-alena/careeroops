@@ -214,6 +214,17 @@ const resumeLineSchema = z.strictObject({
 });
 
 export const tailoredResumeSchema = z.strictObject({
+  // What the job asks and the facts the resume shows it with; none: not
+  // shown (prompt v4). Absent from an answer of an older prompt
+  coverage: z
+    .array(
+      z.strictObject({
+        requirement: z.string().min(1).max(200),
+        fact_ids: z.array(z.number().int()).max(6),
+      }),
+    )
+    .max(15)
+    .optional(),
   headline: z.string().min(1).max(160),
   // Three or four sentences: longer than a bullet (resume.py SummaryLine)
   summary: resumeLineSchema.extend({ text: z.string().min(1).max(800) }),

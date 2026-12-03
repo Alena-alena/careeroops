@@ -203,14 +203,18 @@ export class AiClient {
   // A resume for one job from my facts (S2), or with dryRun only what that
   // would cost. The same input as assess-fit: the job as read, my facts,
   // skills and target roles; never my name or contact (decision 012)
+  // The posting as published goes too (prompt v4): its responsibilities
+  // are what the reading leaves out
   async tailorResume(
     input: FitInput,
     promptVersion?: string,
+    posting?: string | null,
   ): Promise<TailorResumeResponse> {
-    const json = await this.post(
-      '/v1/tailor-resume',
-      fitBody(input, promptVersion),
-    );
+    const json = await this.post('/v1/tailor-resume', {
+      ...fitBody(input, promptVersion),
+      // The service reads its first 8,000 characters; it takes at most 20,000
+      posting: posting ? cut(posting, 20_000) : null,
+    });
     const parsed = tailorResumeResponseSchema.safeParse(json);
     if (!parsed.success) {
       const spent = usageSchema.safeParse(json);
