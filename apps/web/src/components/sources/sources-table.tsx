@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { useSearchParams } from 'react-router'
 import { Loader2, RefreshCw, Search, Trash2 } from 'lucide-react'
 import { IconTip } from '@/components/icon-tip'
 import { InfoTip } from '@/components/info-tip'
@@ -281,25 +282,67 @@ const COL_STATUS = 'min-w-0 flex-[1_1_240px]'
 const COL_ACTIONS = 'w-[200px] shrink-0'
 const HEAD = 'text-[11.5px] font-semibold tracking-[.05em] text-faint uppercase'
 
+// A watched source whose last sync failed: the ones to look at and retry
+const failing = (s: Source) => !s.paused && s.lastRun?.status === 'failed'
+
+// Retry the failing sources one after another, on my click only: a board
+// that rate-limits (Workable) is not asked for many at once. Each sync is
+// recorded as a run, so the list refreshes after each one. Stops when I
+// leave the page
+function useRetryFailed(sources: Source[]) {
+  const queryClient = useQueryClient()
+  const [progress, setProgress] = useState<{ done: number; total: number; failed: number } | null>(null)
+  const run = async () => {
+    const ids = sources.filter(failing).map((s) => s.id)
+    let failed = 0
+    setProgress({ done: 0, total: ids.length, failed })
+    for (const [i, id] of ids.entries()) {
+      const result = await syncSource(id).catch(() => null)
+      if (result?.status !== 'succeeded') failed += 1
+      setProgress({ done: i + 1, total: ids.length, failed })
+      await queryClient.invalidateQueries({ queryKey: sourcesKey })
+    }
+  }
+  return { progress, running: progress !== null && progress.done < progress.total, run, clear: () => setProgress(null) }
+}
+
 export function SourcesTable({ sources, syncingAll }: TableProps) {
   // One delete confirmation at a time, as in the prototype: opening another
   // closes the first
   const [confirmingId, setConfirmingId] = useState<number | null>(null)
   // Finding one among many: by its kind, and by any word it shows
   const [kind, setKind] = useState<Kind>('all')
+  // In the address (?failing=1), so the banner's "Show failed" opens it
+  const [params, setParams] = useSearchParams()
+  const onlyFailing = params.get('failing') === '1'
+  const setOnlyFailing = (on: boolean) =>
+    setParams(
+      (p) => {
+        if (on) p.set('failing', '1')
+        else p.delete('failing')
+        return p
+      },
+      { replace: true },
+    )
   const [q, setQ] = useState('')
+  const failingCount = sources.filter(failing).length
+  const retry = useRetryFailed(sources)
   const isSearch = (s: Source) => AGGREGATORS.has(s.provider)
   const count = (k: Kind) => (k === 'all' ? sources.length : sources.filter((s) => isSearch(s) === (k === 'search')).length)
   const needle = q.trim().toLowerCase()
-  const listed = sources.filter(
+  const listed = sources
+    .filter(
     (s) =>
       (kind === 'all' || isSearch(s) === (kind === 'search')) &&
+      (!onlyFailing || failing(s)) &&
       (!needle ||
         [s.company.name, s.boardId, PROVIDER_NAME[s.provider], isSearch(s) ? searchWhere(s.boardId, s.provider) : '']
           .join(' ')
           .toLowerCase()
           .includes(needle)),
   )
+    // Failing: the longest failing first, the ones most likely moved
+    .sort((a, b) => (onlyFailing ? b.failingDays - a.failingDays : 0))
   return (
     // A list of rows, not a table: each source reads as a sentence (what it
     // reads, how many jobs, when it last synced), so no column needs a tip
@@ -335,6 +378,21 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
             className={cn(INPUT, 'w-full pl-8')}
           />
         </label>
+        <div className="flex flex-wrap items-center gap-2">
+        {(failingCount > 0 || onlyFailing) && (
+          <button
+            type="button"
+            aria-pressed={onlyFailing}
+            className={cn(
+              SEG_ITEM,
+              'rounded-md border',
+              onlyFailing ? 'border-bad bg-bad-bg font-semibold text-bad' : 'border-border text-bad hover:border-bad',
+            )}
+            onClick={() => setOnlyFailing(!onlyFailing)}
+          >
+            Failing <span className="tabular-nums">{failingCount}</span>
+          </button>
+        )}
         <div className={SEG} role="group" aria-label="Show sources">
           {KINDS.map(([k, label]) => (
             <button
@@ -348,7 +406,36 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
             </button>
           ))}
         </div>
+        </div>
       </div>
+      {onlyFailing && (
+        <div className="flex flex-wrap items-center gap-3 rounded-[10px] bg-bad-bg px-4 py-2.5 text-[13px]">
+          <span className="text-muted-foreground">
+            {retry.progress
+              ? retry.running
+                ? `Retrying ${retry.progress.done + 1} of ${retry.progress.total}…`
+                : `Retried ${retry.progress.total}: ${retry.progress.total - retry.progress.failed} synced, ${retry.progress.failed} still failing.`
+              : failingCount
+                ? 'Their last sync failed. Retry syncs them again one by one; hover a row’s error for the reason.'
+                : 'None failing now.'}
+          </span>
+          {failingCount > 0 && (
+            <Button
+              size="sm"
+              variant="outline"
+              className="ml-auto"
+              disabled={retry.running || syncingAll}
+              onClick={() => {
+                retry.clear()
+                void retry.run()
+              }}
+            >
+              {retry.running ? <Loader2 className="animate-spin" aria-hidden /> : <RefreshCw aria-hidden />}
+              {syncingAll ? 'Sync all is running' : `Retry ${failingCount} failed`}
+            </Button>
+          )}
+        </div>
+      )}
     <div className="overflow-hidden rounded-lg border bg-card">
       <div aria-hidden className="flex flex-wrap items-center gap-x-5 border-b bg-card px-4 py-2.5 max-md:hidden">
         <span className={cn(HEAD, COL_WHAT)}>Board or search</span>
@@ -361,7 +448,7 @@ export function SourcesTable({ sources, syncingAll }: TableProps) {
     <ul className="relative flex max-h-[560px] flex-col divide-y overflow-y-auto overscroll-contain">
       {listed.length === 0 && (
         <li className="px-4 py-6 text-center text-sm text-muted-foreground">
-          No source matches{needle ? ` “${q.trim()}”` : ''}.
+          {onlyFailing && !needle ? 'No source is failing.' : <>No source matches{needle ? ` “${q.trim()}”` : ''}.</>}
         </li>
       )}
       {listed.map((source) => (

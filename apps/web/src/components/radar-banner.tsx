@@ -85,11 +85,10 @@ export function RadarBanner({ where }: { where: Where }) {
           {error}
         </div>
         <div className="flex gap-2">
-          {where === 'feed' && (
-            <Link to="/sources" className={cn(BTN_SM, BTN_PLAIN, 'no-underline')}>
-              Open Sources
-            </Link>
-          )}
+          {/* The failing ones alone, to retry just them */}
+          <Link to="/sources?failing=1" className={cn(BTN_SM, BTN_PLAIN, 'no-underline')}>
+            Show failed
+          </Link>
           {retry('warn')}
         </div>
       </div>
