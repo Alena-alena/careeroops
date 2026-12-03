@@ -30,6 +30,9 @@ export class BoardUnavailableError extends Error {
   constructor(
     message: string,
     readonly retryable = false,
+    // The HTTP answer, when there was one: its status, and for 429 the
+    // wait its Retry-After header asked for (none: it didn't say)
+    readonly http?: { status: number; retryAfterMs?: number },
   ) {
     super(message);
   }

@@ -66,6 +66,16 @@ export function siteOf(url: string): string {
   }
 }
 
+// Retry-After as milliseconds: seconds ("30") or a date; undefined when
+// absent or unreadable
+export function retryAfterMs(header: string | null): number | undefined {
+  if (!header) return undefined;
+  const seconds = Number(header);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds * 1000;
+  const at = Date.parse(header);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - Date.now());
+}
+
 // What an HTTP status means, in words
 function statusWords(status: number): string {
   if (status === 429) return 'too many requests, it asked us to wait';
@@ -100,6 +110,10 @@ async function getBoardUrl(
     throw new BoardUnavailableError(
       `${siteOf(url)} answered ${res.status}: ${statusWords(res.status)}`,
       res.status === 429 || res.status >= 500,
+      {
+        status: res.status,
+        retryAfterMs: retryAfterMs(res.headers.get('retry-after')),
+      },
     );
   }
   return res;
