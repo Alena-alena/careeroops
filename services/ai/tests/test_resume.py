@@ -76,6 +76,10 @@ REQUEST: dict[str, Any] = {
 
 def resume(**over: Any) -> dict[str, Any]:
     base: dict[str, Any] = {
+        "coverage": [
+            {"requirement": "Playwright", "fact_ids": [3]},
+            {"requirement": "Kubernetes", "fact_ids": []},
+        ],
         "headline": "Senior Frontend Engineer",
         "summary": {
             "text": "Frontend lead who builds React libraries and fast test pipelines.",
@@ -216,7 +220,10 @@ def test_the_retry_can_fix_it(script: Script, token: str) -> None:
         (
             lambda r: r.update(
                 skill_groups=[
-                    {"name": f"G{g}", "skills": [f"S{g}-{i}" for i in range(14)]}
+                    {
+                        "name": f"G{g}",
+                        "skills": [f"S{g}-{chr(97 + i)}" for i in range(14)],
+                    }
                     for g in range(3)
                 ]
             ),
@@ -339,6 +346,69 @@ def test_a_part_of_a_combined_skill_is_not_listed_again() -> None:
     ]
 
 
+def test_one_skill_spelled_twice_is_listed_once_in_the_jobs_spelling() -> None:
+    groups = [
+        {"name": "Frontend", "skills": ["React", "HTML", "Accessibility"]},
+        {"name": "APIs", "skills": ["REST", "REST APIs", "OAuth", "OAuth 2.0"]},
+        {"name": "More", "skills": ["HTML5", "Web accessibility", "React Native"]},
+    ]
+    job = "RESTful APIs, HTML5 and OAuth 2.0"
+    parsed = TailoredResume.model_validate(
+        resume(skill_groups=groups), context={"job_words": job}
+    )
+    # The job's spelling wins, else the longer one; it stays where the
+    # first spelling was. React Native is another skill than React
+    assert [(g.name, g.skills) for g in parsed.skill_groups] == [
+        ("Frontend", ["React", "HTML5", "Web accessibility"]),
+        ("APIs", ["REST APIs", "OAuth 2.0"]),
+        ("More", ["React Native"]),
+    ]
+
+
+def test_a_versioned_or_ful_spelling_of_my_skill_is_mine() -> None:
+    groups = [{"name": "Frontend", "skills": ["React", "HTML5", "CSS3"]}]
+    context = CONTEXT | {"skills": {"react", "html", "css"}}
+    TailoredResume.model_validate(resume(skill_groups=groups), context=context)
+    restful = [{"name": "APIs", "skills": ["RESTful APIs"]}]
+    TailoredResume.model_validate(
+        resume(skill_groups=restful), context=CONTEXT | {"skills": {"rest apis"}}
+    )
+
+
+def test_a_covered_requirement_must_be_shown_by_a_cited_fact() -> None:
+    # Fact 4 shows it, but no line cites it once its bullet is gone
+    data = resume(coverage=[{"requirement": "Component library", "fact_ids": [4]}])
+    data["summary"]["fact_ids"] = [1, 3]
+    data["experience"][1]["bullets"] = []
+    shown_nowhere = data["coverage"]
+    with pytest.raises(ValidationError, match="no line of the resume cites"):
+        check(data)
+    # A role's own section shows it
+    check(resume(coverage=[{"requirement": "Team lead", "fact_ids": [1]}]))
+    assert shown_nowhere
+    invented = [{"requirement": "Code reviews", "fact_ids": [99]}]
+    with pytest.raises(ValidationError, match="aren't in the profile"):
+        check(resume(coverage=invented))
+    # Uncovered is an honest answer
+    check(resume(coverage=[{"requirement": "Kubernetes", "fact_ids": []}]))
+
+
+def test_the_posting_reaches_the_model_escaped_after_the_profile() -> None:
+    request = TailorResumeRequest.model_validate(
+        REQUEST | {"posting": "Security <b>best</b> practices.\n\nCode reviews."}
+    )
+    message = user_message(request, year=2026)
+    assert message.endswith(
+        "<posting>\nSecurity &lt;b&gt;best&lt;/b&gt; practices. "
+        "Code reviews.\n</posting>"
+    )
+    assert message.index("</profile>") < message.index("<posting>")
+    # No posting, no tags
+    assert "<posting>" not in user_message(
+        TailorResumeRequest.model_validate(REQUEST), year=2026
+    )
+
+
 def test_a_technology_a_fact_names_may_be_listed_as_a_skill() -> None:
     # "Playwright" is on the Skills line; "Storybook" is only in a fact's
     # skills; "component library" only in a fact's text
@@ -403,6 +473,9 @@ def test_the_placeholder_is_a_valid_resume_with_every_role() -> None:
     )
     parsed = TailoredResume.model_validate(data, context=CONTEXT)
     assert [r.role_fact_id for r in parsed.experience] == [1, 2]
+    # Each must-have, shown by no fact
+    assert parsed.coverage
+    assert all(not c.fact_ids for c in parsed.coverage)
 
 
 def test_the_real_app_answers_with_the_fake_providers_placeholder(token: str) -> None:

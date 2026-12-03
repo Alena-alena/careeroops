@@ -128,6 +128,8 @@ for (const version of prompts) {
           dryRun: false,
         },
         version,
+        // As the app sends it: v4 reads the posting's responsibilities
+        await repo.posting(job.id),
       );
       run.model = answer.model;
       run.promptVersion = answer.prompt_version;

@@ -70,6 +70,18 @@ export const resumeContentSchema = z.object({
     .array(z.object({ text: z.string().trim().min(1).max(300), factId }))
     .max(5)
     .optional(),
+  // What the job asks, and the facts the resume shows each with; none: no
+  // fact shows it. Written with the version (prompt v4), kept as it was
+  // through edits; absent in older resumes
+  coverage: z
+    .array(
+      z.object({
+        requirement: z.string().trim().min(1).max(200),
+        factIds: z.array(factId).max(6),
+      }),
+    )
+    .max(15)
+    .optional(),
 });
 
 export type ResumeContent = z.infer<typeof resumeContentSchema>;

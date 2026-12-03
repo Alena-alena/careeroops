@@ -27,6 +27,7 @@ from typing import Self
 
 from pydantic import BaseModel, Field, ValidationInfo, field_validator, model_validator
 
+from careeroops_ai.extract import clean
 from careeroops_ai.fit import (
     MAX_FACTS,
     AssessFitRequest,
@@ -42,7 +43,7 @@ from careeroops_ai.schemas import JobExtraction, Strict
 
 log = logging.getLogger(__name__)
 
-PROMPT_VERSION = "tailor_resume/v3"
+PROMPT_VERSION = "tailor_resume/v4"
 # Skills in all groups together: the prompt asks for 30; the stored resume
 # holds 60 (resume-content.ts)
 MAX_SKILLS = 40
@@ -73,6 +74,9 @@ class TailorResumeRequest(Strict):
     facts: list[ProfileFact] = Field(max_length=MAX_FACTS)
     skills: list[ProfileSkill] = Field(default_factory=list, max_length=300)
     target_roles: list[TargetRole] = Field(default_factory=list, max_length=20)
+    # The posting as published: its responsibilities ("security", "code
+    # reviews") are what the reading above leaves out (prompt v4)
+    posting: str | None = Field(default=None, max_length=20_000)
     dry_run: bool = False
     # Another prompt than the current one: only the eval sends it
     prompt_version: str | None = Field(default=None, pattern=r"^tailor_resume/v\d+$")
@@ -128,7 +132,19 @@ class SkillGroup(Strict):
     )
 
 
+class Requirement(Strict):
+    requirement: str = Field(
+        max_length=200, description="What the job asks, in the posting's words"
+    )
+    fact_ids: list[int] = Field(
+        max_length=6,
+        description="The facts the resume shows it with; empty when none does",
+    )
+
+
 class TailoredResume(Strict):
+    # First: the model lists what the job asks before it writes (prompt v4)
+    coverage: list[Requirement] = Field(max_length=15)
     headline: str = Field(max_length=160, description="The line under the name")
     summary: SummaryLine
     skill_groups: list[SkillGroup] = Field(max_length=8)
@@ -136,7 +152,9 @@ class TailoredResume(Strict):
 
     @field_validator("skill_groups", mode="after")
     @classmethod
-    def without_level(cls, groups: list[SkillGroup]) -> list[SkillGroup]:
+    def without_level(
+        cls, groups: list[SkillGroup], info: ValidationInfo
+    ) -> list[SkillGroup]:
         # The Skills line shows each skill with my level ("React (some)"),
         # and the model copies it "as written there" in 1 answer of 3 or so
         # (the resume eval, 1 Dec): the name is the skill, the level isn't
@@ -170,7 +188,8 @@ class TailoredResume(Strict):
             )
             for g in out
         ]
-        return [g for g in out if g.skills]
+        out = [g for g in out if g.skills]
+        return _one_spelling(out, (info.context or {}).get("job_words") or "")
 
     @model_validator(mode="after")
     def check_grounding(self, info: ValidationInfo) -> Self:
@@ -195,6 +214,30 @@ class TailoredResume(Strict):
                 )
         if facts is None:
             return self
+
+        # A role's own section shows it too ("Frontend Team Lead" for
+        # "team leadership")
+        cited_ids = {
+            *self.summary.fact_ids,
+            *(r.role_fact_id for r in self.experience),
+            *(i for r in self.experience for b in r.bullets for i in b.fact_ids),
+        }
+        for n, req in enumerate(self.coverage):
+            if not req.requirement.strip():
+                raise ValueError(f"coverage.{n} names no requirement")
+            unknown = [i for i in req.fact_ids if i not in facts]
+            if unknown:
+                raise ValueError(
+                    f"coverage.{n} cites fact ids that aren't in the profile: "
+                    f"{unknown}. Use only ids from <profile>"
+                )
+            unshown = [i for i in req.fact_ids if i not in cited_ids]
+            if unshown:
+                raise ValueError(
+                    f'coverage.{n} says "{req.requirement}" is shown by facts '
+                    f"{unshown}, but no line of the resume cites them: show it "
+                    "in a bullet or the summary, or leave those ids out"
+                )
 
         def check_ids(where: str, ids: list[int]) -> None:
             if len(set(ids)) != len(ids):
@@ -317,11 +360,71 @@ class TailoredResume(Strict):
 
 def _alike(skill: str) -> str:
     """A skill name without what spelling varies: case, ".js", spaces and
-    punctuation, a plural "s"."""
-    # ".js" only with its dot: AngularJS is not Angular
-    name = re.sub(r"\.js$", "", skill.casefold().strip())
-    name = re.sub(r"[^a-z0-9+#]", "", name)
-    return name.removesuffix("s") if len(name) > 3 else name
+    punctuation, a plural "s", a version ("HTML5", "CSS3") and "ful"
+    ("RESTful APIs" is REST APIs)."""
+    return "".join(_words(skill))
+
+
+# A word of a skill name that says no more than the rest of it: "REST APIs"
+# is REST, "Web accessibility" is Accessibility
+_FILLER = {"api", "apis", "web"}
+
+
+def _words(skill: str) -> list[str]:
+    """A skill name as the words that tell it apart: lower-case, ".js" off
+    (only with its dot: AngularJS is not Angular), a version off ("HTML5",
+    "OAuth 2.0"), "RESTful" as "rest", a plural "s" off."""
+    name = re.sub(r"\.js\b", "", skill.casefold().strip())
+    words = []
+    for word in re.findall(r"[a-z0-9+#]+", name):
+        word = re.sub(r"(?<=[a-z]{2})\d+$", "", word)
+        if word.isdigit():
+            continue
+        word = "rest" if word == "restful" else word
+        word = word.removesuffix("s") if len(word) > 3 else word
+        words.append(word)
+    return words
+
+
+def _one_spelling(groups: list[SkillGroup], job_words: str) -> list[SkillGroup]:
+    """One entry per skill however spelled: "REST" and "REST APIs", "OAuth"
+    and "OAuth 2.0", "HTML" and "HTML5" are one skill listed twice, which a
+    recruiter reads as padding. The job's spelling wins, else the longer
+    name; it stays where the first spelling was. "React" and "React Native"
+    stay apart: Native is a word of its own."""
+
+    def key(skill: str) -> frozenset[str]:
+        return frozenset(w for w in _words(skill) if w not in _FILLER)
+
+    def in_job(skill: str) -> bool:
+        return (
+            re.search(rf"(?<!\w){re.escape(skill)}(?!\w)", job_words, re.IGNORECASE)
+            is not None
+        )
+
+    chosen: dict[frozenset[str], str] = {}
+    for group in groups:
+        for skill in group.skills:
+            k = key(skill)
+            if not k:
+                continue
+            kept = chosen.get(k)
+            if kept is None or (in_job(skill), len(skill)) > (in_job(kept), len(kept)):
+                chosen[k] = skill
+    placed: set[frozenset[str]] = set()
+    out: list[SkillGroup] = []
+    for group in groups:
+        names: list[str] = []
+        for skill in group.skills:
+            k = key(skill)
+            if not k:
+                names.append(skill)
+            elif k not in placed:
+                placed.add(k)
+                names.append(chosen[k])
+        if names:
+            out.append(SkillGroup(name=group.name, skills=names))
+    return out
 
 
 # A year as written in a role's dates ("March 2025", "2016-2018")
@@ -401,10 +504,25 @@ class TailorResumeResponse(BaseModel):
     attempts: int
 
 
+# The posting's first characters: its role, team and requirements come
+# first; what follows is mostly benefits and legal text, and costs tokens
+POSTING_CHARS = 8_000
+
+
+def posting_block(posting: str | None) -> str:
+    """The posting as published, escaped, between <posting> tags; nothing
+    without one."""
+    if not posting or not posting.strip():
+        return ""
+    text = " ".join(posting[:POSTING_CHARS].split())
+    return f"\n\n<posting>\n{clean(text)}\n</posting>"
+
+
 def user_message(request: TailorResumeRequest, year: int | None = None) -> str:
     """The job and the profile, as assess-fit sends them: the same tags and
     escaping, so both tasks read my facts the same way; then my years of
-    experience, counted here so the model doesn't do date sums."""
+    experience, counted here so the model doesn't do date sums; then the
+    posting as published."""
     message = fit_message(
         AssessFitRequest(
             title=request.title,
@@ -419,14 +537,14 @@ def user_message(request: TailorResumeRequest, year: int | None = None) -> str:
     roles = {i for i, f in facts.items() if f.kind == "role"}
     year = year or date.today().year
     every = experience_years(facts, roles, year)
-    if every is None:
-        return message
-    line = f"Years of experience: {every} with every role"
-    oldest = oldest_role(facts)
-    if oldest is not None:
-        fewer = experience_years(facts, roles - {oldest}, year)
-        line += f"; {fewer} without the oldest role [id {oldest}]"
-    return message.replace("</profile>", f"{line}\n</profile>")
+    if every is not None:
+        line = f"Years of experience: {every} with every role"
+        oldest = oldest_role(facts)
+        if oldest is not None:
+            fewer = experience_years(facts, roles - {oldest}, year)
+            line += f"; {fewer} without the oldest role [id {oldest}]"
+        message = message.replace("</profile>", f"{line}\n</profile>")
+    return message + posting_block(request.posting)
 
 
 # A resume runs longer than an assessment: a cautious upper figure
@@ -460,6 +578,21 @@ async def tailor_resume(
             "facts": {f.id: f for f in request.facts},
             "skills": {s.name.casefold() for s in request.skills},
             "year": date.today().year,
+            # Whose spelling of a skill wins (_one_spelling)
+            "job_words": " ".join(
+                [
+                    request.title,
+                    *(
+                        s
+                        for g in (
+                            *request.extraction.must_have,
+                            *request.extraction.nice_to_have,
+                        )
+                        for s in g
+                    ),
+                    (request.posting or "")[:POSTING_CHARS],
+                ]
+            ),
         },
     )
     return TailorResumeResponse(
@@ -480,8 +613,9 @@ _FACT_LINE = re.compile(r"^- \[id (\d+)\] \[(\w+)\] (.*)$")
 
 def placeholder_resume(messages: list[Message]) -> str:
     """The fake provider's answer in development: valid, and plainly not a
-    tailored resume. Each role fact becomes a section with no bullets, read
-    back from the message, so the shape and the checks can be tried offline."""
+    tailored resume. Each role fact becomes a section with no bullets and
+    each must-have an uncovered requirement, read back from the message, so
+    the shape and the checks can be tried offline."""
     message = messages[1]["content"] if len(messages) > 1 else ""
     roles = []
     for line in message.splitlines():
@@ -499,7 +633,15 @@ def placeholder_resume(messages: list[Message]) -> str:
                     bullets=[],
                 )
             )
+    # The job's must-haves, read back from the message, none of them shown
+    musts = message.partition("Must have:\n")[2].partition("\nNice to have:")[0]
+    coverage = [
+        Requirement(requirement=line[2:][:200], fact_ids=[])
+        for line in musts.splitlines()
+        if line.startswith("- ")
+    ][:15]
     return TailoredResume(
+        coverage=coverage,
         headline="Placeholder resume",
         summary=SummaryLine(
             text="Placeholder from the fake provider: no model tailored this resume.",

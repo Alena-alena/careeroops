@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, Loader2, Pencil, Printer, UserRound, X } from 'lucide-react'
+import { Check, FileText, Loader2, Minus, Pencil, Printer, UserRound, X } from 'lucide-react'
 import { EmptyState } from '@/components/empty-state'
 import { Link } from 'react-router'
 import { AiCallButton } from '@/components/jobs/ai-call-button'
@@ -244,6 +244,7 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
             />
           ) : (
             <>
+              <Coverage content={resume.data.content} byId={byId} />
               <Sheet content={resume.data.content} contact={shownContact} byId={byId} />
               <PrintCopy content={resume.data.content} contact={shownContact} />
             </>
@@ -252,6 +253,61 @@ export function ResumeCard({ job, facts }: { job: JobDetail; facts: Fact[] }) {
         </>
       )}
     </section>
+  )
+}
+
+// What the job asks and whether the resume shows it: by a fact a line of
+// this version still cites (an edit may have taken it out), else not. The
+// ones no fact shows are for the profile, or the cover letter, to answer
+function Coverage({ content, byId }: { content: ResumeContent; byId: FactsById }) {
+  const asked = content.coverage
+  if (!asked?.length) return null
+  // A role's own section shows it too ("Frontend Team Lead")
+  const cited = new Set([
+    ...content.summary.factIds,
+    ...content.experience.flatMap((r) => [r.roleFactId, ...r.bullets.flatMap((b) => b.factIds)]),
+  ])
+  const rows = asked.map((c) => ({ ...c, shown: c.factIds.filter((id) => cited.has(id)) }))
+  const covered = rows.filter((r) => r.shown.length).length
+  const missing = rows.filter((r) => !r.shown.length).map((r) => r.requirement)
+  return (
+    <details className="rounded-[10px] bg-muted px-4 py-2.5 text-[13.5px]">
+      <summary className="cursor-pointer">
+        <b className="font-semibold">
+          Shows {covered} of {rows.length} things this job asks for
+        </b>
+        {missing.length > 0 && (
+          <span className="text-muted-foreground">
+            {' '}
+            · not shown: {missing.slice(0, 3).join(', ')}
+            {missing.length > 3 && ` and ${missing.length - 3} more`}
+          </span>
+        )}
+      </summary>
+      <ul className="mt-2 flex flex-col gap-1">
+        {rows.map((r, i) => (
+          <li key={i} className="flex items-start gap-2">
+            {r.shown.length ? (
+              <Check className="mt-0.5 size-4 shrink-0 text-ok" aria-label="Shown" />
+            ) : (
+              <Minus className="mt-0.5 size-4 shrink-0 text-faint" aria-label="Not shown" />
+            )}
+            <span>
+              {r.requirement}
+              {r.shown.length > 0 && (
+                <span className="text-faint"> · {r.shown.map((id) => byId.get(id)?.text ?? `fact ${id}`).join('; ').slice(0, 140)}</span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {missing.length > 0 && (
+        <p className="mt-2 text-[12.5px] text-muted-foreground">
+          No fact in your profile shows the ones not shown. Where one is true, add it as a fact and write a new version;
+          otherwise the cover letter can speak to it.
+        </p>
+      )}
+    </details>
   )
 }
 
